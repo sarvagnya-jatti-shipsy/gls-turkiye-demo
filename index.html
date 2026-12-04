@@ -8,7 +8,9 @@
 <link rel="stylesheet" href="story/story.css">
 <!--
   Presenter shell. Chrome only: no script, no narration.
-  Keys: ← / → (also PageUp / PageDown), Home, End, F (hide rail). URL keeps #step=<n> (demo steps; the optional email-agent steps 4–5 (web/emailagent.html, GLS ops dashboard) and retail-counter step 6 shifted later steps by +3)
+  Keys: ← / → (also PageUp / PageDown), Home, End, F (hide rail). URL keeps #step=<n> (demo steps; the optional email-agent steps 4–5 (web/emailagent.html, GLS ops dashboard) and retail-counter step 6 shifted later steps by +3;
+  the FLM-unloading steps after "Pickup completed" (chapter 4, phone/hubops.html flm-fm-*) shifted later steps by another +3, and an optional
+  "Evening: failed deliveries unloaded at Beşiktaş" step (flm-lm-search) follows the same-day reattempt in chapter 10)
   or #step=s1…s4 (chapter 0 · story slides, story/story.js). No hash opens the story.
   ?stubs=1 loads _stubs/stub.html instead of every screen; ?stubs=driver,hubops stubs only those (testing only).
   Screens talk to the shell with parent.postMessage({gls:'event', name}, '*').
@@ -284,6 +286,12 @@ var STEPS = STORY.concat([
     say: 'Emre scans each piece: -001 and -002, 2 / 2' },
   { chapter: 4, label: 'Pickup completed',        persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:18', phone: 'phone/driver.html#s=pu-done', web: 'web/planner.html#s=fm-live&upto=4', upto: 4,
     say: 'Pickup Completed; the live map ticks the stop and Emre moves to the next task' },
+  { chapter: 4, label: 'Back at Kadıköy: unload the pickups', persona: 'plannerKDK', where: KDK + ' · yard', time: TUE + '17:13', phone: 'phone/hubops.html#s=flm-fm-search', web: 'web/consignments.html#s=list-kdk&upto=4', upto: 4,
+    say: 'Emre’s van is back; Burak opens FLM Unloading in Hub Ops and scans van 34 KDK 207' },
+  { chapter: 4, label: 'Scan the pickups off the van', persona: 'plannerKDK', where: KDK + ' · yard', time: TUE + '17:16', phone: 'phone/hubops.html#s=flm-fm-scan', web: 'web/consignments.html#s=list-kdk&upto=4', upto: 4,
+    say: 'Piece by piece: GLSTR10421 stays orange until -002 is scanned; 6 waybills, 10 pieces' },
+  { chapter: 4, label: 'Van unloaded, trip closed', persona: 'plannerKDK', where: KDK + ' · yard', time: TUE + '17:20', phone: 'phone/hubops.html#s=flm-fm-unloaded', web: 'web/consignments.html#s=list-kdk&upto=5', upto: 5,
+    say: 'KADIKOY000041 unloaded with 6 orders; the parcels wait at Kadıköy for the 18:45 run to the hub' },
   // 5 · Asia hub & bagging
   { chapter: 5, label: 'Inscanned at Asia hub',   persona: 'hubOpAS', where: ASH, time: TUE + '19:14', web: 'web/consignments.html#s=list-ashub', upto: 6,
     say: 'Murat Ertaş sees the hero Inscan at Hub, off the 18:45 run from Kadıköy' },
@@ -386,6 +394,8 @@ var STEPS = STORY.concat([
     say: 'Can gets the delivered SMS with a link to rate the delivery: stars and an optional comment' },
   { chapter: 10, label: 'Same-day reattempt',     persona: 'courierLM', where: 'Nispetiye Cad. 57 · Beşiktaş', time: WED + '15:20', phone: 'phone/driver.html#s=lm-reattempt', web: 'web/planner.html#s=lm-live&upto=17&failed=1&reattempt=1', upto: 17,
     say: 'Deniz called back: Ozan reattempts GLSTR10433 the same afternoon' },
+  { chapter: 10, label: 'Evening: failed deliveries unloaded at Beşiktaş', optional: true, persona: 'plannerBSK', where: BSK + ' · yard', time: WED + '17:30', phone: 'phone/hubops.html#s=flm-lm-search', upto: 17,
+    say: 'Ozan is back with the 2 parcels he could not deliver; Selin scans them off the van and they stay at Beşiktaş' },
   // 11 · Tracking history
   { chapter: 11, label: 'Parcel details',         persona: 'plannerKDK', where: KDK, time: WED + '15:30', web: 'web/consignments.html#s=detail&upto=17', upto: 17,
     say: 'Burak opens GLSTR10421 again: delivered, with OTP, signature and photo' },
@@ -428,6 +438,9 @@ var EVENTS = {
   'hub.debagged':         { upto: 12, sync: ['web/bags.html#s=debag'] },
   'bag.debagged':         { upto: 12 },
   'hub.sorted':           { upto: 12 },
+  // FLM Unloading (Hub Ops at the branch): Emre's pickups at Kadıköy (Tue 17:20, hero → Reached at Hub, trip closed) or Ozan's undelivered parcels at Beşiktaş (Wed evening).
+  'hub.flmStarted':       { advance: [['hubops:flm-fm-search', 'hubops:flm-fm-scan']] },
+  'hub.flmUnloaded':      { upto: 5,  sync: ['web/consignments.html#s=list-kdk&upto=5'], advance: [['hubops:flm-fm-scan', 'hubops:flm-fm-unloaded']] },
   'driver.loaded':        { advance: [['driver:lm-load', 'driver:lm-frozen']] },
   // The Driver app fires tripStarted from lm-frozen (START TRIP swipe); the courier then sequences the stops.
   'driver.tripStarted':   { upto: 15, sync: ['web/planner.html#s=lm-live&upto=15'], advance: [['driver:lm-frozen', 'driver:lm-sequence'], ['driver:lm-preview', 'driver:lm-tasks']] },
