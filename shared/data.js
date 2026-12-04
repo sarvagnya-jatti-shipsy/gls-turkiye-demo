@@ -23,9 +23,9 @@ window.DEMO = (function () {
     consignee: { name: "Can Yılmaz", phone: "+90 533 *** ** 47", address: "Sinanpaşa Mah., Ihlamurdere Cad. No:38 D:5, Beşiktaş, İstanbul 34353", lat: 41.0449, lng: 29.0021 },
     plannerKDK: "Burak Demir (Kadıköy branch manager)",
     plannerBSK: "Selin Kaya (Beşiktaş branch manager)",
-    hubOpAS: "Murat Ertaş (Asia hub operator)",
-    hubOpEU: "Levent Koç (Europe hub operator)",
-    hubMgrEU: "Serkan Aydoğan (Europe hub manager)",
+    hubOpAS: "Murat Ertaş (Asia Hub Supervisor)",
+    hubOpEU: "Levent Koç (Europe Hub Supervisor)",
+    hubMgrEU: "Serkan Aydoğan (Europe Hub Manager)",
     courierFM: { name: "Emre Şahin", id: "KDK_C07", phone: "+90 535 *** ** 21", vehicle: "34 KDK 207", make: "Ford Transit" },
     courierLM: { name: "Ozan Çelik", id: "BSK_C04", phone: "+90 536 *** ** 64", vehicle: "34 BSK 104", make: "Ford Transit" },
     lineHaulDriver: { name: "Hakan Öztürk", phone: "+90 532 *** ** 90" }
@@ -40,10 +40,10 @@ window.DEMO = (function () {
     pickupTask: "PU-KDK-000318",
     fmTrip: "KADIKOY000041",
     bag: "GLSBAG045", bagType: "Express Service Bag", bagTag: "Positive",
-    branchToHubTrip: "KADIKOY_AS_000019",
+    branchToHubTrip: "KADIKOY_AS_000019", branchRunVehicle: "34 KDK 290", branchRunSeal: "2214086", branchRunOdoOut: 61842, branchRunOdoIn: 61865,
     mmTrip: "IST_AS_HUB000312", mmRoute: "IST_AS_EU_LH", mmVehicle: "34 GLS 712", mmVehicleMake: "Tautliner 13.6m",
     seal: "9100457", odometerOut: 184213, odometerIn: 184251,
-    hubToBranchTrip: "IST_EU_HUB000327",
+    hubToBranchTrip: "IST_EU_HUB000327", hubToBranchVehicle: "34 GLS 733", hubToBranchSeal: "3308214", hubToBranchOdoOut: 92417, hubToBranchOdoIn: 92436,
     lmTrip: "BESIKTAS000087", lmStop: 4, otp: "4821"
   };
 
@@ -54,12 +54,13 @@ window.DEMO = (function () {
     { t: "12 Jan 09:05", status: "Pickup Scheduled",     hub: "KADIKOY",    source: "Ops Dashboard",   by: "Burak Demir", notes: "FM Trip KADIKOY000041" },
     { t: "12 Jan 09:41", status: "Out For Pickup",       hub: "KADIKOY",    source: "Rider App",       by: "Emre Şahin" },
     { t: "12 Jan 11:18", status: "Pickup Completed",     hub: "KADIKOY",    source: "Rider App",       by: "Emre Şahin", geo: "40.9862, 29.0275" },
-    { t: "12 Jan 17:20", status: "Reached at Hub",       hub: "KADIKOY",    source: "Rider App",       by: "Emre Şahin", notes: "Trip closed" },
-    { t: "12 Jan 19:14", status: "Inscan at Hub",        hub: "IST_AS_HUB", source: "Hub Ops App",     by: "Murat Ertaş", notes: "Branch → hub run KADIKOY_AS_000019, left Kadıköy 18:45" },
-    { t: "12 Jan 19:40", status: "Added to Bag",         hub: "IST_AS_HUB", source: "Ops Dashboard",   by: "Murat Ertaş", notes: "Bag GLSBAG045" },
+    { t: "12 Jan 17:20", status: "Inscan at Hub",        hub: "KADIKOY",    source: "Hub Ops App",     by: "Burak Demir", notes: "FLM unloading, FM Trip KADIKOY000041 closed" },
+    { t: "12 Jan 17:45", status: "Added to Bag",         hub: "KADIKOY",    source: "Hub Ops App",     by: "Burak Demir", notes: "Bag GLSBAG045 → IST_EU_HUB" },
+    { t: "12 Jan 18:45", status: "In Transit",           hub: "KADIKOY",    source: "Hub Ops App",     by: "Burak Demir", notes: "Branch → hub run KADIKOY_AS_000019, seal 2214086" },
+    { t: "12 Jan 19:14", status: "Inscan at Hub",        hub: "IST_AS_HUB", source: "Hub Ops App",     by: "Murat Ertaş", notes: "Run KADIKOY_AS_000019 received, seal verified · bag GLSBAG045" },
     { t: "12 Jan 21:46", status: "Loaded",               hub: "IST_AS_HUB", source: "Hub Ops App",     by: "Murat Ertaş", notes: "MM Trip IST_AS_HUB000312" },
     { t: "12 Jan 22:00", status: "In Transit",           hub: "IST_AS_HUB", source: "Hub Ops App",     by: "Murat Ertaş", notes: "Departed, seal 9100457" },
-    { t: "13 Jan 03:52", status: "Reached at Hub",       hub: "IST_EU_HUB", source: "Hub Ops App",     by: "Levent Koç", notes: "Seal verified" },
+    { t: "13 Jan 03:52", status: "Inscan at Hub",        hub: "IST_EU_HUB", source: "Hub Ops App",     by: "Levent Koç", notes: "Seal verified" },
     { t: "13 Jan 04:08", status: "Unloaded",             hub: "IST_EU_HUB", source: "Hub Ops App",     by: "Levent Koç" },
     { t: "13 Jan 04:16", status: "De-bagged",            hub: "IST_EU_HUB", source: "Hub Ops App",     by: "Levent Koç" },
     { t: "13 Jan 08:30", status: "Reached at Hub",       hub: "BESIKTAS",   source: "Hub Ops App",     by: "Selin Kaya", notes: "Hub → branch truck IST_EU_HUB000327, left İkitelli 07:30" },
@@ -68,6 +69,10 @@ window.DEMO = (function () {
     { t: "13 Jan 11:02", status: "Delivery Arrival",     hub: "BESIKTAS",   source: "Rider App",       by: "Ozan Çelik", geo: "41.0449, 29.0021", accuracy: "8 m" },
     { t: "13 Jan 11:05", status: "Delivered",            hub: "BESIKTAS",   source: "Rider App",       by: "Ozan Çelik", otpGenerated: "Yes", otpVerified: "Yes", notes: "POD photo + signature" }
   ];
+  /* heroTimeline index map (used as &upto=N everywhere): 0 Softdata · 1 Pickup Awaited · 2 Pickup Scheduled · 3 Out For Pickup ·
+     4 Pickup Completed · 5 Inscan at Hub KADIKOY (FLM unload) · 6 Added to Bag KADIKOY · 7 In Transit (branch → hub run 18:45) ·
+     8 Inscan at Hub IST_AS_HUB (19:14) · 9 Loaded · 10 In Transit (line-haul 22:00) · 11 Inscan at Hub IST_EU_HUB (03:52) · 12 Unloaded ·
+     13 De-bagged · 14 Reached at Hub BESIKTAS (destination) · 15 Delivery Scheduled · 16 Out For Delivery · 17 Delivery Arrival · 18 Delivered */
 
   /* ---------- supporting parcels (so lists aren't empty) ---------- */
   const names = ["Ayşe Koç","Mehmet Arslan","Zeynep Doğan","Ali Kurt","Fatma Yıldız","Hasan Polat","Deniz Aksoy","Ebru Şen","Kerem Tunç","Seda Erdem","Okan Bulut","Gizem Acar","Tolga Uçar","İrem Çakır","Barış Özkan","Melis Güler","Cem Aydın","Pınar Kılıç","Onur Taş","Esra Yalçın"];
@@ -99,15 +104,39 @@ window.DEMO = (function () {
   D.mmTrips = [
     { id: "IST_AS_HUB000312", vehicle: "34 GLS 712", route: "IST_AS_EU_LH", connection: "22:00", dock: "IST_AS_HUB_DOCK_2", gate: "GATE_1", from: "IST_AS_HUB", to: "IST_EU_HUB", bags: 46, waybills: 612, hero: true },
     { id: "IST_AS_HUB000311", vehicle: "34 GLS 709", route: "IST_AS_EU_LH", connection: "21:30", dock: "IST_AS_HUB_DOCK_1", gate: "GATE_1", from: "IST_AS_HUB", to: "IST_EU_HUB", bags: 38, waybills: 540 },
-    { id: "KADIKOY_AS_000019",  vehicle: "34 KDK 290", route: "KDK_AS_FEED",  connection: "18:45", dock: "IST_AS_HUB_DOCK_3", gate: "GATE_2", from: "KADIKOY", to: "IST_AS_HUB", bags: 0, waybills: 214 },
+    { id: "KADIKOY_AS_000019",  vehicle: "34 KDK 290", route: "KDK_AS_FEED",  connection: "18:45", dock: "IST_AS_HUB_DOCK_3", gate: "GATE_2", from: "KADIKOY", to: "IST_AS_HUB", bags: 9, waybills: 121, seal: "2214086", arrival: "19:14" },
     { id: "IST_EU_HUB000327",   vehicle: "34 GLS 733", route: "EU_BSK_FEED",  connection: "07:30", dock: "IST_EU_HUB_DOCK_4", gate: "GATE_2", from: "IST_EU_HUB", to: "BESIKTAS", bags: 22, waybills: 388 }
   ];
   D.bags = [
-    { id: "GLSBAG045", status: "Sealed", cns: 14, kg: 38.6, origin: "IST_AS_HUB", destination: "IST_EU_HUB", cnDestination: "BESIKTAS", type: "Express Service Bag", tag: "Positive", trip: "IST_AS_HUB000312", hero: true },
-    { id: "GLSBAG044", status: "Sealed", cns: 11, kg: 29.1, origin: "IST_AS_HUB", destination: "IST_EU_HUB", cnDestination: "SISLI", type: "Express Service Bag", tag: "Positive", trip: "IST_AS_HUB000312" },
-    { id: "GLSBAG046", status: "Created", cns: 0, kg: 0, origin: "IST_AS_HUB", destination: "IST_EU_HUB", cnDestination: "BESIKTAS", type: "Premium Service Bag", tag: "Console", trip: "" },
-    { id: "GLSBAG043", status: "Loaded", cns: 17, kg: 44.0, origin: "IST_AS_HUB", destination: "IST_EU_HUB", cnDestination: "BESIKTAS", type: "Express Service Bag", tag: "Positive", trip: "IST_AS_HUB000311" }
+    { id: "GLSBAG045", status: "Sealed", cns: 14, kg: 38.6, origin: "KADIKOY", destination: "IST_EU_HUB", cnDestination: "BESIKTAS", type: "Express Service Bag", tag: "Positive", trip: "IST_AS_HUB000312", hero: true },
+    { id: "GLSBAG044", status: "Sealed", cns: 11, kg: 29.1, origin: "KADIKOY", destination: "IST_EU_HUB", cnDestination: "SISLI", type: "Express Service Bag", tag: "Positive", trip: "IST_AS_HUB000312" },
+    { id: "GLSBAG046", status: "Created", cns: 0, kg: 0, origin: "KADIKOY", destination: "IST_EU_HUB", cnDestination: "BESIKTAS", type: "Premium Service Bag", tag: "Console", trip: "" },
+    { id: "GLSBAG043", status: "Loaded", cns: 17, kg: 44.0, origin: "UMRANIYE", destination: "IST_EU_HUB", cnDestination: "BESIKTAS", type: "Express Service Bag", tag: "Positive", trip: "IST_AS_HUB000311" }
   ];
+  /* CNs in GLSBAG045 (same rule as web/bags.html + phone/hubops.html): the 13 lightest single-piece Beşiktaş parcels + the hero (12th scanned) */
+  D.bag45Cns = (function () {
+    const b = D.bags.find(x => x.hero);
+    const l = D.parcels.filter(p => p.branch === "BSK" && p.pieces === 1).slice().sort((a, c) => a.weightKg - c.weightKg)
+      .slice(0, b.cns - 1).map(p => p.cn).sort();
+    l.splice(11, 0, D.hero.cn); return l;
+  })();
+  /* The 46 bags on line-haul IST_AS_HUB000312 (Asia hub → Europe hub, 22:00). ONE list for hubops MM load / EU unload and
+     middlemile trip detail. Kadıköy run KADIKOY_AS_000019 carries GLSBAG044, 045 and 049–055: only its IST_EU_HUB bags
+     (044, 045, 050, 053, 055) ride the line-haul; 049, 051, 052, 054 (IST_AS_HUB) stay on the Asia side. Other branches' bags: GLSBAG060+.
+     Bag CNs sum to 598 + 14 loose parcels = 612 waybills. */
+  D.lineHaulBags = (function () {
+    const B = (id, cns, kg, origin, cnDestination, type, tag) => ({ id, cns, kg, origin, destination: "IST_EU_HUB", cnDestination, type: type || "Express Service Bag", tag: tag || "Positive" });
+    const b45 = D.bags.find(x => x.id === "GLSBAG045"), b44 = D.bags.find(x => x.id === "GLSBAG044");
+    const l = [B(b45.id, b45.cns, b45.kg, b45.origin, b45.cnDestination, b45.type, b45.tag), B(b44.id, b44.cns, b44.kg, b44.origin, b44.cnDestination, b44.type, b44.tag),
+      B("GLSBAG050", 12, 30.4, "KADIKOY", "SISLI"), B("GLSBAG053", 16, 39.4, "KADIKOY", "BESIKTAS"), B("GLSBAG055", 11, 27.9, "KADIKOY", "BAKIRKOY")];
+    const org = ["UMRANIYE", "ATASEHIR", "USKUDAR", "MALTEPE", "KARTAL"], dst = ["BESIKTAS", "SISLI", "BAKIRKOY", "BEYLIKDUZU", "SARIYER", "FATIH", "BAGCILAR", "ESENYURT"];
+    for (let n = 60; n <= 100; n++) {
+      const c = 12 + (n % 3);
+      l.push(B("GLSBAG" + String(n).padStart(3, "0"), c, +(c * (2.3 + ((n * 37) % 80) / 100)).toFixed(1), org[n % 5], dst[n % 8], n % 4 === 0 ? "Premium Service Bag" : "", n % 6 === 0 ? "Console" : ""));
+    }
+    const sum = l.reduce((s, x) => s + x.cns, 0); l[l.length - 1].cns += 598 - sum;
+    return l;
+  })();
 
   /* ---------- masters (Setup chapter) ---------- */
   D.routes = [
@@ -121,6 +150,7 @@ window.DEMO = (function () {
     { route: "IST_AS_EU_LH", hub: "IST_AS_HUB", arr: "—", dep: "22:00", mode: "SURFACE" },
     { route: "IST_AS_EU_LH", hub: "IST_EU_HUB", arr: "03:50", dep: "—", mode: "SURFACE" },
     { route: "KDK_AS_FEED",  hub: "KADIKOY",    arr: "—", dep: "18:45", mode: "SURFACE" },
+    { route: "KDK_AS_FEED",  hub: "IST_AS_HUB", arr: "19:12", dep: "—", mode: "SURFACE" },
     { route: "EU_BSK_FEED",  hub: "IST_EU_HUB", arr: "—", dep: "07:30", mode: "SURFACE" },
     { route: "EU_BSK_FEED",  hub: "BESIKTAS",   arr: "08:30", dep: "—", mode: "SURFACE" }
   ];

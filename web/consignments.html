@@ -4,11 +4,15 @@
   Shipsy Consignments Dashboard + Consignment Details (copy of the real ops portal layout).
 
   STATES (#s=<key>, optional &upto=N = index into DEMO.heroTimeline, limits what has happened so far)
-    list-kdk    Kadıköy branch scope. Hero GLSTR10421 row "Pickup Awaited" (highlighted). Chapter 2.
-    list-ashub  Asia hub (IST_AS_HUB) scope. Hero "Bagged"; Inscan at Hub / Bagged tabs filled. Chapter 5.
+    list-kdk    Kadıköy branch scope. Hero GLSTR10421 row "Pickup Awaited" (highlighted). Chapter 2. With &upto=5 the hero is
+                "Inscan at Hub" (FLM unload 17:20), &upto=6 "Bagged" (GLSBAG045, 17:45), &upto=7 "In Transit" (KADIKOY_AS_000019, 18:45).
+    list-ashub  Asia hub (IST_AS_HUB) scope. Hero "Inscan at Hub" (19:14, off the Kadıköy run; bags arrive made at the branches). Chapter 6.
     list-euhub  Europe hub (IST_EU_HUB) hub-manager scope. Hero "De-bagged"; every tab has a count. Chapter 8.
-    list-bsk    Beşiktaş branch scope. Hero "Out For Delivery" on BESIKTAS000087. Chapter 9/10.
-    detail      Hero Consignment Details tab (header status follows &upto=, default = full history).
+    Status rule: "Inscan at Hub" at the first branch and at every hub on the way; "Reached at Hub" only at the destination branch.
+    list-bsk    Beşiktaş branch scope. Default hero "Out For Delivery" on BESIKTAS000087; &upto=14 (08:30) hero "Reached at Hub", others
+                Reached at Hub / Delivery Scheduled (no delivery outcomes before upto 16). Chapter 9/10. Statuses are deterministic per scope.
+    (list-bsk &eve=1: Wed evening after the trips closed: Ozan's stops 6 + 8 Undelivered at the branch, GLSTR10433 delivered on the reattempt)
+    detail      Hero Consignment Details tab (&dt=rider opens Rider Events with the Proof of Delivery: photo, signature, OTP) (header status follows &upto=, default = full history).
     tracking    Hero CN Tracking tab (rows = heroTimeline[0..upto], newest first). Chapter 11.
 
   Extra hash params: &tab=<status tab id> (list), &cn=<CN> (detail of another CN), &from=<list state> (back arrow target).
@@ -241,28 +245,28 @@ function tabOf(s, hubScope) {
     case "Bagged": case "Added to Bag": return "bagged";
     case "Loaded": return "loaded";
     case "Unloaded": return "inbound";
-    case "RTO Initiated": return "rto";
     default: return "exception";
   }
 }
-function dotCls(s) { return /Undelivered|Failed|Shortage|Damaged|RTO/.test(s) ? "r" : /Awaited|Softdata/.test(s) ? "o" : ""; }
-var TABS = [["all", "All"], ["unplanned", "Unplanned"], ["planned", "Planned"], ["intransit", "In Transit"], ["success", "Success"], ["failed", "Failed"], ["inscan", "Inscan at Hub"], ["bagged", "Bagged"], ["loaded", "Loaded"], ["inbound", "Inbound"], ["rto", "RTO"], ["exception", "Exception"]];
+function dotCls(s) { return /Undelivered|Failed|Shortage|Damaged/.test(s) ? "r" : /Awaited|Softdata/.test(s) ? "o" : ""; }
+var TABS = [["all", "All"], ["unplanned", "Unplanned"], ["planned", "Planned"], ["intransit", "In Transit"], ["success", "Success"], ["failed", "Failed"], ["inscan", "Inscan at Hub"], ["bagged", "Bagged"], ["loaded", "Loaded"], ["inbound", "Inbound"], ["exception", "Exception"]];
 
 /* hero trip by journey index */
 function heroTrip(i) {
   if (i >= 2 && i <= 4) return H.fmTrip;
-  if (i >= 8 && i <= 9) return H.mmTrip;
-  if (i === 13) return H.hubToBranchTrip;
-  if (i >= 14) return H.lmTrip;
+  if (i === 7) return H.branchToHubTrip;
+  if (i >= 9 && i <= 10) return H.mmTrip;
+  if (i === 14) return H.hubToBranchTrip;
+  if (i >= 15) return H.lmTrip;
   return "";
 }
 
 /* ---------------- scopes ---------------- */
 var SCOPES = {
   "list-kdk":   { hub: "Kadıköy, KADIKOY", hubScope: false, heroIdx: 1, from: "11/01/2027", to: "12/01/2027", kpi: [0, 94, 100, 7, 12, 0, 7, 12, 91] },
-  "list-ashub": { hub: "Asia Hub – Sancaktepe, IST_AS_HUB", hubScope: true, heroIdx: 7, from: "12/01/2027", to: "12/01/2027", kpi: [96, 0, 4, 0, 0, 0, 0, 0, 0] },
-  "list-euhub": { hub: "Europe Hub – İkitelli, IST_EU_HUB", hubScope: true, heroIdx: 12, from: "12/01/2027", to: "13/01/2027", kpi: [97, 92, 3, 0, 0, 88, 0, 0, 86] },
-  "list-bsk":   { hub: "Beşiktaş, BESIKTAS", hubScope: false, heroIdx: 15, from: "12/01/2027", to: "13/01/2027", kpi: [0, 93, 0, 9, 14, 41, 9, 14, 38] }
+  "list-ashub": { hub: "Asia Hub – Sancaktepe, IST_AS_HUB", hubScope: true, heroIdx: 8, from: "12/01/2027", to: "12/01/2027", kpi: [96, 0, 4, 0, 0, 0, 0, 0, 0] },
+  "list-euhub": { hub: "Europe Hub – İkitelli, IST_EU_HUB", hubScope: true, heroIdx: 13, from: "12/01/2027", to: "13/01/2027", kpi: [97, 92, 3, 0, 0, 88, 0, 0, 86] },
+  "list-bsk":   { hub: "Beşiktaş, BESIKTAS", hubScope: false, heroIdx: 16, from: "12/01/2027", to: "13/01/2027", kpi: [0, 93, 0, 9, 14, 41, 9, 14, 38] }
 };
 var KPI_LBL = ["Pickup %", "First Attempt Delivery %", "Not picked up %", "Num Riders", "Num Areas Serviced", "Attempted %", "Num Riders - Retail", "Num Areas Serviced - Retail", "Delivered %"];
 var HUB_LIST = [["list-kdk", "Kadıköy", "KADIKOY"], ["list-ashub", "Asia Hub – Sancaktepe", "IST_AS_HUB"], ["list-euhub", "Europe Hub – İkitelli", "IST_EU_HUB"], ["list-bsk", "Beşiktaş", "BESIKTAS"]];
@@ -270,11 +274,15 @@ var HUB_LIST = [["list-kdk", "Kadıköy", "KADIKOY"], ["list-ashub", "Asia Hub �
 var CREATE_KDK = ["11 Jan 09:12", "11 Jan 09:40", "11 Jan 10:05", "11 Jan 10:31", "11 Jan 11:02", "11 Jan 11:47", "11 Jan 12:20", "11 Jan 13:08", "11 Jan 13:55", "11 Jan 14:16", "11 Jan 14:49", "11 Jan 15:21", "11 Jan 15:58", "11 Jan 16:10", "11 Jan 16:27", "11 Jan 16:55", "11 Jan 17:12", "11 Jan 17:30", "11 Jan 17:44", "11 Jan 17:59"];
 function created(i) { var t = CREATE_KDK[i % CREATE_KDK.length]; return t; }
 
-function buildRows(scope, upto) {
+var BAG45 = D.bag45Cns || [];
+function inBag45(p) { return BAG45.indexOf(p.cn) >= 0 && p.cn !== H.cn; }
+function buildRows(scope, upto, eve) {
   var S = SCOPES[scope], rows = [], parcels = D.parcels;
   var hi = upto != null ? upto : S.heroIdx, hs = listLabel(TL[hi].status);
-  rows.push({ cn: H.cn, hero: true, created: "11 Jan 16:42", status: hs, idx: hi,
-    type: hi <= 4 ? "Pickup" : "Delivery", trip: heroTrip(hi), pieces: H.pieces, customer: P.shipper.name, dest: "Ihlamurdere Cad. No:38 D:5, Beşiktaş" });
+  /* Beşiktaş view before the 08:30 arrival: the hero is on the 07:30 hub → branch truck with the branch's other parcels */
+  var inTruck = scope === "list-bsk" && hi >= 11 && hi < 14;
+  rows.push({ cn: H.cn, hero: true, created: "11 Jan 16:42", status: inTruck ? "In Transit" : hs, idx: hi,
+    type: hi <= 4 ? "Pickup" : "Delivery", trip: inTruck ? H.hubToBranchTrip : heroTrip(hi), pieces: H.pieces, customer: P.shipper.name, dest: "Ihlamurdere Cad. No:38 D:5, Beşiktaş" });
   function add(p, i, status, trip, type) {
     rows.push({ cn: p.cn, created: created(i), status: status, type: type || p.type, trip: trip || "", pieces: p.pieces, customer: p.customer, dest: p.address, p: p });
   }
@@ -283,28 +291,42 @@ function buildRows(scope, upto) {
     var delPool = ["Out For Delivery", "Delivered", "Reached at Hub", "Delivered", "Out For Delivery", "Delivery Scheduled", "Undelivered", "Delivered", "Reached at Hub", "Out For Delivery", "Delivered", "Delivery Scheduled", "Delivered"];
     var pi = 0, di = 0;
     parcels.filter(function (p) { return p.branch === "KDK"; }).forEach(function (p, i) {
-      if (p.type === "Pickup") { var s = pickPool[pi++ % pickPool.length]; add(p, i, s, s === "Pickup Awaited" ? "" : "KADIKOY000040"); }
-      else { var s2 = delPool[di++ % delPool.length]; add(p, i, s2, /Out For|Delivered/.test(s2) ? (di % 2 ? "KADIKOY000038" : "KADIKOY000039") : s2 === "Delivery Scheduled" ? "KADIKOY000042" : ""); }
+      if (p.type === "Pickup") {
+        var s = pickPool[pi++ % pickPool.length];
+        if (hi >= 5 && pi % 2 === 0) s = hi >= 7 ? "In Transit" : hi >= 6 ? "Bagged" : "Inscan at Hub";
+        add(p, i, s, s === "Pickup Awaited" || s === "Inscan at Hub" || s === "Bagged" ? "" : s === "In Transit" ? H.branchToHubTrip : "KADIKOY000040");
+      }
+      else { var s2 = delPool[di++ % delPool.length]; if (hi < 3 && /Out For|Delivered|Undelivered/.test(s2)) s2 = di % 2 ? "Delivery Scheduled" : "Reached at Hub"; /* before couriers leave (Tue 09:30) */ add(p, i, s2, /Out For|Delivered/.test(s2) ? (di % 2 ? "KADIKOY000038" : "KADIKOY000039") : s2 === "Delivery Scheduled" ? "KADIKOY000042" : ""); }
     });
   } else if (scope === "list-ashub") {
-    var pool = ["Bagged", "Inscan at Hub", "Bagged", "Loaded", "Bagged", "Reached at Hub", "Inscan at Hub", "Bagged", "Loaded", "Inscan at Hub"];
+    var pool = ["Inscan at Hub", "Inscan at Hub", "Loaded", "In Transit", "Inscan at Hub", "Bagged", "Loaded", "Inscan at Hub", "In Transit", "Inscan at Hub"];
     parcels.filter(function (p) { return p.branch === "KDK"; }).forEach(function (p, i) {
-      var s = pool[i % pool.length]; add(p, i, s, s === "Loaded" ? "IST_AS_HUB000311" : s === "Reached at Hub" ? H.branchToHubTrip : "", "Delivery");
+      var s = pool[i % pool.length]; add(p, i, s, s === "Loaded" ? "IST_AS_HUB000311" : s === "In Transit" ? "ATASEHIR_AS_000017" : "", "Delivery");
     });
+    /* GLSBAG045's other parcels travel with the hero (same run, same status) */
+    if (hi >= 7) parcels.forEach(function (p, i) { if (inBag45(p)) add(p, i, hs, heroTrip(hi), "Delivery"); });
   } else if (scope === "list-euhub") {
-    var pool2 = ["Reached at Hub", "Unloaded", "De-bagged", "Inscan at Hub", "Bagged", "Loaded", "Out For Delivery", "Delivery Scheduled", "Delivered", "In Transit", "De-bagged", "Undelivered", "Pickup Awaited", "Inscan at Hub", "RTO Initiated", "Bagged", "Shortage", "Reached at Hub", "Delivered"];
+    /* deterministic: Beşiktaş parcels came on the hero's line-haul (GLSBAG045 / GLSBAG053) and follow the hero's stage;
+       the rest are fixed hub statuses for Wed ~07:30 (nothing delivered or out for delivery before couriers leave at 09:30) */
+    var pool2 = ["Inscan at Hub", "Unloaded", "De-bagged", "Bagged", "Loaded", "Inscan at Hub", "Shortage", "De-bagged", "Bagged", "Unloaded"];
     parcels.forEach(function (p, i) {
+      if (p.branch === "BSK") { add(p, i, hs, heroTrip(hi), "Delivery"); return; }
       var s = pool2[i % pool2.length];
-      var trip = s === "Loaded" ? H.hubToBranchTrip : s === "In Transit" ? H.mmTrip : s === "Reached at Hub" || s === "Unloaded" ? H.mmTrip : /Out For|Delivered|Scheduled/.test(s) ? "SISLI000052" : "";
-      add(p, i, s, trip, "Delivery");
+      add(p, i, s, s === "Loaded" ? "IST_EU_HUB000328" : s === "Unloaded" ? H.mmTrip : "", "Delivery");
     });
   } else {
-    var pool3 = ["Out For Delivery", "Out For Delivery", "Delivered", "Reached at Hub", "Out For Delivery", "Delivery Scheduled", "Delivered", "Out For Delivery", "Undelivered"];
+    /* Beşiktaş: Ozan's trip BESIKTAS000087 (stops as in the planner/driver app) follows the hero's clock; nothing is out for
+       delivery, delivered or undelivered before the couriers leave (upto < 16) */
+    var LM = ["GLSTR10417", "GLSTR10416", D.failedExample.cn, H.cn, "GLSTR10419", "GLSTR10424", "GLSTR10411", "GLSTR10423"];
     var fe = D.failedExample;
-    rows.push({ cn: fe.cn, created: "12 Jan 10:22", status: hi >= 15 && hi < 17 ? "Out For Delivery" : hi >= 17 ? "Undelivered" : "Delivery Scheduled", type: "Delivery", trip: H.lmTrip, pieces: 1, customer: "Boyner", dest: fe.address });
+    rows.push({ cn: fe.cn, created: "12 Jan 10:22", status: hi < 14 ? "In Transit" : hi < 16 ? "Delivery Scheduled" : hi === 16 ? "Out For Delivery" : eve ? "Delivered" : "Undelivered", type: "Delivery", trip: hi < 14 ? H.hubToBranchTrip : H.lmTrip, pieces: 1, customer: "Boyner", dest: fe.address });
     parcels.filter(function (p) { return p.branch === "BSK"; }).forEach(function (p, i) {
-      var s = pool3[i % pool3.length];
-      add(p, i, s, s === "Out For Delivery" ? (i % 3 === 0 ? "BESIKTAS000086" : H.lmTrip) : s === "Delivered" ? "BESIKTAS000085" : s === "Delivery Scheduled" ? "BESIKTAS000088" : "", "Delivery");
+      var stop = LM.indexOf(p.cn) + 1, s, trip;
+      if (hi < 14) { s = "In Transit"; trip = H.hubToBranchTrip; }
+      else if (stop) { trip = H.lmTrip; s = hi < 16 ? "Delivery Scheduled" : eve ? (stop === 6 || stop === 8 ? "Undelivered" : "Delivered") : hi >= 17 && stop < 3 ? "Delivered" : "Out For Delivery"; }
+      else if (i % 3 === 2) { s = "Reached at Hub"; trip = ""; }
+      else { trip = i % 3 ? "BESIKTAS000088" : "BESIKTAS000086"; s = hi < 16 ? "Delivery Scheduled" : eve ? (i % 7 === 3 ? "Undelivered" : "Delivered") : hi >= 17 && i % 2 ? "Delivered" : "Out For Delivery"; }
+      add(p, i, s, trip, "Delivery");
     });
   }
   /* creation-time sort, newest first, hero kept near the top as in the real (Created At) sort */
@@ -335,8 +357,9 @@ function tbIcons() { return '<div class="tb-ic"><span>' + IC.target + "</span><s
 /* ---------------- list view ---------------- */
 function renderList(scope, h) {
   var S = SCOPES[scope], up = upto(h);
-  var key = scope + "|" + (up == null ? "" : up);
-  if (ST.key !== key) { ST.key = key; ST.rows = buildRows(scope, up); ST.tab = h.tab || "all"; ST.q = ""; ST.sel = {}; }
+  var eve = scope === "list-bsk" && h.eve === "1";
+  var key = scope + "|" + (up == null ? "" : up) + (eve ? "|eve" : "");
+  if (ST.key !== key) { ST.key = key; ST.rows = buildRows(scope, up, eve); ST.tab = h.tab || "all"; ST.q = ""; ST.sel = {}; }
   var rows = ST.rows, cnt = {};
   TABS.forEach(function (t) { cnt[t[0]] = 0; });
   rows.forEach(function (r) { cnt.all++; cnt[r.tab]++; });
@@ -345,7 +368,7 @@ function renderList(scope, h) {
   var allOn = vis.length && vis.every(function (r) { return ST.sel[r.cn]; });
 
   var html = topbarList(S, scope) +
-    '<div class="kpis">' + S.kpi.map(function (v, i) { return '<div class="kpi"><b>' + v + "</b><span>" + KPI_LBL[i] + "</span></div>"; }).join("") + '<div class="kpi" style="flex:.55"><b>' + (scope === "list-euhub" ? 0 : S.kpi[5]) + '</b><span>First Attempt %</span></div><div class="kpi-x"><i>' + IC.collapse + "</i></div></div>" +
+    '<div class="kpis">' + kpiOf(scope, up).map(function (v, i) { return '<div class="kpi"><b>' + v + "</b><span>" + KPI_LBL[i] + "</span></div>"; }).join("") + '<div class="kpi" style="flex:.55"><b>' + (scope === "list-euhub" ? 0 : kpiOf(scope, up)[5]) + '</b><span>First Attempt %</span></div><div class="kpi-x"><i>' + IC.collapse + "</i></div></div>" +
     '<nav class="stabs">' + TABS.map(function (t) { return '<button class="stab' + (ST.tab === t[0] ? " on" : "") + '" data-tab="' + t[0] + '">' + t[1] + ' <span class="pill">' + cnt[t[0]] + "</span></button>"; }).join("") + "</nav>" +
     '<div class="panel"><div class="filters"><label>CN Reference Number : <input id="fq" placeholder="CN Reference Number" value="' + esc(ST.q) + '"></label>' +
       '<button class="fdd">Service Type ' + IC.down + '</button><button class="fdd">Status ' + IC.down + '</button><button class="fdd">Customer Code ' + IC.down + '</button>' +
@@ -380,11 +403,13 @@ function renderList(scope, h) {
   $("#gq").onkeydown = function (e) { if (e.key === "Enter") { var v = this.value.trim().toUpperCase(); var r = ST.rows.filter(function (x) { return x.cn === v; })[0]; if (r) openCn(r.cn, scope, h); else msg("No consignment found for " + (v || "empty reference"), "info"); } };
   $("#hubBtn").onclick = function (e) { e.stopPropagation(); hubMenu(scope); };
 }
+/* Beşiktaş before the couriers leave (upto < 16): nothing attempted or delivered yet */
+function kpiOf(scope, up) { var S = SCOPES[scope], hi = up != null ? up : S.heroIdx; return scope === "list-bsk" && hi < 16 ? [0, 0, 0, 9, 14, 0, 9, 14, 0] : S.kpi; }
 function selected() { return Object.keys(ST.sel).filter(function (k) { return ST.sel[k]; }); }
 function doAct(a, scope, h) {
   var s = selected();
   if (a === "Add Consignments") { msg("Add Consignments: single or bulk upload (Excel)", "info"); return; }
-  if (a === "more") { msg("More: Mark RTO · Assign Bag · Download · Bulk Update", "info"); return; }
+  if (a === "more") { msg("More: Assign Bag · Download · Bulk Update", "info"); return; }
   if (!s.length) { msg("Please select at least one consignment", "info"); return; }
   var n = s.length + " consignment" + (s.length > 1 ? "s" : "");
   var t = { "Update Consignments": "Update requested for " + n, "Print Label": "Label generated for " + n, "Inscan At Hub": n + " inscanned at hub", "Outscan at hub": n + " outscanned at hub", "Arrival": "Arrival marked for " + n }[a];
@@ -414,9 +439,13 @@ function eventsFor(cn, h) {
   if (cn === H.cn) { var u = upto(h); if (u == null) u = TL.length - 1; return TL.slice(0, u + 1); }
   /* another CN: same journey template, truncated at its current status */
   var st = h.st || "Pickup Awaited", p = D.parcels.filter(function (x) { return x.cn === cn; })[0] || D.failedExample;
-  var map = { "Bagged": "Added to Bag", "Undelivered": "Delivery Arrival", "RTO Initiated": "Delivery Arrival", "Shortage": "Unloaded" };
+  var map = { "Bagged": "Added to Bag", "Undelivered": "Delivery Arrival", "Shortage": "Unloaded" };
   var target = map[st] || st, idx = CHAIN.lastIndexOf(target);
-  if (target === "Reached at Hub") idx = st && h.from === "list-kdk" ? 5 : h.from === "list-ashub" ? 5 : h.from === "list-euhub" ? 10 : 13;
+  /* "Reached at Hub" only at the destination branch; "Inscan at Hub" at the first branch and every hub on the way */
+  if (target === "Inscan at Hub") idx = h.from === "list-kdk" ? 5 : h.from === "list-ashub" ? 8 : 11;
+  if (target === "In Transit" && h.from === "list-kdk") idx = 7;
+  if (target === "In Transit" && h.from === "list-ashub") idx = 7;
+  if (target === "Added to Bag" && h.from !== "list-euhub") idx = 6;
   if (idx < 0) idx = 1;
   var bsk = p.branch === "BSK" || h.from === "list-bsk";
   var ev = TL.slice(0, idx + 1).map(function (e) {
@@ -427,8 +456,8 @@ function eventsFor(cn, h) {
     c.geo = e.geo ? (p.lat ? p.lat.toFixed(4) + ", " + p.lng.toFixed(4) : e.geo) : "";
     return c;
   });
+  if (st === "Reached at Hub" && p.branch === "KDK") ev[ev.length - 1].hub = "KADIKOY";
   if (st === "Undelivered") ev.push({ t: "13 Jan 10:24", status: "Undelivered", hub: "BESIKTAS", source: "Rider App", by: "Ozan Çelik", otpGenerated: "Yes", otpVerified: "No", notes: "Customer not available", geo: p.lat ? p.lat.toFixed(4) + ", " + p.lng.toFixed(4) : "", accuracy: "11 m" });
-  if (st === "RTO Initiated") ev.push({ t: "13 Jan 18:10", status: "RTO Initiated", hub: bsk ? "BESIKTAS" : "IST_EU_HUB", source: "Ops Dashboard", by: "Selin Kaya", notes: "Refused by consignee" });
   if (st === "Shortage") ev.push({ t: "13 Jan 04:10", status: "Shortage", hub: "IST_EU_HUB", source: "Hub Ops App", by: "Levent Koç", notes: "Not found at unload" });
   return ev;
 }
@@ -464,11 +493,11 @@ function renderDetail(h, defTab) {
   $$("[data-unmask]").forEach(function (b) { b.onclick = function () { ST.unmasked = true; renderDetail(h, defTab); msg("Masked data shown for " + cn + " · access logged", "ok"); }; });
   if (ST.scrollAddr) { ST.scrollAddr = false; var a = $("#addrSec"); if (a) window.scrollTo(0, a.getBoundingClientRect().top + window.scrollY - 70); }
 }
-function scopeForIdx(i) { return i <= 5 ? "list-kdk" : i <= 9 ? "list-ashub" : i <= 12 ? "list-euhub" : "list-bsk"; }
+function scopeForIdx(i) { return i <= 7 ? "list-kdk" : i <= 10 ? "list-ashub" : i <= 13 ? "list-euhub" : "list-bsk"; }
 function actionsMenu(h, defTab) {
   closeOv();
   var m = document.createElement("div"); m.className = "amenu";
-  m.innerHTML = ["View Masked Data", "Print Label", "Update Consignment", "Mark Consignment as RTO", "Create Support Ticket"].map(function (x) { return "<button>" + x + "</button>"; }).join("");
+  m.innerHTML = ["View Masked Data", "Print Label", "Update Consignment", "Create Support Ticket"].map(function (x) { return "<button>" + x + "</button>"; }).join("");
   $(".dv-h").appendChild(m);
   $$("button", m).forEach(function (b) { b.onclick = function (e) {
     e.stopPropagation(); m.remove();
@@ -530,23 +559,26 @@ function piecesTab(cn, isHero, p, status) {
 }
 function splitGeo(g) { if (!g) return ["", ""]; var a = g.split(","); return [a[0].trim(), a[1].trim()]; }
 function trackingTab(ev) {
-  var cols = ["Status", "Time", "Hub Code", "Source", "Employee", "Worker", "Notes", "OTP Generated", "OTP Verified", "Lat", "Lng", "Location accuracy", "Carrier"];
-  var w = ["10.5%", "9.5%", "8%", "8%", "8%", "7.5%", "15%", "6.5%", "6.5%", "5.5%", "5.5%", "5.5%", "4.5%"];
+  var cols = ["Status", "Time", "Hub Code", "Source", "Employee", "Worker", "Notes", "POD Image", "OTP Generated", "OTP Verified", "Lat", "Lng", "Location accuracy", "Carrier"];
+  var w = ["9.5%", "9%", "7.5%", "7.5%", "7.5%", "7%", "12%", "10%", "5.5%", "5.5%", "5%", "5%", "5%", "4%"];
+  var POD_URL = "https://gls-tr-pod.s3.eu-central-1.amazonaws.com/pod/2027/01/13/" + H.cn + "_POD_110512.jpg";
   var rows = ev.slice().reverse();
   return '<div class="sbar"><button class="cv">' + IC.grid + " Custom view " + IC.down + '</button><button class="gear">' + IC.gear + "</button></div>" +
     '<div class="sec"><table class="dt"><colgroup>' + w.map(function (x) { return '<col style="width:' + x + '">'; }).join("") + "</colgroup><thead><tr>" + cols.map(function (c) { return '<th title="' + c + '">' + c + "</th>"; }).join("") + "</tr></thead><tbody>" +
     rows.map(function (e) {
       var rider = e.source === "Rider App", g = splitGeo(e.geo);
       if (e.status === "Delivered" && !e.geo) g = [P.consignee.lat.toFixed(4), P.consignee.lng.toFixed(4)];
-      return '<tr><td title="' + esc(e.status) + '">' + esc(e.status) + "</td><td>" + fmtSlash(e.t) + "</td><td>" + e.hub + "</td><td>" + e.source + "</td><td>" + (rider ? "" : esc(e.by)) + "</td><td>" + (rider ? esc(e.by) : "") + '</td><td title="' + esc(e.notes || "") + '">' + esc(e.notes || "") + "</td><td>" + (e.otpGenerated || "") + "</td><td>" + (e.otpVerified || "") + "</td><td>" + g[0] + "</td><td>" + g[1] + "</td><td>" + (e.accuracy || (e.status === "Delivered" ? "8 m" : "")) + "</td><td>SELF</td></tr>";
+      return '<tr><td title="' + esc(e.status) + '">' + esc(e.status) + "</td><td>" + fmtSlash(e.t) + "</td><td>" + e.hub + "</td><td>" + e.source + "</td><td>" + (rider ? "" : esc(e.by)) + "</td><td>" + (rider ? esc(e.by) : "") + '</td><td title="' + esc(e.notes || "") + '">' + esc(e.notes || "") + "</td><td>" + (e.status === "Delivered" ? '<a href="#" onclick="return false" title="' + POD_URL + '" style="color:#1565d8;text-decoration:underline;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + POD_URL + "</a>" : "") + "</td><td>" + (e.otpGenerated || "") + "</td><td>" + (e.otpVerified || "") + "</td><td>" + g[0] + "</td><td>" + g[1] + "</td><td>" + (e.accuracy || (e.status === "Delivered" ? "8 m" : "")) + "</td><td>SELF</td></tr>";
     }).join("") + "</tbody></table></div>";
 }
 function logsTab(ev, isHero) {
   var L = [["11 Jan 16:42", "Consignment created", "", "Created via Customer Portal", "Elif Aydın"]];
   if (has(ev, "Pickup Scheduled")) L.push(["12 Jan 09:05", "Trip Assigned", "Unassigned", H.fmTrip, "Burak Demir"]);
-  if (has(ev, "Added to Bag")) L.push(["12 Jan 19:40", "Bag Number", "", H.bag, "Murat Ertaş"]);
+  if (has(ev, "Added to Bag")) L.push(["12 Jan 17:45", "Bag Number", "", H.bag, "Burak Demir"]);
+  if (ev.length > 8) L.push(["12 Jan 19:14", "Current Hub", "KADIKOY", "IST_AS_HUB", "Murat Ertaş"]);
+  if (ev.length > 11) L.push(["13 Jan 03:52", "Current Hub", "IST_AS_HUB", "IST_EU_HUB", "Levent Koç"]);
   if (has(ev, "De-bagged")) L.push(["13 Jan 04:16", "Bag Number", H.bag, "", "Levent Koç"]);
-  if (has(ev, "Reached at Hub") && ev.length > 13) L.push(["13 Jan 08:30", "Current Hub", "IST_EU_HUB", "BESIKTAS", "Selin Kaya"]);
+  if (has(ev, "Reached at Hub")) L.push(["13 Jan 08:30", "Current Hub", "IST_EU_HUB", "BESIKTAS", "Selin Kaya"]);
   if (has(ev, "Delivery Scheduled")) L.push(["13 Jan 08:52", "Trip Assigned", "Unassigned", H.lmTrip, "Selin Kaya"]);
   return '<div class="sbar"><button class="gear">' + IC.gear + "</button></div>" +
     '<div class="sec"><table class="dt"><thead><tr><th>Time</th><th>Field</th><th>Old Value</th><th>New Value</th><th>Updated By</th></tr></thead><tbody>' +

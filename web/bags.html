@@ -1,12 +1,15 @@
 <!--
   GLS Türkiye demo · web/bags.html · Shipsy ops portal "Bags" module (Consignments → Bags)
   STATES (#s=<key>):
-    list    – Bags list at Asia Hub – Sancaktepe (Action menu, Bag Tag chips). Honours &upto=N (heroTimeline index) to show GLSBAG045 at a later stage.
-    create  – Create Bag form (Pickup = Current Hub, Delivery = Destination Hub → IST_EU_HUB, Bag Type) + yellow "Help is here" panel.
-    scan    – GLSBAG045 allocated from virtual series GLSBAG001–999; scan 14 CNs (hero GLSTR10421 per piece), wrong-destination CN rejected, Seal Bag.
+    Bagging happens at the ORIGIN BRANCH: Kadıköy (KADIKOY, Burak Demir) bags parcels ≤25 kg by destination hub, 17:35–17:55 Tue.
+    list    – Bags list at Kadıköy (Action menu, Bag Tag chips). Honours &upto=N (heroTimeline index) to show GLSBAG045 at a later stage
+              (default hub follows the stage: KADIKOY → IST_AS_HUB from 19:14 → IST_EU_HUB from 03:52).
+    create  – Create Bag form at KADIKOY (Pickup = Current Hub, Delivery = Destination Hub → IST_EU_HUB, Bag Type) + yellow "Help is here" panel.
+    scan    – GLSBAG045 allocated from virtual series GLSBAG001–999; scan 14 Kadıköy-origin CNs to Beşiktaş (hero GLSTR10421 per piece, 12th, 17:45),
+              an Ümraniye CN (destination hub IST_AS_HUB) rejected, Seal Bag (17:55).
     sealed  – Bag Detail of GLSBAG045: header card + Bag Details / Consignment List / Tracking tabs. Honours &upto=N and &tab=details|cns|tracking.
-    debag   – Europe Hub – İkitelli De-Bag: scan GLSBAG045, scan each CN (ticks), auto-complete → bag De-bagged, CNs Reached at Hub.
-  Extra hash params: &bag=GLSBAG044 (detail of another bag), &hub=EU (list at Europe hub).
+    debag   – Europe Hub – İkitelli De-Bag: scan GLSBAG045, scan each CN (ticks), auto-complete → bag De-bagged, CNs De-bagged.
+  Extra hash params: &bag=GLSBAG044 (detail of another bag), &hub=KDK|AS|EU (list at Kadıköy / Asia hub / Europe hub).
   EVENTS (parent.postMessage({gls:'event', name}, '*')):
     bag.created   – Next on Create Bag allocates GLSBAG045 (moves to scan)
     bag.sealed    – Seal Bag (moves to sealed)
@@ -203,13 +206,14 @@ const I = {
 };
 
 /* ---------------- data derived for this module ---------------- */
-const HUBNAME = { AS: D.hubs.AS.name, EU: D.hubs.EU.name };
-const HUBCODE = { AS: D.hubs.AS.code, EU: D.hubs.EU.code };
+const HUBNAME = { KDK: D.branches.KDK.name + ' (Branch)', AS: D.hubs.AS.name, EU: D.hubs.EU.name };
+const HUBCODE = { KDK: D.branches.KDK.code, AS: D.hubs.AS.code, EU: D.hubs.EU.code };
+const KDKC = D.branches.KDK.code;
 const BSK_PINS = ['34349','34357','34340','34337','34342','34345','34335','34330','34347','34353','34357','34340','34349'];
 const SISLI_PINS = ['34381','34384','34387','34394','34371','34360'];
-const EMP = { AS: 'IST_AS_OPS_MERTAS', EU: 'IST_EU_OPS_LKOC' };
+const EMP = { KDK: 'KADIKOY_BM_BDEMIR', AS: 'IST_AS_OPS_MERTAS', EU: 'IST_EU_OPS_LKOC' };
 
-/* Hero bag: hero + 13 Beşiktaş-bound parcels. Bag-local weights are scaled so the bag sums to DEMO.bags kg. */
+/* Hero bag (made at Kadıköy): hero + 13 Kadıköy-origin, Beşiktaş-bound parcels. Bag-local weights are scaled so the bag sums to DEMO.bags kg. */
 function buildHeroCNs(){
   const pool = D.parcels.filter(p => p.branch === 'BSK' && p.pieces === 1 && p.cn !== H.cn)
     .slice().sort((a,b) => a.weightKg - b.weightKg).slice(0, HERO_BAG.cns - 1)
@@ -222,12 +226,13 @@ function buildHeroCNs(){
   const rows = pool.map((p,i) => ({ cn: p.cn, pieces: 1, pieceIds: [p.cn], kg: w[i] / 10, service: p.service, pin: BSK_PINS[i % BSK_PINS.length],
     declared: 250 + ((parseInt(p.cn.slice(5), 10) * 397) % 3200), consignee: p.consignee, hero: false }));
   const hero = { cn: H.cn, pieces: H.pieces, pieceIds: H.pieceIds.slice(), kg: H.weightKg, service: H.service, pin: '34353', declared: H.declaredValueTRY, consignee: D.people.consignee.name, hero: true };
-  rows.splice(11, 0, hero); /* hero is the 12th CN scanned → 19:40, matches heroTimeline "Added to Bag" */
-  rows.forEach((r,i) => { r.time = '19:' + String(31 + Math.floor(i * 9 / 11)).padStart(2,'0'); });
+  rows.splice(11, 0, hero); /* hero is the 12th CN scanned → 17:45, matches heroTimeline "Added to Bag" */
+  rows.forEach((r,i) => { r.time = '17:' + String(37 + Math.floor(i * 8 / 11)).padStart(2,'0'); });
   return rows;
 }
 const HERO_CNS = buildHeroCNs();
-const WRONG = (function(){ const p = D.parcels.find(x => x.branch === 'KDK' && x.type === 'Delivery' && x.status === 'In Transit') || D.parcels[8]; return { cn: p.cn, dest: 'KADIKOY' }; })();
+/* wrong-destination CN: an Ümraniye parcel (destination hub IST_AS_HUB) picked up in Kadıköy, scanned at the IST_EU_HUB bag */
+const WRONG = { cn: 'GLSTR10463', dest: 'UMRANIYE', hub: D.hubs.AS.code };
 /* scan tokens for the scan step: CN-level, hero per piece, one wrong-destination CN after the 6th CN */
 const SCAN_TOKENS = (function(){
   const t = [];
@@ -240,13 +245,17 @@ const SCAN_TOKENS = (function(){
 const DEBAG_TOKENS = (function(){ const t = []; HERO_CNS.forEach(r => r.pieceIds.forEach(pid => t.push({ cn: r.cn, code: r.pieces > 1 ? pid : r.cn }))); return t; })();
 const TOTAL_PIECES = HERO_CNS.reduce((s,r) => s + r.pieces, 0);
 
-/* stage of GLSBAG045: 0 not created · 1 Created · 2 Sealed · 3 Loaded · 4 In Transit · 5 Reached · 6 Unloaded · 7 De-bagged */
-const STAGE_NAME = ['—','Created','Sealed','Loaded','In Transit','Reached','Unloaded','De-bagged'];
-const STAGE_TIME = ['', '19:30', '19:50', '21:46', '22:00', '03:52', '04:08', '04:16'];
-function stageFromUpto(u){ if (u == null || isNaN(u)) return 0; if (u >= 12) return 7; if (u >= 11) return 6; if (u >= 10) return 5; if (u >= 9) return 4; if (u >= 8) return 3; if (u >= 7) return 2; return 0; }
+/* stage of GLSBAG045: 0 not created · 1 Created (KADIKOY) · 2 Sealed · 3 Loaded on the branch run · 4 In Transit (18:45) · 5 Inscan at Hub IST_AS_HUB ·
+   6 Loaded on the line-haul · 7 In Transit (22:00) · 8 Inscan at Hub IST_EU_HUB · 9 Unloaded · 10 De-bagged */
+const STAGE_NAME = ['—','Created','Sealed','Loaded','In Transit','Inscan at Hub','Loaded','In Transit','Inscan at Hub','Unloaded','De-bagged'];
+const STAGE_TIME = ['', '17:35', '17:55', '18:40', '18:45', '19:14', '21:46', '22:00', '03:52', '04:08', '04:16'];
+/* heroTimeline index → stage: 6 Added to Bag (sealed 17:55) · 7 In Transit 18:45 · 8 Inscan IST_AS_HUB · 9 Loaded · 10 In Transit · 11 Inscan IST_EU_HUB · 12 Unloaded · 13 De-bagged */
+function stageFromUpto(u){ if (u == null || isNaN(u)) return 0; if (u >= 13) return 10; if (u >= 12) return 9; if (u >= 11) return 8; if (u >= 10) return 7; if (u >= 9) return 6; if (u >= 8) return 5; if (u >= 7) return 4; if (u >= 6) return 2; return 0; }
+const hubForStage = st => st >= 8 ? 'EU' : st >= 5 ? 'AS' : 'KDK';
+const tripForStage = st => st >= 6 ? H.mmTrip : st >= 3 ? H.branchToHubTrip : '';
 
 const S = {
-  stage: 0, hub: 'AS',
+  stage: 0, hub: 'KDK',
   form: { pickup: 'hub', delivery: 'hub', dest: '', type: '', err: {} },
   scanPtr: 0, scanned: {}, scanOrder: [], scanMsg: null, lastCn: null,
   db: { bag: false, ptr: 0, scanned: {}, done: false, msg: null, warn: false, lastCn: null },
@@ -287,22 +296,26 @@ function heroBagRow(){
   const st = heroStage(); const cns = heroCNsInBag();
   const kg = st <= 1 ? cns.reduce((s,r) => s + r.kg, 0) : (cns.length === HERO_CNS.length ? HERO_BAG.kg : cns.reduce((s,r) => s + r.kg, 0));
   return { id: HERO_BAG.id, status: STAGE_NAME[st], cns: cns.length, kg: kg, created: STAGE_TIME[1], updated: STAGE_TIME[st] || STAGE_TIME[1],
-    tag: HERO_BAG.tag, trip: st >= 3 ? H.mmTrip : '', type: HERO_BAG.type, origin: HERO_BAG.origin, destination: HERO_BAG.destination, hero: true };
+    tag: HERO_BAG.tag, trip: tripForStage(st), type: HERO_BAG.type, origin: HERO_BAG.origin, destination: HERO_BAG.destination, hero: true };
 }
 function otherBag(id){
   const b = D.bags.find(x => x.id === id);
-  const times = { GLSBAG043: ['18:52','19:24','21:12'], GLSBAG044: ['19:18','19:46'], GLSBAG046: ['19:52','19:52'] }[id] || ['19:00','19:00'];
+  const times = { GLSBAG043: ['18:52','19:24','21:12'], GLSBAG044: ['17:28','17:46'], GLSBAG046: ['17:57','17:57'] }[id] || ['17:30','17:30'];
   return { id: b.id, status: b.status, cns: b.cns, kg: b.kg, created: times[0], sealed: times[1], loaded: times[2], updated: times[2] || times[1], tag: b.tag, trip: b.trip, type: b.type, origin: b.origin, destination: b.destination, cnDestination: b.cnDestination };
 }
+/* GLSBAG044 (Şişli) travels with the hero bag: same run, same line-haul */
+function twin44(st){ const b = otherBag('GLSBAG044'); if (st >= 3) { b.status = st >= 10 ? 'De-bagged' : STAGE_NAME[st]; b.updated = st >= 10 ? '04:21' : STAGE_TIME[st]; b.trip = tripForStage(st); } else b.trip = ''; return b; }
 function bagsForHub(){
   const st = heroStage(); const rows = [];
-  if (S.hub === 'AS') {
+  if (S.hub === 'KDK') {
     if (st >= 2 && D.bags.find(b => b.id === 'GLSBAG046')) rows.push(otherBag('GLSBAG046'));
     if (st >= 1) rows.push(heroBagRow());
-    D.bags.filter(b => !b.hero && b.id !== 'GLSBAG046').sort((a,b) => a.id < b.id ? 1 : -1).forEach(b => rows.push(otherBag(b.id)));
+    rows.push(twin44(st));
+  } else if (S.hub === 'AS') {
+    if (st >= 5) { rows.push(heroBagRow()); rows.push(twin44(st)); }
+    const b43 = otherBag('GLSBAG043'); rows.push(b43);
   } else {
-    if (st >= 4) rows.push(heroBagRow());
-    const b44 = otherBag('GLSBAG044'); if (st >= 4) { b44.status = st >= 7 ? 'De-bagged' : STAGE_NAME[Math.min(st, 6)]; b44.updated = st >= 7 ? '04:21' : STAGE_TIME[Math.min(st,6)]; rows.push(b44); }
+    if (st >= 7) { rows.push(heroBagRow()); rows.push(twin44(st)); }
     const b43 = otherBag('GLSBAG043'); b43.status = 'De-bagged'; b43.updated = '03:41'; rows.push(b43);
   }
   return rows;
@@ -318,12 +331,12 @@ function topbar(title, mode){
       <div class="tsel"><div class="lab">Last Updated ${I.down('#fff')}</div><div class="date">${S.hub === 'EU' ? '13/01/2027' : '12/01/2027'}</div><div class="date" style="opacity:.8">&rarr;</div><div class="date">${S.hub === 'EU' ? '13/01/2027' : '12/01/2027'}</div><div class="ic" style="border:0">${I.cal}</div></div>`;
   } else if (mode === 'hub') mid = hubSel();
   return `<div class="top"><div class="ham">${I.ham}</div><img class="gls-logo" src="../shared/gls-logo.png" alt="GLS" style="height:24px;width:auto;display:block;border-radius:3px;flex:none"><div class="title">${title}</div><div class="sp"></div>${mid}
-    <div class="ticons">${mode === 'full' ? I.apps : ''}${I.help}<div class="bell">${I.bell}<b>3</b></div><div class="ava">${S.hub === 'EU' ? 'L' : 'M'}</div></div></div>`;
+    <div class="ticons">${mode === 'full' ? I.apps : ''}${I.help}<div class="bell">${I.bell}<b>3</b></div><div class="ava">${{ KDK: 'B', AS: 'M', EU: 'L' }[S.hub]}</div></div></div>`;
 }
 function hubSel(){
   return `<div class="tsel" style="position:relative"><div class="lab" style="cursor:default">Hub</div><div class="val" data-act="hubmenu"><span>${esc(HUBNAME[S.hub])}</span>${I.down('#fff')}</div>
     <div class="dd" id="hubdd" style="display:none;top:36px;left:40px;min-width:230px">
-      <div data-hub="AS" class="${S.hub==='AS'?'on':''}">${esc(HUBNAME.AS)}</div><div data-hub="EU" class="${S.hub==='EU'?'on':''}">${esc(HUBNAME.EU)}</div>
+      ${['KDK','AS','EU'].map(k => `<div data-hub="${k}" class="${S.hub===k?'on':''}">${esc(HUBNAME[k])}</div>`).join('')}
     </div></div>`;
 }
 
@@ -363,7 +376,7 @@ function viewList(){
 }
 
 /* ---------------- CREATE ---------------- */
-const DEST_HUBS = ['IST_EU_HUB'];
+const DEST_HUBS = ['IST_EU_HUB', 'IST_AS_HUB'];
 const BAG_TYPES = ['Express Service Bag', 'Premium Service Bag'];
 function viewCreate(){
   const f = S.form;
@@ -399,7 +412,7 @@ function viewCreate(){
 
 /* bagging master / virtual series modal (Setup → Network → Bagging) */
 function bagMasterModal(tab){
-  const rows = [['IST_AS_HUB','IST_EU_HUB','BESIKTAS'],['IST_AS_HUB','IST_EU_HUB','SISLI'],['IST_AS_HUB','IST_EU_HUB','IST_EU_HUB'],['IST_EU_HUB','IST_AS_HUB','KADIKOY'],['IST_EU_HUB','IST_AS_HUB','UMRANIYE'],['IST_EU_HUB','IST_AS_HUB','ATASEHIR']];
+  const rows = [['KADIKOY','IST_EU_HUB','BESIKTAS'],['KADIKOY','IST_EU_HUB','SISLI'],['KADIKOY','IST_EU_HUB','IST_EU_HUB'],['KADIKOY','IST_AS_HUB','UMRANIYE'],['KADIKOY','IST_AS_HUB','ATASEHIR'],['BESIKTAS','IST_AS_HUB','KADIKOY']];
   const next = heroStage() >= 2 ? 'GLSBAG047' : heroStage() >= 1 ? 'GLSBAG046' : 'GLSBAG045';
   const body = tab === 'vs'
     ? `<table class="t sm"><thead><tr><th>S.N.</th><th>Start</th><th>End</th><th>Count</th><th>Next In Series</th><th>Date of Issue</th></tr></thead>
@@ -449,7 +462,7 @@ function viewScan(){
       <div class="panel"><div class="stats"><div><b>${nCN}</b><s>CNs</s></div><div><b>${nPc}</b><s>Pieces</s></div><div><b>${kg1(kg)}</b><s>Weight (kg)</s></div></div></div>
       <div class="panel"><div class="ptitle">Bagging Master <a data-act="bm" style="font-weight:400;font-size:12px">View</a></div>
         <div class="bm"><table>
-          <tr><td>Origin Hub</td><td>IST_AS_HUB</td></tr><tr><td>Bag Destination Hub</td><td>IST_EU_HUB</td></tr>
+          <tr><td>Origin Hub</td><td>${KDKC}</td></tr><tr><td>Bag Destination Hub</td><td>IST_EU_HUB</td></tr>
           <tr><td>CN Destination Hub</td><td>BESIKTAS<br>SISLI<br>IST_EU_HUB</td></tr><tr><td>Active</td><td>TRUE</td></tr></table></div></div>
       <div class="panel"><div class="ptitle">Last Scan</div><div style="padding:12px 14px" class="mono">${S.lastCode ? esc(S.lastCode) : '<span style="color:#bfbfbf">—</span>'}</div></div>
     </div>
@@ -462,11 +475,11 @@ function doScan(code){
   if (!code) return;
   S.lastCode = code;
   if (code === WRONG.cn) {
-    S.scanMsg = { kind: 'e', html: `<b>${WRONG.cn}</b> not added. CN destination <b>KADIKOY</b> is not mapped to bag destination <b>IST_EU_HUB</b> in Bagging Master (IST_AS_HUB → IST_EU_HUB → BESIKTAS / SISLI / IST_EU_HUB).` };
+    S.scanMsg = { kind: 'e', html: `<b>${WRONG.cn}</b> not added. CN destination <b>${WRONG.dest}</b> (hub ${WRONG.hub}) is not mapped to bag destination <b>IST_EU_HUB</b> in Bagging Master (KADIKOY → IST_EU_HUB → BESIKTAS / SISLI / IST_EU_HUB).` };
     S.lastCn = null; renderKeepFocus(); return;
   }
   const row = HERO_CNS.find(r => r.cn === code || r.pieceIds.indexOf(code) >= 0);
-  if (!row) { S.scanMsg = { kind: 'e', html: `<b>${esc(code)}</b>: Consignment not found or not inscanned at IST_AS_HUB.` }; renderKeepFocus(); return; }
+  if (!row) { S.scanMsg = { kind: 'e', html: `<b>${esc(code)}</b>: Consignment not found or not inscanned at ${KDKC}.` }; renderKeepFocus(); return; }
   const isPiece = row.pieces > 1 && code !== row.cn;
   const got = S.scanned[row.cn] || 0;
   if (got >= row.pieces) { S.scanMsg = { kind: 'w', html: `<b>${esc(code)}</b> is already in bag ${HERO_BAG.id}.` }; renderKeepFocus(); return; }
@@ -496,18 +509,22 @@ function scanNext(){
 function detailModel(id){
   if (id === HERO_BAG.id) {
     const st = Math.max(heroStage(), 2), b = heroBagRow();
-    const cur = st >= 5 ? 'IST_EU_HUB' : 'IST_AS_HUB';
-    const cns = heroCNsInBag().map(r => ({ ...r, curHub: cur, status: st >= 7 ? 'Reached at Hub' : st >= 3 && st <= 4 ? (st === 3 ? 'Loaded' : 'In Transit') : 'Bagged',
-      updated: st >= 7 ? '04:1' + Math.min(6, 1 + HERO_CNS.indexOf(r) % 6) : st >= 3 ? STAGE_TIME[Math.min(st, 6)] : r.time }));
-    const tr = [];
-    tr.push({ t: STAGE_TIME[1], s: 'Created', loc: 'IST_AS_HUB', emp: EMP.AS, ev: 'Bag Initiated', notes: 'Virtual series GLSBAG001–GLSBAG999' });
-    tr.push({ t: STAGE_TIME[2], s: 'Sealed', loc: 'IST_AS_HUB', emp: EMP.AS, ev: 'Bag Created at IST_AS_HUB', notes: b.cns + ' CNs · ' + kg1(b.kg) + ' kg' });
-    if (st >= 3) tr.push({ t: STAGE_TIME[3], s: 'Loaded', loc: 'IST_AS_HUB', emp: EMP.AS, ev: 'Bag Loaded to Trip ' + H.mmTrip, notes: 'Vehicle ' + H.mmVehicle + ' · IST_AS_HUB_DOCK_2' });
-    if (st >= 4) tr.push({ t: STAGE_TIME[4], s: 'In Transit', loc: 'IST_AS_HUB', emp: EMP.AS, ev: 'Trip Departed', notes: 'Seal ' + H.seal });
-    if (st >= 5) tr.push({ t: STAGE_TIME[5], s: 'Reached', loc: 'IST_EU_HUB', emp: EMP.EU, ev: 'Bag Reached at IST_EU_HUB', notes: 'Seal verified' });
-    if (st >= 6) tr.push({ t: STAGE_TIME[6], s: 'Unloaded', loc: 'IST_EU_HUB', emp: EMP.EU, ev: 'Bag Unloaded', notes: 'IST_EU_HUB_DOCK_1' });
-    if (st >= 7) tr.push({ t: STAGE_TIME[7], s: 'De-bagged', loc: 'IST_EU_HUB', emp: EMP.EU, ev: 'Bag De-bagged at IST_EU_HUB', notes: b.cns + '/' + b.cns + ' CNs scanned' });
-    return { b: { ...b, status: STAGE_NAME[st], updated: STAGE_TIME[st], trip: st >= 3 ? H.mmTrip : '' }, cur, cns, tr: tr.reverse(), value: cns.reduce((s,r) => s + r.declared, 0) };
+    const cur = HUBCODE[hubForStage(st)];
+    const CNST = ['', 'Bagged', 'Bagged', 'Bagged', 'In Transit', 'Inscan at Hub', 'Loaded', 'In Transit', 'Inscan at Hub', 'Unloaded', 'De-bagged'];
+    const cns = heroCNsInBag().map(r => ({ ...r, curHub: cur, status: CNST[st],
+      updated: st >= 10 ? '04:1' + Math.min(6, 1 + HERO_CNS.indexOf(r) % 6) : st >= 3 ? STAGE_TIME[st] : r.time }));
+    const tr = [], AS = HUBCODE.AS, EU = HUBCODE.EU;
+    tr.push({ t: STAGE_TIME[1], s: 'Created', loc: KDKC, emp: EMP.KDK, ev: 'Bag Initiated', notes: 'Virtual series GLSBAG001–GLSBAG999' });
+    tr.push({ t: STAGE_TIME[2], s: 'Sealed', loc: KDKC, emp: EMP.KDK, ev: 'Bag Created at ' + KDKC, notes: b.cns + ' CNs · ' + kg1(b.kg) + ' kg' });
+    if (st >= 3) tr.push({ t: STAGE_TIME[3], s: 'Loaded', loc: KDKC, emp: EMP.KDK, ev: 'Bag Loaded to Trip ' + H.branchToHubTrip, notes: 'Vehicle ' + H.branchRunVehicle });
+    if (st >= 4) tr.push({ t: STAGE_TIME[4], s: 'In Transit', loc: KDKC, emp: EMP.KDK, ev: 'Trip Departed', notes: 'Seal ' + H.branchRunSeal });
+    if (st >= 5) tr.push({ t: STAGE_TIME[5], s: 'Inscan at Hub', loc: AS, emp: EMP.AS, ev: 'Bag Inscanned at ' + AS, notes: 'Trip ' + H.branchToHubTrip + ' received · seal verified' });
+    if (st >= 6) tr.push({ t: STAGE_TIME[6], s: 'Loaded', loc: AS, emp: EMP.AS, ev: 'Bag Loaded to Trip ' + H.mmTrip, notes: 'Vehicle ' + H.mmVehicle + ' · IST_AS_HUB_DOCK_2' });
+    if (st >= 7) tr.push({ t: STAGE_TIME[7], s: 'In Transit', loc: AS, emp: EMP.AS, ev: 'Trip Departed', notes: 'Seal ' + H.seal });
+    if (st >= 8) tr.push({ t: STAGE_TIME[8], s: 'Inscan at Hub', loc: EU, emp: EMP.EU, ev: 'Bag Inscanned at ' + EU, notes: 'Seal verified' });
+    if (st >= 9) tr.push({ t: STAGE_TIME[9], s: 'Unloaded', loc: EU, emp: EMP.EU, ev: 'Bag Unloaded', notes: 'IST_EU_HUB_DOCK_1' });
+    if (st >= 10) tr.push({ t: STAGE_TIME[10], s: 'De-bagged', loc: EU, emp: EMP.EU, ev: 'Bag De-bagged at ' + EU, notes: b.cns + '/' + b.cns + ' CNs scanned' });
+    return { b: { ...b, status: STAGE_NAME[st], updated: STAGE_TIME[st], trip: tripForStage(st) }, cur, cns, tr: tr.reverse(), value: cns.reduce((s,r) => s + r.declared, 0) };
   }
   const b = otherBag(id);
   const used = new Set(HERO_CNS.map(r => r.cn));
@@ -517,11 +534,12 @@ function detailModel(id){
   const raw = pick.reduce((s,p) => s + p.weightKg, 0) || 1;
   const pins = b.cnDestination === 'SISLI' ? SISLI_PINS : BSK_PINS;
   const cns = pick.map((p,i) => ({ cn: p.cn, kg: Math.round(p.weightKg * b.kg / raw * 10) / 10, service: p.service, pin: pins[i % pins.length], declared: 250 + ((parseInt(p.cn.slice(5),10) * 397) % 3200),
-    curHub: b.status === 'Loaded' ? 'IST_AS_HUB' : 'IST_AS_HUB', status: b.status === 'Loaded' ? 'Loaded' : 'Bagged', updated: b.updated }));
-  const tr = [{ t: b.created, s: 'Created', loc: b.origin, emp: EMP.AS, ev: 'Bag Initiated', notes: '' }];
-  if (b.status !== 'Created') tr.push({ t: b.sealed, s: 'Sealed', loc: b.origin, emp: EMP.AS, ev: 'Bag Created at ' + b.origin, notes: b.cns + ' CNs' });
-  if (b.status === 'Loaded') tr.push({ t: b.loaded, s: 'Loaded', loc: b.origin, emp: EMP.AS, ev: 'Bag Loaded to Trip ' + b.trip, notes: '' });
-  return { b, cur: b.origin, cns, tr: tr.reverse(), value: cns.reduce((s,r) => s + r.declared, 0) };
+    curHub: b.status === 'Loaded' ? 'IST_AS_HUB' : b.origin, status: b.status === 'Loaded' ? 'Loaded' : 'Bagged', updated: b.updated }));
+  const em = b.origin === KDKC ? EMP.KDK : 'UMRANIYE_BM_01';
+  const tr = [{ t: b.created, s: 'Created', loc: b.origin, emp: em, ev: 'Bag Initiated', notes: '' }];
+  if (b.status !== 'Created') tr.push({ t: b.sealed, s: 'Sealed', loc: b.origin, emp: em, ev: 'Bag Created at ' + b.origin, notes: b.cns + ' CNs' });
+  if (b.status === 'Loaded') tr.push({ t: b.loaded, s: 'Loaded', loc: 'IST_AS_HUB', emp: EMP.AS, ev: 'Bag Loaded to Trip ' + b.trip, notes: '' });
+  return { b, cur: b.status === 'Loaded' ? 'IST_AS_HUB' : b.origin, cns, tr: tr.reverse(), value: cns.reduce((s,r) => s + r.declared, 0) };
 }
 function viewDetail(){
   const id = S.bagId, m = detailModel(id), b = m.b;
@@ -539,7 +557,7 @@ function viewDetail(){
       ['Actual Gross Weight (in Kgs)', b.kg ? kg1(b.kg + 0.6) : NA], ['Length (cm)', '70'], ['Breadth (cm)', '50'],
       ['Height (cm)', '45'], ['Total Weight (kg)', b.kg ? kg1(b.kg) : NA], ['Total Volume (m3)', '0.158'], ['No. of Packages', pcs || NA],
       ['Mode of shipment', 'Surface'], ['Package type', 'Bag'], ['Shipping Reference', NA], ['Commodity', NA],
-      ['Goods Description', NA], ['Actual Dimensions (in cm)', '70 x 50 x 45'], ['Creation Source', 'Ops Dashboard'], ['Origin Address', D.hubs.AS.name],
+      ['Goods Description', NA], ['Actual Dimensions (in cm)', '70 x 50 x 45'], ['Creation Source', 'Ops Dashboard'], ['Origin Address', b.origin === KDKC ? D.branches.KDK.address : D.hubs.AS.name],
       ['Destination Address', D.hubs.EU.name]];
     body = `<div class="grid4">${f.map(x => `<div><s>${x[0]}</s>${x[2] ? x[1] : `<b>${esc(x[1])}</b>`}</div>`).join('')}</div>`;
   }
@@ -571,19 +589,19 @@ function viewDebag(){
         <button class="btn p" data-act="dbscanbag">Scan Next</button></div>
       ${d.msg ? `<div class="alert ${d.msg.kind}">${d.msg.kind === 'e' ? I.errc : I.infoc}<div>${d.msg.html}</div></div>` : ''}
       <div style="border-top:1px solid #f0f0f0"><table class="t sm"><thead><tr><th>Bag #</th><th>Status</th><th># of CNs</th><th>Weight(kg)</th><th>Origin</th><th>Trip #</th><th>Bag Tag</th><th>Last Updation Time</th></tr></thead><tbody>
-        <tr class="hero"><td><a>${HERO_BAG.id}</a></td><td>Unloaded</td><td>${HERO_BAG.cns}</td><td>${kg1(HERO_BAG.kg)}</td><td>IST_AS_HUB</td><td>${H.mmTrip}</td><td><span class="chip pos">${HERO_BAG.tag}</span></td><td>${fmtList('04:08')}</td></tr>
-        <tr><td><a>GLSBAG044</a></td><td>Unloaded</td><td>11</td><td>29.1</td><td>IST_AS_HUB</td><td>${H.mmTrip}</td><td><span class="chip pos">Positive</span></td><td>${fmtList('04:08')}</td></tr>
+        <tr class="hero"><td><a>${HERO_BAG.id}</a></td><td>Unloaded</td><td>${HERO_BAG.cns}</td><td>${kg1(HERO_BAG.kg)}</td><td>${HERO_BAG.origin}</td><td>${H.mmTrip}</td><td><span class="chip pos">${HERO_BAG.tag}</span></td><td>${fmtList('04:08')}</td></tr>
+        <tr><td><a>GLSBAG044</a></td><td>Unloaded</td><td>11</td><td>29.1</td><td>${KDKC}</td><td>${H.mmTrip}</td><td><span class="chip pos">Positive</span></td><td>${fmtList('04:08')}</td></tr>
       </tbody></table></div></div>`;
   } else {
     const tr = HERO_CNS.map((r,i) => {
       const got = d.scanned[r.cn] || 0, full = got >= r.pieces;
       return `<tr class="${r.hero ? 'hero' : ''} ${r.cn === d.lastCn ? 'flash' : ''}"><td>${i+1}.</td><td><a>${r.cn}</a></td><td>${r.pieces}</td><td>${kg1(r.kg)}</td><td>${r.service}</td><td>BESIKTAS</td><td>${r.pin}</td>
         <td>${full ? `<span class="tick">${I.chk}</span>` : got ? `<span class="half">${got}</span>` : '<span class="pend"></span>'} <span style="margin-left:6px;color:#8c8c8c">${got}/${r.pieces}</span></td>
-        <td>${d.done ? '<span class="st g">Reached at Hub</span>' : full ? '<span class="st b">Scanned</span>' : 'Bagged'}</td></tr>`;
+        <td>${d.done ? '<span class="st g">De-bagged</span>' : full ? '<span class="st b">Scanned</span>' : 'Unloaded'}</td></tr>`;
     }).join('');
     main = `<div class="hcard" style="margin-bottom:12px">
         ${hf('Reference Number', HERO_BAG.id)}${hf('Trip#', H.mmTrip)}<div class="f"><s>Status</s><b>${d.done ? '<span class="st g">De-bagged</span>' : st}</b></div>
-        ${hf('No. Of CN', HERO_BAG.cns)}${hf('Origin', 'IST_AS_HUB')}${hf('Destination', 'IST_EU_HUB')}${hf('Current Hub', 'IST_EU_HUB')}${hf('Weight (Kg)', kg1(HERO_BAG.kg))}${hf('Bag Type', HERO_BAG.type)}
+        ${hf('No. Of CN', HERO_BAG.cns)}${hf('Origin', HERO_BAG.origin)}${hf('Destination', 'IST_EU_HUB')}${hf('Current Hub', 'IST_EU_HUB')}${hf('Weight (Kg)', kg1(HERO_BAG.kg))}${hf('Bag Type', HERO_BAG.type)}
         <div class="f"><s>Bag Tag</s><span class="chip pos" style="padding:0 8px">${HERO_BAG.tag}</span></div></div>
       <div class="panel" style="margin:0 16px;display:flex;flex-direction:column;height:calc(100vh - 252px)">
         <div class="scanbar"><div class="sinput ${d.msg && d.msg.kind === 'e' ? 'err' : ''}">${I.barcode}<input id="cnin" placeholder="Scan / Enter Consignment or Piece Number" autocomplete="off" ${d.done ? 'disabled' : ''}></div>
@@ -623,9 +641,9 @@ function dbScanCN(code){
   if (all) finishDebag(); else { render(); focus('cnin'); }
 }
 function finishDebag(){
-  const d = S.db; d.done = true; d.warn = false; S.stage = 7;
+  const d = S.db; d.done = true; d.warn = false; S.stage = 10;
   const n = HERO_CNS.filter(r => (d.scanned[r.cn] || 0) >= r.pieces).length;
-  d.msg = { kind: 's', html: `De-bag complete. ${n}/${HERO_CNS.length} CNs marked <b>Reached at Hub</b> at IST_EU_HUB.` };
+  d.msg = { kind: 's', html: `De-bag complete. ${n}/${HERO_CNS.length} CNs marked <b>De-bagged</b> at IST_EU_HUB, ready for sorting.` };
   render(); toast(`De-bag complete · ${HERO_BAG.id} · ${n} CNs`, 'ok'); emit('bag.debagged');
 }
 function dbNext(){
@@ -659,15 +677,15 @@ function route(){
   const s = ['list','create','scan','sealed','debag'].indexOf(p.s) >= 0 ? p.s : 'list';
   S.upto = p.upto != null && p.upto !== '' ? parseInt(p.upto, 10) : null;
   MODAL = null;
-  if (s === 'list') { S.hub = p.hub === 'EU' ? 'EU' : (CUR === 'debag' || CUR === 'sealed' && heroStage() >= 5 ? 'EU' : 'AS'); if (p.hub === 'AS') S.hub = 'AS'; }
-  if (s === 'create') { S.hub = 'AS'; S.form.err = {}; }
-  if (s === 'scan') { S.hub = 'AS'; S.stage = Math.max(S.stage, 1); if (!S.scanOrder.length) { S.scanMsg = { kind: 's', html: `Bag <b>${HERO_BAG.id}</b> created from virtual series GLSBAG001 – GLSBAG999. Scan consignments to add.` }; } }
+  if (s === 'list') { S.hub = HUBCODE[p.hub] ? p.hub : CUR === 'debag' ? 'EU' : hubForStage(heroStage()); }
+  if (s === 'create') { S.hub = 'KDK'; S.form.err = {}; }
+  if (s === 'scan') { S.hub = 'KDK'; S.stage = Math.max(S.stage, 1); if (!S.scanOrder.length) { S.scanMsg = { kind: 's', html: `Bag <b>${HERO_BAG.id}</b> created from virtual series GLSBAG001 – GLSBAG999. Scan consignments to add.` }; } }
   if (s === 'sealed') {
     S.stage = Math.max(S.stage, 2); S.bagId = p.bag && D.bags.find(b => b.id === p.bag) ? p.bag : HERO_BAG.id;
     S.tab = ['details','cns','tracking'].indexOf(p.tab) >= 0 ? p.tab : (CUR === 'sealed' ? S.tab : 'details');
-    if (heroStage() >= 5 && S.bagId === HERO_BAG.id) S.hub = 'EU';
+    S.hub = S.bagId === HERO_BAG.id ? hubForStage(heroStage()) : (D.bags.find(b => b.id === S.bagId).origin === KDKC ? 'KDK' : 'AS');
   }
-  if (s === 'debag') { S.hub = 'EU'; S.stage = Math.max(S.stage, 6); }
+  if (s === 'debag') { S.hub = 'EU'; S.stage = Math.max(S.stage, 9); }
   CUR = s; render();
   if (s === 'scan') focus('scanin');
   if (s === 'debag') focus(S.db.bag ? 'cnin' : 'bagin');
@@ -710,7 +728,7 @@ document.addEventListener('click', function(ev){
     if (act === 'tolist') { go('list', CUR === 'debag' ? '&hub=EU' : ''); return; }
     if (act === 'scannext') { scanNext(); return; }
     if (act === 'seal') { sealBag(); return; }
-    if (act === '3pl') { toast('No third-party carrier account is mapped to ' + (S.hub === 'EU' ? 'IST_EU_HUB' : 'IST_AS_HUB'), 'warn'); return; }
+    if (act === '3pl') { toast('No third-party carrier account is mapped to ' + HUBCODE[S.hub], 'warn'); return; }
     if (act === 'handover') { toast('Assign a third-party carrier before handover', 'warn'); return; }
     if (act === 'dbscanbag') { const i = document.getElementById('bagin'); if (i && i.value.trim()) dbScanBag(i.value); else { if (i) i.value = HERO_BAG.id; setTimeout(() => dbScanBag(HERO_BAG.id), 140); } return; }
     if (act === 'dbscancn') { dbNext(); return; }

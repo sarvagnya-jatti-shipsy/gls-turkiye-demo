@@ -10,7 +10,7 @@
 
   STATES (#s=<key>):
     sms-ofd         09:34 · Messages thread "GLS": out-for-delivery SMS (window 10:45–11:45, tracking link, delivery OTP 4821)
-    track           09:35 · GLS tracking page from the link: live courier position on a Beşiktaş map, ETA window, OTP, status timeline
+    track           09:35 · GLS tracking page from the link: live courier position on a Beşiktaş map, ETA window, status timeline (no OTP: the code is only in the SMS)
     sms-near        (extra) 10:52 · thread + "your courier is on the way, you are the next stop" SMS
     track-near      (extra) 10:53 · tracking page, courier one stop away, ETA ~11:00
     sms-delivered   11:06 · thread + delivered SMS with the feedback link
@@ -257,7 +257,7 @@ function trackScr(key) {
         <div class="eta"><i></i>${near ? 'Arriving around 11:00' : 'Today 10:45–11:45'}</div></div>
       <div class="map" id="map">${mapSvg(f)}<div class="live"><i></i>Live · updated just now</div></div>
       <div class="card"><div class="cour"><div class="ph">${CR.name.split(' ').map(w => w[0]).join('')}</div><div><b>${esc(CR.name)}</b><small>Your GLS courier · ${esc(CR.vehicle)}</small></div><div class="st">${near ? 'Next stop:<br>you' : '3 stops<br>before you'}</div></div></div>
-      <div class="card"><h3>Delivery code</h3><div class="otp"><div class="dg">${H.otp.split('').map(d => `<span>${d}</span>`).join('')}</div><p>Give this code to the courier when you receive the parcel.</p></div></div>
+      
       <div class="card"><h3>Parcel status</h3><div class="tl">${tl.map(r => `<div class="r ${r[2]}"><span class="d"></span><div><b>${esc(r[0])}</b><small>${esc(r[1])}</small></div></div>`).join('')}</div></div>
       <div class="pg-foot">GLS Türkiye · Customer service 444 0 457<br>© GLS General Logistics Systems</div>
     </div>`;
