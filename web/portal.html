@@ -1343,7 +1343,7 @@ window.addEventListener("resize",closePop);
 const H=(window.DEMO&&window.DEMO.hero)||{cn:"GLSTR10421",pieces:2,service:"EXPRESS",weightKg:6.4,desi:9,description:"Textile samples (2 boxes)",customerRef:"MT-ORD-58812",pickupTask:"PU-KDK-000318"};
 const STATES=["form","review","booked","counter","counter-paid","counter-label","overview","shipments","pickups","bulk"];
 const CTR_CN="GLSTR10436";
-const HERO_PCS=[{l:"40",w:"30",h:"12.5",kg:"3.8"},{l:"30",w:"25",h:"16",kg:"2.6"}];
+const HERO_PCS=[{l:"40",w:"30",h:"12.5",kg:"3.2"},{l:"30",w:"25",h:"16",kg:"3.2"}];
 let curS=null,heroBooked=false;
 function hashState(){const s=new URLSearchParams((location.hash||"").replace(/^#/,"")).get("s")||"";return STATES.includes(s)?s:"form";}
 function selfHash(s){curS=s;if(hashState()!==s||!/[#&]s=/.test(location.hash))location.hash="s="+s;}

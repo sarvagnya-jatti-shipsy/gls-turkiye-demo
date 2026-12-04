@@ -1,23 +1,40 @@
 <!--
-  GLS Türkiye demo · phone/hubops.html · Shipsy Hub Operations app (hub staff, middle mile)
+  GLS Türkiye demo · phone/hubops.html · Shipsy Hub Operations app (Hub Supervisor + branch managers, middle mile)
   Viewport 380×800, no device frame. State by hash: #s=<state>  (optional &sb=0 hides the Android status bar)
 
   STATES (required ones marked *)
   * dash-as           Dashboard at IST_AS_HUB (Murat Ertaş), groups collapsed
-    bag-menu          Dashboard at IST_AS_HUB with the Bags group expanded (Create Bag / Search Bag / De-Bag)
-    bag-create        Bags > Create Bag: Bag/Seal No. (scan icon fills GLSBAG045) + Select Destination Bag Hub (IST_EU_HUB).
+  BAGGING AT THE ORIGIN BRANCH (Tue 12 Jan, Current Hub KADIKOY, Burak Demir; the branch bags parcels ≤25 kg by destination hub)
+    bag-menu          Dashboard at KADIKOY with the Bags group expanded (Create Bag / Search Bag / De-Bag) · 17:34
+    bag-create        Bags > Create Bag: Bag/Seal No. (scan icon fills GLSBAG045) + Select Destination Bag Hub (IST_EU_HUB) · 17:35.
                       Next (both filled) fires bag.created → bag-scan
     bag-scan          Create Bag scan screen for IST_EU_HUB: "N Scanned Waybills" card; each barcode tap scans the next CN
-                      in web/bags.html order (hero GLSTR10421-001/-002 is the 12th CN; GLSTR10398 rejected: KADIKOY ≠ IST_EU_HUB).
+                      in web/bags.html order (hero GLSTR10421-001/-002 is the 12th CN, 17:45; GLSTR10463 rejected: UMRANIYE → IST_AS_HUB ≠ IST_EU_HUB).
                       Trash icon removes a row. Seal Bag → bag-confirm
     bag-confirm       "Please Confirm" sheet over the full bag (14 CNs, 38.6 kg). Yes fires bag.sealed → bag-created; No → bag-scan
-    bag-created       Success sheet "Bag with bag/seal number GLSBAG045 has been created successfully" → Go To Dashboard (bag-menu)
-    bag-search        Bags > Search Bag: result card for GLSBAG045 (sealed, 14 waybills, IST_AS_HUB → IST_EU_HUB). Scan icon searches GLSBAG045
+    bag-created       Success sheet "Bag with bag/seal number GLSBAG045 has been created successfully" (17:55) → Go To Dashboard (bag-menu)
+    bag-search        Bags > Search Bag: result card for GLSBAG045 (sealed, 14 waybills, KADIKOY → IST_EU_HUB). Scan icon searches GLSBAG045
+  BRANCH → HUB RUN KADIKOY_AS_000019 (34 KDK 290, KDK_AS_FEED, GLS van; loaded at Kadıköy 18:20–18:45, received at the Asia hub 19:14)
+    br-load-search    KADIKOY dashboard, Loading > Middle Mile Loading → Vehicle Search sheet (Trip No. KADIKOY_AS_000019)
+    br-trip           Loading: trip details + Start Loading → Select Hub (IST_AS_HUB) → br-load
+    br-load           Loading scan screen (same component as mm-load): bags + loose >25 kg parcels; each barcode tap scans the next
+                      (GLSBAG045 hero bag, GLSBAG044, GLSTR10465-001 = Partial HU, GLSBAG053, GLSTR10465-002, GLSBAG054, GLSTR10466).
+                      Capacity kg / m³ of the van grows. Freeze Trip → confirm (Yes fires hub.brFrozen)
+    br-frozen         Trip frozen success sheet (18:40)
+    br-depart-trip    Trip Depart at KADIKOY: trip details + Depart
+    br-depart         Seal + KM sheet: scan icon fills seal 2214086 (Kadıköy's seal range), KM tap fills 61842
+    br-departed       Departed success sheet, 18:45 (fires hub.brDeparted from Depart)
+    br-receive-trip   IST_AS_HUB (Murat Ertaş) Trip Receive for KADIKOY_AS_000019 + Receive
+    br-receive        Seal + KM sheet: seal 2214086, KM 61865 (19:13)
+    br-received       Received success sheet, 19:14 (fires hub.brReceived from Receive) with Start Unloading
+    br-unload-trip    Unloading: trip details + Start Unloading
+    br-unload         Unloading list (GLSBAG045 first; bags inscanned at IST_AS_HUB, next hub IST_EU_HUB / IST_AS_HUB)
+    br-unloaded       Unloaded success sheet (fires hub.brUnloaded from Unload → Yes)
   * mm-load-search    Dashboard, Loading > Middle Mile Loading → Vehicle Search sheet (Trip No. IST_AS_HUB000312 entered)
     mm-trip           Loading: trip details (34 GLS 712, IST_AS_EU_LH) + Start Loading → Select Hub sheet
   * mm-load           Loading: scan screen. Each tap of the barcode button scans the next bag/waybill
                       (GLSBAG044, GLSBAG045 (hero bag), GLSTR10446-001 = Partial HU, GLSTR20417 = "Consignment not found",
-                      GLSTR10447, GLSBAG047, GLSBAG048, ...). Capacity kg / m³ grows. Freeze Trip → confirm
+                      GLSTR10447, GLSBAG060, GLSBAG061, ...; all bags = D.lineHaulBags). Capacity kg / m³ grows. Freeze Trip → confirm
   * mm-frozen         Trip frozen success sheet (fires hub.frozen when reached via Freeze Trip → Yes)
     depart-trip       Trip Depart: trip details + Depart button
   * depart            Trip Depart: Bag/Seal No. + KM Reading sheet (scan icon fills seal 9100457; KM tap fills 184213)
@@ -42,6 +59,21 @@
   * sort              Sorting: empty; scan → GLSTR10421 result card (next hub BESIKTAS, courier route BSK) (fires hub.sorted)
     sorted            Sorting with the GLSTR10421 result shown
 
+  HUB → BRANCH TRUCK IST_EU_HUB000327 (34 GLS 733, EU_BSK_FEED 07:30; created by the system from the connection master)
+    eb-trip           IST_EU_HUB (Levent Koç, Hub Supervisor) Loading: trip details + Start Loading → Select Hub (BESIKTAS) → eb-load
+    eb-load           Loading scan screen: 21 hub bags for Beşiktaş already on; each barcode tap scans the next (GLSTR10421-001 = Partial HU,
+                      -002, then GLSBAG045's other de-bagged parcels, GLSBAG252). Freeze Trip → confirm (Yes fires hub.ebFrozen) → eb-frozen
+    eb-frozen         Trip frozen success sheet (07:24) → Go To Dashboard (Trip > Depart > 34 GLS 733 → eb-depart-trip)
+    eb-depart-trip    Trip Depart at IST_EU_HUB + Depart
+    eb-depart         Seal + KM sheet: scan icon fills seal 3308214, KM tap fills 92417
+    eb-departed       Departed success sheet, 07:30 (fires hub.ebDeparted from Depart)
+    bsk-receive-trip  BESIKTAS (Selin Kaya) Trip Receive for IST_EU_HUB000327 + Receive (dashboard Trip > Receive)
+    bsk-receive       Seal + KM sheet: seal 3308214, KM 92436 (08:27)
+    bsk-received      Received success sheet with Start Unloading (fires hub.ebReceived from Receive)
+    bsk-unload-trip   Unloading: trip details + Start Unloading
+    bsk-unload        Unloading list (GLSTR10421-001/-002 first); a gap warns, never blocks
+    bsk-unloaded      Unloaded success sheet, 08:30: the hero is Reached at Hub (fires hub.ebUnloaded from Unload → Yes)
+
   FLM UNLOADING (branch staff unload a first-/last-mile courier van back at the branch; Unloading > FLM Unloading)
    A · first mile, Tue 12 Jan, KADIKOY (Burak Demir, branch manager): Emre Şahin's van 34 KDK 207, trip KADIKOY000041,
        back with the day's 6 pickups = 10 pieces (PU-KDK-000318 hero GLSTR10421-001/-002, then GLSTR10396, GLSTR10390 ×3,
@@ -63,8 +95,10 @@
 
   EVENTS posted to parent as {gls:'event', name}:
     bag.created (Next on bag-create) · bag.sealed (Yes on bag-confirm)
+    hub.brFrozen · hub.brDeparted · hub.brReceived · hub.brUnloaded (branch → hub run KADIKOY_AS_000019)
     hub.frozen · hub.departed · hub.gatedOut · hub.received · hub.unloaded · hub.debagged · hub.sorted
-    hub.flmUnloaded (Yes on the FLM "Please Confirm" sheet, both contexts)
+    hub.ebFrozen · hub.ebDeparted · hub.ebReceived · hub.ebUnloaded (hub → branch truck IST_EU_HUB000327)
+    hub.flmUnloaded / hub.flmLmUnloaded (Yes on the FLM "Please Confirm" sheet: Kadıköy pickups / Beşiktaş evening)
     (extra, optional: hub.dockedOut · hub.sealMismatch · hub.bagSelected · hub.flmStarted)
 -->
 <!DOCTYPE html>
@@ -79,7 +113,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#fff;font-family:Roboto,"Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--txt);-webkit-font-smoothing:antialiased}
 button{font-family:inherit;cursor:pointer}
 #app{position:relative;width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden}
-.sb{height:22px;flex:none;background:var(--sb);color:#fff;display:flex;align-items:center;padding:0 9px 0 8px;font-size:12.5px;letter-spacing:.1px}
+.sb{height:28px;flex:none;background:var(--sb);color:#fff;display:flex;align-items:center;padding:3px 24px 0 30px;font-size:12.5px;letter-spacing:.1px}
 .sb .dot{width:9px;height:9px;border-radius:50%;background:#fff;margin-left:5px}
 .sb .r{margin-left:auto;display:flex;gap:5px;align-items:center}
 .nosb .sb{display:none}
@@ -359,11 +393,12 @@ const POSTAL = { BESIKTAS: '34353', SISLI: '34381', BAKIRKOY: '34147', BEYLIKDUZ
 const ITEMS = {};
 function mkBag(id, cns, kg, dest, type) { const b = { id, kind: 'bag', cns, kg, m3: +(0.27 + cns * 0.011 + rr() * 0.04).toFixed(2), dest, pieces: 1, type: type || 'Express Service Bag' }; ITEMS[id] = b; return b; }
 function mkCn(n, pieces, dest) { const c = { id: 'GLSTR' + n, kind: 'cn', pieces, kg: +(0.8 + rr() * 9).toFixed(1), m3: +(0.012 + rr() * 0.05).toFixed(3), dest }; ITEMS[c.id] = c; return c; }
-const filler = [];
-for (let i = 1; i <= 42; i++) { const c = i === 17 ? 14 : 13; filler.push(mkBag('GLSBAG' + String(i).padStart(3, '0'), c, +(c * (2.3 + rr() * 0.8)).toFixed(1), EU_DIST[i % EU_DIST.length])); }
+/* line-haul bags = the ONE shared list D.lineHaulBags (same 46 bags as web/middlemile.html trip detail) */
+const LHB = {}; D.lineHaulBags.forEach(b => { LHB[b.id] = mkBag(b.id, b.cns, b.kg, b.cnDestination, b.type); LHB[b.id].origin = b.origin; });
+const filler = D.lineHaulBags.filter(b => ![H.bag, 'GLSBAG044', 'GLSBAG060', 'GLSBAG061'].includes(b.id)).map(b => LHB[b.id]);
 const b44 = D.bags.find(b => b.id === 'GLSBAG044'), b45 = D.bags.find(b => b.id === H.bag);
-const B44 = mkBag(b44.id, b44.cns, b44.kg, b44.cnDestination, b44.type), B45 = mkBag(b45.id, b45.cns, b45.kg, b45.cnDestination, b45.type);
-const B47 = mkBag('GLSBAG047', 13, 33.8, 'SISLI'), B48 = mkBag('GLSBAG048', 13, 31.2, 'BAKIRKOY');
+const B44 = LHB[b44.id], B45 = LHB[b45.id];
+const B47 = LHB.GLSBAG060, B48 = LHB.GLSBAG061;
 const loosePre = []; for (let n = 10451; n <= 10460; n++) loosePre.push(mkCn(n, 1, EU_DIST[(n * 3) % EU_DIST.length]));
 const C46 = mkCn(10446, 2, 'BESIKTAS'), C47 = mkCn(10447, 1, 'SISLI'), C48 = mkCn(10448, 1, 'FATIH'), C49 = mkCn(10449, 1, 'BESIKTAS');
 const UNKNOWN = 'GLSTR20417';
@@ -373,7 +408,7 @@ const EXPECTED_HU = 46 + 13 + 2;
 const lbl = (it, pc) => it.kind === 'cn' && it.pieces > 1 ? it.id + '-' + String(pc || 1).padStart(3, '0') : it.id;
 const mkRow = q => ({ it: q.it, pc: q.pc || 1, label: lbl(q.it, q.pc) });
 
-/* contents of GLSBAG045 — mirrors web/bags.html: the 13 lightest single-piece Beşiktaş parcels + the hero (12th CN scanned, 19:40),
+/* contents of GLSBAG045 (created at KADIKOY) — mirrors web/bags.html: the 13 lightest single-piece Beşiktaş parcels + the hero (12th CN scanned, 17:45),
    bag-local weights scaled so the bag sums to DEMO.bags kg (38.6). BAGLIST = scan order; BAGCN = de-bag/sort order (hero first). */
 const HBAG = D.bags.find(b => b.hero) || D.bags[0];
 const BAGLIST = (function () {
@@ -384,20 +419,60 @@ const BAGLIST = (function () {
   w[w.indexOf(Math.max(...w))] += target - w.reduce((a, b) => a + b, 0);
   const rows = pool.map((p, i) => ({ cn: p.cn, pieces: 1, kg: w[i] / 10, dest: 'BESIKTAS' }));
   rows.splice(11, 0, { cn: H.cn, pieces: H.pieces, kg: H.weightKg, dest: 'BESIKTAS', hero: true });
-  rows.forEach((r, i) => { r.t = '19:' + String(31 + Math.floor(i * 9 / 11)).padStart(2, '0'); });
+  rows.forEach((r, i) => { r.t = '17:' + String(37 + Math.floor(i * 8 / 11)).padStart(2, '0'); });
   return rows;
 })();
 const BAGCN = BAGLIST.filter(c => c.hero).concat(BAGLIST.filter(c => !c.hero));
-/* wrong-destination CN (same one web/bags.html rejects): a Kadıköy delivery */
-const WRONGCN = (D.parcels.find(x => x.branch === 'KDK' && x.type === 'Delivery' && x.status === 'In Transit') || D.parcels[8]).cn;
+/* wrong-destination CN (same one web/bags.html rejects): an Ümraniye parcel, whose destination hub is IST_AS_HUB */
+const WRONGCN = 'GLSTR10463', WRONGDEST = 'UMRANIYE';
 const BTOK = []; BAGLIST.forEach((c, i) => {
   if (i === 6) BTOK.push({ bad: WRONGCN });
   for (let p = 1; p <= c.pieces; p++) BTOK.push({ c, label: c.pieces > 1 ? c.cn + '-' + String(p).padStart(3, '0') : c.cn, kg: +(c.kg / c.pieces).toFixed(1) });
 });
-const BAGHUBS = [[EU.code, EU.name], [D.branches.KDK.code, D.branches.KDK.name], [D.branches.UMR.code, D.branches.UMR.name], [D.branches.ATS.code, D.branches.ATS.name]];
-const BAGTIME = { GLSBAG045: '07:50 PM', GLSBAG044: '07:46 PM', GLSBAG043: '07:24 PM', GLSBAG046: '07:52 PM' };
+const BAGHUBS = [[EU.code, EU.name], [AS.code, AS.name]];
+const BAGTIME = { GLSBAG045: '05:55 PM', GLSBAG044: '05:46 PM', GLSBAG043: '07:24 PM', GLSBAG046: '05:57 PM' };
 const EU_BAGS = [H.bag, 'GLSBAG044', 'GLSBAG043'];
 const BAGHU = []; BAGCN.forEach(c => { for (let i = 1; i <= c.pieces; i++) BAGHU.push({ c, label: c.pieces > 1 ? c.cn + '-' + String(i).padStart(3, '0') : c.cn }); });
+B45.origin = b45.origin; B44.origin = b44.origin;
+
+/* ---------------- branch → hub run KADIKOY_AS_000019 (Kadıköy → Asia hub, 18:45) ----------------
+   bags made at Kadıköy by destination hub (IST_EU_HUB / IST_AS_HUB) + loose parcels over 25 kg. */
+const KDK = D.branches.KDK, BRT = D.mmTrips.find(t => t.id === H.branchToHubTrip) || {};
+const VAN = D.vehicleMakes.find(v => v.code === 'GLS_VAN') || VM;
+const BRNEXT = {};
+function brBag(id, cns, kg, bagDest, cnDest) { const b = ITEMS[id] || mkBag(id, cns, kg, cnDest); b.origin = KDK.code; b.bagDest = bagDest; BRNEXT[id] = bagDest; return b; }
+function brCn(n, pieces, kg, dest, next) { const c = { id: 'GLSTR' + n, kind: 'cn', pieces, kg, m3: 0.14 * pieces, dest, origin: KDK.code }; ITEMS[c.id] = c; BRNEXT[c.id] = next; return c; }
+const BR49 = brBag('GLSBAG049', 15, 37.2, AS.code, 'UMRANIYE'), BR50 = brBag('GLSBAG050', 12, 30.4, EU.code, 'SISLI'), BR51 = brBag('GLSBAG051', 13, 33.1, AS.code, 'ATASEHIR'),
+  BR52 = brBag('GLSBAG052', 14, 35.8, AS.code, 'UMRANIYE'), BR55 = brBag('GLSBAG055', 11, 27.9, EU.code, 'BAKIRKOY'), BR53 = brBag('GLSBAG053', 16, 39.4, EU.code, 'BESIKTAS'), BR54 = brBag('GLSBAG054', 12, 30.2, AS.code, 'ATASEHIR');
+brBag(H.bag, 0, 0, EU.code); brBag('GLSBAG044', 0, 0, EU.code);
+const LC64 = brCn(10464, 1, 27.5, 'SISLI', EU.code), LC65 = brCn(10465, 2, 52.4, 'BESIKTAS', EU.code), LC66 = brCn(10466, 1, 31.0, 'UMRANIYE', AS.code);
+const BRPRE = [{ it: BR49 }, { it: BR50 }, { it: LC64 }, { it: BR51 }, { it: BR52 }, { it: BR55 }];
+const BRQUEUE = [{ it: B45 }, { it: B44 }, { it: LC65, pc: 1 }, { it: BR53 }, { it: LC65, pc: 2 }, { it: BR54 }, { it: LC66 }];
+/* loading context: the 22:00 line-haul at IST_AS_HUB (mm-*) or the 18:45 branch run at KADIKOY (br-*) */
+const MMX = { trip: TRIP, vm: VM, pre: PRE, queue: QUEUE, exp: EXPECTED_HU, seal: H.seal, odoOut: H.odometerOut, odoIn: H.odometerIn,
+  pri: [H.bag, 'GLSBAG044', 'GLSTR10447'], partial: 'GLSTR10446-001', nh: lab => { const it = ITEMS[lab] || ITEMS[lab.replace(/-\d{3}$/, '')]; return it ? it.dest : ''; } };
+const BRX = { trip: { id: BRT.id, vehicle: BRT.vehicle, route: BRT.route, from: BRT.from, to: BRT.to }, vm: VAN, pre: BRPRE, queue: BRQUEUE, exp: 9 + 4,
+  seal: H.branchRunSeal, odoOut: H.branchRunOdoOut, odoIn: H.branchRunOdoIn, pri: [H.bag, 'GLSBAG044'], partial: 'GLSTR10465-001',
+  nh: lab => BRNEXT[lab] || BRNEXT[lab.replace(/-\d{3}$/, '')] || '' };
+const isBr = k => /^br-/.test(k);
+
+/* ---------------- hub → branch truck IST_EU_HUB000327 (Europe hub → Beşiktaş, EU_BSK_FEED 07:30, at Beşiktaş 08:30) ----------------
+   Created by the system from the connection master (nobody creates it). Loaded at İkitelli by the Hub Supervisor (Levent Koç) after the
+   sort: 22 bags made at the hub for Beşiktaş + the de-bagged GLSBAG045 parcels as loose waybills (hero pieces first). 388 waybills.
+   Received (seal check) and unloaded at Beşiktaş by the branch manager (Selin Kaya): the hero is "Reached at Hub". */
+const EBT = D.mmTrips.find(t => t.id === H.hubToBranchTrip) || {};
+const EBBAGS = []; { const cnt = [17, 18, 16, 17, 19, 16, 17, 18, 17, 16, 18, 17, 17, 16, 18, 17, 17, 16, 18, 17, 16, 16];
+  cnt.forEach((c, i) => { const b = mkBag('GLSBAG' + (231 + i), c, +(c * (2.0 + (i % 5) * 0.08)).toFixed(1), 'BESIKTAS'); b.m3 = 0.28; b.origin = EU.code; b.bagDest = 'BESIKTAS'; EBBAGS.push(b); }); }
+const EBCN = {}; BAGCN.forEach(c => { EBCN[c.cn] = { id: c.cn, kind: 'cn', pieces: c.pieces, kg: c.kg, m3: 0.02 * c.pieces, dest: 'BESIKTAS', origin: KDK.code }; });
+const EBPRE = EBBAGS.slice(0, 21).map(b => ({ it: b }));
+const EBQUEUE = [{ it: EBCN[H.cn], pc: 1 }, { it: EBCN[H.cn], pc: 2 }].concat(BAGCN.filter(c => !c.hero).map(c => ({ it: EBCN[c.cn] })), [{ it: EBBAGS[21] }]);
+const EBX = { trip: { id: EBT.id, vehicle: EBT.vehicle, route: EBT.route, from: EBT.from, to: EBT.to }, vm: VAN, pre: EBPRE, queue: EBQUEUE, exp: 22 + 15,
+  seal: H.hubToBranchSeal, odoOut: H.hubToBranchOdoOut, odoIn: H.hubToBranchOdoIn, pri: [H.cn + '-001', H.cn + '-002'], partial: '', nh: () => 'BESIKTAS' };
+/* loading context of a state: mm = line-haul (Asia hub), br = Kadıköy run, eb = Europe hub → Beşiktaş (eb-* at İkitelli, bsk-* at Beşiktaş) */
+const ctxOf = k => /^br-/.test(k) ? 'br' : /^(eb|bsk)-/.test(k) ? 'eb' : 'mm';
+const AT_BSK = /^(receive|received|unload|unloaded|receive-trip|unload-trip)$/;
+const K = (n, k) => { const c = ctxOf(k || S.key); return c === 'br' ? 'br-' + n : c === 'eb' ? (AT_BSK.test(n) ? 'bsk-' : 'eb-') + n : n; };
+const EVN = (n, k) => { const c = ctxOf(k || S.key); return c === 'br' ? 'hub.br' + n : c === 'eb' ? 'hub.eb' + n : 'hub.' + n.charAt(0).toLowerCase() + n.slice(1); };
 
 /* ---------------- FLM unloading (courier van back at the branch) ----------------
    fm: Emre Şahin's pickups, same tasks/CNs/pieces as phone/driver.html (PU-KDK-000318…327).
@@ -417,41 +492,48 @@ const FLM = {
   lm: { br: D.branches.BSK, who: nm(D.people.plannerBSK), courier: D.people.courierLM, trip: H.lmTrip, veh: D.people.courierLM.vehicle, next: D.branches.BSK.code, dash: 'dash-bsk',
     cns: [
       { cn: 'GLSTR10424', pcs: 1, stop: 6, reason: 'Customer not available', who: pcl('GLSTR10424').consignee },
-      { cn: 'GLSTR10423', pcs: 1, stop: 8, reason: 'Shop closed', who: pcl('GLSTR10423').consignee }],
+      { cn: 'GLSTR10423', pcs: 1, stop: 8, reason: 'Premises closed', who: pcl('GLSTR10423').consignee }],
     vans: [[D.people.courierLM.vehicle, H.lmTrip], ['34 BSK 108', 'BESIKTAS000088'], ['34 BSK 112', 'BESIKTAS000089'], ['34 BSK 117', 'BESIKTAS000090'], ['34 BSK 121', 'BESIKTAS000091']] }
 };
 Object.values(FLM).forEach(x => { x.cns.forEach(c => { c.kg = c.kg || pcl(c.cn).weightKg || 1; c.pieces = pcs(c.cn, c.pcs); }); x.order = [].concat(...x.cns.map(c => c.pieces)); });
-const flmCtx = k => /^(dash-kdk|flm-fm-)/.test(k) ? 'fm' : /^(dash-bsk|flm-lm-)/.test(k) ? 'lm' : null;
+const flmCtx = k => /^(dash-kdk|flm-fm-|bag-|br-(load|trip|frozen|depart))/.test(k) ? 'fm' : /^(dash-bsk|flm-lm-|bsk-)/.test(k) ? 'lm' : null;
 const flmCn = lab => { const x = FLM[flmCtx(S.key)]; return x && x.cns.find(c => c.pieces.includes(lab) || c.cn === lab); };
 
 /* ---------------- state ---------------- */
 const STATES = ['dash-as', 'bag-menu', 'bag-create', 'bag-scan', 'bag-confirm', 'bag-created', 'bag-search', 'mm-load-search', 'mm-trip', 'mm-load', 'mm-frozen', 'depart-trip', 'depart', 'departed', 'dock-out', 'docked-out', 'gate-out', 'gated-out',
   'dash-eu', 'receive-trip', 'receive', 'receive-mismatch', 'received', 'unload-trip', 'unload', 'unloaded', 'debag-select', 'debag', 'debagged', 'sort', 'sorted',
-  'dash-kdk', 'flm-fm-search', 'flm-fm-trip', 'flm-fm-scan', 'flm-fm-unloaded', 'dash-bsk', 'flm-lm-search', 'flm-lm-trip', 'flm-lm-scan', 'flm-lm-unloaded'];
-const TIME = { 'bag-menu': '19:29', 'bag-create': '19:30', 'bag-scan': '19:31', 'bag-confirm': '19:50', 'bag-created': '19:50', 'bag-search': '19:52', 'debag-select': '04:12',
-  'dash-as': '21:13', 'mm-load-search': '21:14', 'mm-trip': '21:15', 'mm-load': '21:31', 'mm-frozen': '21:46', 'depart-trip': '21:58', depart: '21:59', departed: '22:00',
-  'dock-out': '22:02', 'docked-out': '22:02', 'gate-out': '22:05', 'gated-out': '22:06', 'dash-eu': '03:48', 'receive-trip': '03:50', receive: '03:52', 'receive-mismatch': '03:52',
-  received: '03:52', 'unload-trip': '03:56', unload: '04:02', unloaded: '04:08', debag: '04:13', debagged: '04:16', sort: '04:19', sorted: '04:20',
+  'dash-kdk', 'flm-fm-search', 'flm-fm-trip', 'flm-fm-scan', 'flm-fm-unloaded', 'dash-bsk', 'flm-lm-search', 'flm-lm-trip', 'flm-lm-scan', 'flm-lm-unloaded',
+  'br-load-search', 'br-trip', 'br-load', 'br-frozen', 'br-depart-trip', 'br-depart', 'br-departed', 'br-receive-trip', 'br-receive', 'br-received', 'br-unload-trip', 'br-unload', 'br-unloaded',
+  'eb-trip', 'eb-load', 'eb-frozen', 'eb-depart-trip', 'eb-depart', 'eb-departed', 'bsk-receive-trip', 'bsk-receive', 'bsk-received', 'bsk-unload-trip', 'bsk-unload', 'bsk-unloaded'];
+const TIME = { 'bag-menu': '17:34', 'bag-create': '17:35', 'bag-scan': '17:37', 'bag-confirm': '17:55', 'bag-created': '17:55', 'bag-search': '17:57', 'debag-select': '04:12',
+  'br-load-search': '18:20', 'br-trip': '18:21', 'br-load': '18:31', 'br-frozen': '18:40', 'br-depart-trip': '18:43', 'br-depart': '18:44', 'br-departed': '18:45',
+  'br-receive-trip': '19:12', 'br-receive': '19:13', 'br-received': '19:14', 'br-unload-trip': '19:15', 'br-unload': '19:19', 'br-unloaded': '19:24',
+  'dash-as': '21:10', 'mm-load-search': '21:12', 'mm-trip': '21:14', 'mm-load': '21:15', 'mm-frozen': '21:46', 'depart-trip': '21:57', depart: '21:58', departed: '22:00',
+  'dock-out': '22:01', 'docked-out': '22:01', 'gate-out': '22:03', 'gated-out': '22:04', 'dash-eu': '03:40', 'receive-trip': '03:49', receive: '03:50', 'receive-mismatch': '03:50',
+  received: '03:52', 'unload-trip': '03:56', unload: '03:58', unloaded: '04:08', debag: '04:16', debagged: '04:16', sort: '04:20', sorted: '04:20',
   'dash-kdk': '17:12', 'flm-fm-search': '17:13', 'flm-fm-trip': '17:14', 'flm-fm-scan': '17:16', 'flm-fm-unloaded': '17:20',
-  'dash-bsk': '17:26', 'flm-lm-search': '17:27', 'flm-lm-trip': '17:28', 'flm-lm-scan': '17:30', 'flm-lm-unloaded': '17:32' };
+  'dash-bsk': '17:29', 'flm-lm-search': '17:30', 'flm-lm-trip': '17:31', 'flm-lm-scan': '17:32', 'flm-lm-unloaded': '17:34',
+  'eb-trip': '07:04', 'eb-load': '07:12', 'eb-frozen': '07:24', 'eb-depart-trip': '07:28', 'eb-depart': '07:29', 'eb-departed': '07:30',
+  'bsk-receive-trip': '08:26', 'bsk-receive': '08:27', 'bsk-received': '08:27', 'bsk-unload-trip': '08:28', 'bsk-unload': '08:29', 'bsk-unloaded': '08:30' };
 const ix = k => STATES.indexOf(k);
-const hubOf = k => flmCtx(k) ? (flmCtx(k) === 'fm' ? 'AS' : 'EU') : ix(k) >= ix('dash-eu') ? 'EU' : 'AS';
+const hubOf = k => flmCtx(k) ? (flmCtx(k) === 'fm' ? 'AS' : 'EU') : isBr(k) ? 'AS' : ix(k) >= ix('dash-eu') ? 'EU' : 'AS';
+const X = () => isBr(S.key) || flmCtx(S.key) === 'fm' ? BRX : ctxOf(S.key) === 'eb' ? EBX : MMX;
 const S = { key: 'dash-as', sheet: null, exp: null, drawer: false, hubOpen: false, toast: null, flash: null, scroll: {}, nosb: false };
 let L, U, DB, R, DP, DO, GO, SRT, BC, BS, SB, DS, F, busy = false;
 
 function seed(k) {
-  const i = ix(k);
-  L = { rows: PRE.map(mkRow).reverse(), qi: 0, cam: false, filter: 'all', frozen: false };
-  if (i >= ix('mm-frozen')) { QUEUE.forEach(q => { if (q.it) L.rows.unshift(mkRow(q)); }); L.qi = QUEUE.length; L.frozen = true; }
+  const i = ix(k), br = ctxOf(k) !== 'mm', x = isBr(k) ? BRX : ctxOf(k) === 'eb' ? EBX : MMX, bx = n => ix(K(n, k));
+  L = { rows: x.pre.map(mkRow).reverse(), qi: 0, cam: false, filter: 'all', frozen: false };
+  if (i >= bx('frozen')) { x.queue.forEach(q => { if (q.it) L.rows.unshift(mkRow(q)); }); L.qi = x.queue.length; L.frozen = true; }
   U = { scanned: [], cam: false, filter: 'all', done: false };
-  if (i >= ix('unloaded')) { U.scanned = unloadOrder().slice(); U.done = true; }
+  if (i >= bx('unloaded')) { U.scanned = unloadOrder(x).slice(); U.done = true; }
   DB = { open: false, scanned: [], cam: false, filter: 'all', done: false };
-  if (i >= ix('debag')) DB.open = true;
-  if (i >= ix('debagged')) { DB.open = true; DB.scanned = BAGHU.map(h => h.label); DB.done = true; }
-  DP = { seal: '', km: '' }; if (i >= ix('departed')) { DP.seal = H.seal; DP.km = String(H.odometerOut); }
+  if (!br && i >= ix('debag')) DB.open = true;
+  if (!br && i >= ix('debagged')) { DB.open = true; DB.scanned = BAGHU.map(h => h.label); DB.done = true; }
+  DP = { seal: '', km: '' }; if (i >= bx('departed')) { DP.seal = x.seal; DP.km = String(x.odoOut); }
   R = { seal: '', km: '', alerted: false };
   if (k === 'receive-mismatch') { R.seal = '9100458'; R.km = String(H.odometerIn); R.alerted = true; }
-  if (i >= ix('received')) { R.seal = H.seal; R.km = String(H.odometerIn); }
+  if (i >= bx('received')) { R.seal = x.seal; R.km = String(x.odoIn); }
   DO = { veh: TRIP.vehicle, dock: TRIP.dock, net: '', cmt: '' };
   GO = { veh: TRIP.vehicle, gate: TRIP.gate, cmt: '' };
   SRT = { cn: k === 'sorted' ? H.cn : null, cam: false, n: 0, fired: k === 'sorted' };
@@ -467,10 +549,23 @@ function seed(k) {
 const bagNo = () => (BC.seal || H.bag).trim().toUpperCase();
 function enter(k, o) {
   S.sheet = null; S.drawer = false; S.hubOpen = false; S.flash = null;
-  S.exp = o.exp !== undefined ? o.exp : (k === 'mm-load-search' ? 'Loading' : k === 'bag-menu' ? 'Bags' : /^(dash-kdk|dash-bsk|flm-.*-search)$/.test(k) ? 'Unloading' : null);
+  S.exp = o.exp !== undefined ? o.exp : (k === 'mm-load-search' || k === 'br-load-search' ? 'Loading' : k === 'bag-menu' ? 'Bags' : /^(dash-kdk|dash-bsk|flm-.*-search)$/.test(k) ? 'Unloading' : null);
   const succ = (msg, btns) => ({ t: 'ok', msg, btns });
   switch (k) {
     case 'mm-load-search': S.sheet = { t: 'vsearch', p: 'load', mode: 'trip', q: TRIP.id }; break;
+    case 'br-load-search': S.sheet = { t: 'vsearch', p: 'load', mode: 'trip', q: BRX.trip.id }; break;
+    case 'br-frozen': S.sheet = succ(`Trip no. <b>${BRX.trip.id}</b> has been frozen successfully`, [['Go To Dashboard', 'goDash', 'Trip']]); break;
+    case 'br-depart': S.sheet = { t: 'seal', p: 'depart' }; break;
+    case 'br-departed': S.sheet = succ(`Trip no. <b>${BRX.trip.id}</b> has been departed successfully`, [['Go To Dashboard', 'goDash', '']]); break;
+    case 'br-receive': S.sheet = { t: 'seal', p: 'receive' }; break;
+    case 'br-received': S.sheet = succ(`Trip no. <b>${BRX.trip.id}</b> has been received successfully`, [['Start Unloading', 'go', 'br-unload-trip', 'out'], ['Go To Dashboard', 'goDash', 'Unloading']]); break;
+    case 'br-unloaded': S.sheet = succ(`Trip no. <b>${BRX.trip.id}</b> has been unloaded successfully`, [['Go To Dashboard', 'goDash', 'Loading']]); break;
+    case 'eb-frozen': S.sheet = succ(`Trip no. <b>${EBX.trip.id}</b> has been frozen successfully`, [['Go To Dashboard', 'goDash', 'Trip']]); break;
+    case 'eb-depart': S.sheet = { t: 'seal', p: 'depart' }; break;
+    case 'eb-departed': S.sheet = succ(`Trip no. <b>${EBX.trip.id}</b> has been departed successfully`, [['Go To Dashboard', 'goDash', '']]); break;
+    case 'bsk-receive': S.sheet = { t: 'seal', p: 'receive' }; break;
+    case 'bsk-received': S.sheet = succ(`Trip no. <b>${EBX.trip.id}</b> has been received successfully`, [['Start Unloading', 'go', 'bsk-unload-trip', 'out'], ['Go To Dashboard', 'goDash', 'Unloading']]); break;
+    case 'bsk-unloaded': S.sheet = succ(`Trip no. <b>${EBX.trip.id}</b> has been unloaded successfully`, [['Go To Dashboard', 'goDash', '']]); break;
     case 'mm-frozen': S.sheet = succ(`Trip no. <b>${TRIP.id}</b> has been frozen successfully`, [['Go To Dashboard', 'goDash', 'Trip']]); break;
     case 'depart': S.sheet = { t: 'seal', p: 'depart' }; break;
     case 'departed': S.sheet = succ(`Trip no. <b>${TRIP.id}</b> has been departed successfully`, [['Go To Dashboard', 'goDash', 'Outbound']]); break;
@@ -519,9 +614,9 @@ function loadStats() {
   L.rows.forEach(r => { const it = r.it; if (it.kind === 'bag') { kg += it.kg; m3 += it.m3; wb += it.cns; bags++; } else { kg += it.kg / it.pieces; m3 += it.m3 / it.pieces; if (!seen[it.id]) { seen[it.id] = 1; wb++; } } });
   return { kg, m3, wb, bags };
 }
-function unloadOrder() {
+function unloadOrder(x) {
   const rows = L.rows.slice().reverse().map(r => r.label);
-  const pri = [H.bag, 'GLSBAG044', 'GLSTR10447'].filter(x => rows.includes(x));
+  const pri = (x || X()).pri.filter(y => rows.includes(y));
   return pri.concat(rows.filter(x => !pri.includes(x)));
 }
 function debagOrder() { return BAGHU.map(h => h.label); }
@@ -532,7 +627,7 @@ const GROUPS = [
   ['Loading', 'load', ['FLM Loading', 'Middle Mile Loading']],
   ['Unloading', 'unload', ['FLM Unloading', 'Middle Mile Unloading']],
   ['Sorting', 'sort', null],
-  ['Inbound', 'inb', ['Inscan', 'RTO Inscan', '3PL In Scan', 'Consignment Verification', 'Gate In', 'Assign Dock', 'Dock Inscan', 'Bulk Inscan']],
+  ['Inbound', 'inb', ['Inscan', '3PL In Scan', 'Consignment Verification', 'Gate In', 'Assign Dock', 'Dock Inscan', 'Bulk Inscan']],
   ['Outbound', 'outb', ['Dock Outscan', 'Gate Out', 'Hand Delivery', 'Handover to Third Party', 'Outscan']],
   ['Bags', 'bag', ['Create Bag', 'Search Bag', 'De-Bag']],
   ['Audit', 'audit', ['Shelf Audit']],
@@ -553,16 +648,17 @@ function dashboard() {
 function kvRows(rows) { return '<div class="kv">' + rows.map(([k, v]) => `<div class="r"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('') + '</div>'; }
 function tripStats() {
   if (L.frozen) return loadStats();
-  const keep = L.rows; L.rows = PRE.map(mkRow).reverse(); QUEUE.forEach(q => { if (q.it) L.rows.unshift(mkRow(q)); });
+  const x = X(), keep = L.rows; L.rows = x.pre.map(mkRow).reverse(); x.queue.forEach(q => { if (q.it) L.rows.unshift(mkRow(q)); });
   const st = loadStats(); L.rows = keep; return st;
 }
 function tripRows(stats) {
-  return [['Trip No.', TRIP.id], ['Vehicle', TRIP.vehicle], ['Waybills', stats.wb], ['Route Code', TRIP.route], ['Origin', TRIP.from], ['Destination', TRIP.to]];
+  const T = X().trip;
+  return [['Trip No.', T.id], ['Vehicle', T.vehicle], ['Waybills', stats.wb], ['Route Code', T.route], ['Origin', T.from], ['Destination', T.to]];
 }
 function mmTrip() {
-  const st = loadStats();
-  return { title: 'Loading', back: 'dash-as', body: kvRows([['Trip No.', TRIP.id], ['Trip Type', 'Regular'], ['Status', 'Loading'], ['Route Code', TRIP.route], ['Origin', TRIP.from], ['Vehicle', TRIP.vehicle],
-    ['Payload Capacity', VM.kg + ' KG'], ['Waybills Loaded', st.wb], ["Driver's Mobile No.", DRV.phone]]),
+  const st = loadStats(), x = X(), T = x.trip;
+  return { title: 'Loading', back: hubDash(), body: kvRows([['Trip No.', T.id], ['Trip Type', 'Regular'], ['Status', 'Loading'], ['Route Code', T.route], ['Origin', T.from], ['Vehicle', T.vehicle],
+    ['Payload Capacity', x.vm.kg + ' KG'], ['Waybills Loaded', st.wb], ["Driver's Mobile No.", isBr(S.key) ? D.people.courierFM.phone : DRV.phone]]),
     foot: `<button class="btn" data-a="startLoading">Start Loading</button>` };
 }
 function camHTML(m, ctx) { return m.cam ? `<div class="cam" id="cam"><div class="lb"><img class="gls-logo" src="../shared/gls-logo.png" alt="GLS" style="height:14px;width:auto;display:block;border-radius:3px;flex:none;position:absolute;left:7px;top:6px"><b></b><s></s><u>GLSTR · 34</u></div><div class="ret"></div><div class="ls"></div><div class="cx" data-a="camx" data-v="${ctx}">${ic('close', 20, 2.2)}</div></div>` : ''; }
@@ -575,19 +671,19 @@ function chipsHTML(m, ctx) {
 }
 const legend = `<div class="legend"><span>${dotIc('single', 12)}Single HU</span><span>${dotIc('partial', 12)}Partial HU</span><span>${dotIc('all', 12)}All HU</span></div>`;
 function loadingScreen() {
-  const st = loadStats(), fr = L.frozen;
+  const st = loadStats(), fr = L.frozen, x = X(), T = x.trip, VM = x.vm;
   let rows = L.rows.map((r, i) => ({ r, i, s: rowStatus(r) }));
   if (L.filter === 'blocker') rows = [];
   if (L.filter === 'non') rows = rows.filter(x => x.s === 'partial');
   const list = rows.length ? rows.map(({ r, i, s }) => `<div class="row ${S.flash === r.label ? 'flash' : ''}"><div class="c-sn">${i + 1}</div><div class="c-wb">${r.label}</div><div class="c-st">${dotIc(s, 19)}</div><div class="c-km" data-a="rowmenu" data-v="${r.label}">${kebab}</div></div>`).join('')
     : `<div class="empty">No waybills found</div>`;
-  const body = `<div class="lhead"><div><div class="sm">Hub</div><div class="hubsel">${TRIP.to}<span class="cr"></span></div></div><div style="text-align:right"><div class="sm">Trip</div><span class="tchip">${TRIP.id}</span></div></div>` +
+  const body = `<div class="lhead"><div><div class="sm">Hub</div><div class="hubsel">${T.to}<span class="cr"></span></div></div><div style="text-align:right"><div class="sm">Trip</div><span class="tchip">${T.id}</span></div></div>` +
     camHTML(L, 'load') + scanRow('load', 'Enter Waybill No.', fr) +
     `<div class="cap">Vehicle Capacity Utilisation</div><div class="capv"><span>${fmt(st.kg, 1)} / ${fmt(VM.kg, 0)} kg</span><span>${fmt(st.m3, 2)} / ${VM.m3} m³</span></div>` +
     `<div class="cnt"><span>Scanned Waybills</span><b>${L.rows.length}</b></div>` + chipsHTML(L, 'load') +
     `<div class="th"><div class="c-sn">S.N.</div><div class="c-wb" style="font-weight:600">Waybills</div><div class="c-st" style="padding-left:0">Scanning Status</div><div class="c-km"></div></div>` +
     `<div class="rows" id="rows">${list}</div>`;
-  return { title: 'Loading', back: 'mm-load', bodyCls: 'flex', body, footCls: 'lg', foot: legend + `<div class="dv"></div><button class="btn ${fr || !L.rows.length ? 'dis' : ''}" data-a="freeze">Freeze Trip</button>` };
+  return { title: 'Loading', back: S.key, bodyCls: 'flex', body, footCls: 'lg', foot: legend + `<div class="dv"></div><button class="btn ${fr || !L.rows.length ? 'dis' : ''}" data-a="freeze">Freeze Trip</button>` };
 }
 function tripInfo(title, btn, act, back) { return { title, back, body: kvRows(tripRows(tripStats())), foot: `<button class="btn" data-a="${act}">${btn}</button>` }; }
 function dockOut() {
@@ -606,8 +702,9 @@ function gateOut() {
   return { title: 'Gate Out', back: 'dash-as', body, foot: `<button class="btn ${GO.veh && GO.gate ? '' : 'dis'}" data-a="doGateOut">Gate Out</button>` };
 }
 function unloadTrip() {
-  return { title: 'Unloading', back: 'dash-eu', body: kvRows([['Trip No', TRIP.id], ['Trip Type', 'Regular'], ['Status', 'Received'], ['Route Code', TRIP.route], ['Origin', TRIP.from], ['Vehicle', TRIP.vehicle],
-    ['Payload Capacity', VM.kg + ' KG'], ['Waybills to be Unloaded', L.rows.length], ["Driver's Mobile No.", DRV.phone]]), foot: `<button class="btn" data-a="go" data-v="unload">Start Unloading</button>` };
+  const x = X(), T = x.trip, br = isBr(S.key);
+  return { title: 'Unloading', back: hubDash(), body: kvRows([['Trip No', T.id], ['Trip Type', 'Regular'], ['Status', 'Received'], ['Route Code', T.route], ['Origin', T.from], ['Vehicle', T.vehicle],
+    ['Payload Capacity', x.vm.kg + ' KG'], ['Waybills to be Unloaded', L.rows.length], ["Driver's Mobile No.", br ? D.people.courierFM.phone : DRV.phone]]), foot: `<button class="btn" data-a="go" data-v="${K('unload')}">Start Unloading</button>` };
 }
 function uList(all, scanned, m, nextHub, statusOf) {
   const sset = new Set(scanned);
@@ -620,14 +717,14 @@ function uList(all, scanned, m, nextHub, statusOf) {
     `<div class="u-st ${ok ? 'ok' : ''}">${ok ? dotIc(st === 'partial' ? 'partial' : 'all', 13) + 'Scanned' : 'Not Scanned'}</div><div class="u-km" data-a="rowmenu" data-v="${lab}">${kebab}</div></div>`).join('');
 }
 function unloadingScreen() {
-  const all = unloadOrder(), n = all.length;
-  const st = lab => lab === 'GLSTR10446-001' ? 'partial' : 'all';
-  const nh = lab => { const it = ITEMS[lab] || ITEMS[lab.replace(/-\d{3}$/, '')]; return it ? it.dest : ''; };
-  const body = `<div class="uhead"><span class="tn">${TRIP.id}</span><span class="uchip">Total Waybills: ${n}</span></div>` + camHTML(U, 'unload') + scanRow('unload', 'Enter Waybill No.', U.done) +
+  const all = unloadOrder(), n = all.length, x = X();
+  const st = lab => lab === x.partial ? 'partial' : 'all';
+  const nh = x.nh;
+  const body = `<div class="uhead"><span class="tn">${x.trip.id}</span><span class="uchip">Total Waybills: ${n}</span></div>` + camHTML(U, 'unload') + scanRow('unload', 'Enter Waybill No.', U.done) +
     `<div class="cnt" style="margin-top:12px"><span>Total Waybills Scanned for Unloading</span><b>${U.scanned.length} / ${n}</b></div>` + chipsHTML(U, 'unload') +
     `<div class="uth"><div class="u-sn">S.N.</div><div class="u-wb">Waybills</div><div class="u-nh">Next Hub</div><div class="u-st" style="font-weight:600;color:#3d3d3d;font-size:12px;line-height:14px">Scanning<br>Status</div><div class="u-km"></div></div>` +
     `<div class="rows" id="rows">${uList(all, U.scanned, U, nh, st)}</div>`;
-  return { title: 'Unloading', back: 'unload', bodyCls: 'flex', body, foot: `<button class="btn ${U.scanned.length && !U.done ? '' : 'dis'}" data-a="unloadBtn">Unload</button>` };
+  return { title: 'Unloading', back: S.key, bodyCls: 'flex', body, foot: `<button class="btn ${U.scanned.length && !U.done ? '' : 'dis'}" data-a="unloadBtn">Unload</button>` };
 }
 function debagScreen() {
   if (!DB.open) {
@@ -636,7 +733,7 @@ function debagScreen() {
   }
   const all = debagOrder(), n = all.length, sset = new Set(DB.scanned);
   const st = lab => { const h = BAGHU.find(x => x.label === lab); if (!h || h.c.pieces === 1) return 'all'; const got = BAGHU.filter(x => x.c === h.c && sset.has(x.label)).length; return got >= h.c.pieces ? 'all' : 'partial'; };
-  const body = `<div class="lhead"><div><div class="sm">Bag</div><div class="hubsel">${H.bag}</div></div><div style="text-align:right"><div class="sm">Origin</div><span class="tchip">${TRIP.from}</span></div></div>` +
+  const body = `<div class="lhead"><div><div class="sm">Bag</div><div class="hubsel">${H.bag}</div></div><div style="text-align:right"><div class="sm">Origin</div><span class="tchip">${B45.origin || HBAG.origin}</span></div></div>` +
     camHTML(DB, 'debag') + scanRow('debag', 'Enter Waybill No.', DB.done) +
     `<div class="cnt" style="margin-top:12px"><span>Total HUs Scanned for Debagging</span><b>${DB.scanned.length} / ${n}</b></div>` + chipsHTML(DB, 'debag') +
     `<div class="uth"><div class="u-sn">S.N.</div><div class="u-wb">Waybills</div><div class="u-nh">Next Hub</div><div class="u-st" style="font-weight:600;color:#3d3d3d;font-size:12px;line-height:14px">Scanning<br>Status</div><div class="u-km"></div></div>` +
@@ -714,8 +811,8 @@ function bagRec(id) {
 function bagSearch() {
   const r = SB.res && bagRec(SB.res), kv = (k, v) => `<div class="r"><span class="k">${k}</span><span class="v">${v}</span></div>`;
   const det = r ? `<div class="bdl">Bag Details</div><div class="bdc ${S.flash === 'bsearch' ? 'flash' : ''}">` + kv('Search Bag', r.id) + `<span class="sealchip">${r.st}</span>` + kv('Waybills', r.wb) +
-    kv('Last updated time', '12 Jan, 2027 | ' + r.t) + kv('Origin Hub', AS.code + ' | ' + AS.name) + kv('Destination Bag Hub', EU.code + ' | ' + EU.name) + `</div>` : '';
-  return { title: 'Search Bag', bodyCls: 'flex', body: `<div class="bsub">${AS.code}</div><div style="height:10px;flex:none"></div>` + camHTML(SB, 'bsearch') + scanRow('bsearch', 'Enter Bag No.') + det };
+    kv('Last updated time', '12 Jan, 2027 | ' + r.t) + kv('Origin Hub', KDK.code + ' | ' + KDK.name) + kv('Destination Bag Hub', EU.code + ' | ' + EU.name) + `</div>` : '';
+  return { title: 'Search Bag', bodyCls: 'flex', body: `<div class="bsub">${KDK.code}</div><div style="height:10px;flex:none"></div>` + camHTML(SB, 'bsearch') + scanRow('bsearch', 'Enter Bag No.') + det };
 }
 function debagSelect() {
   const body = `<div class="banner">${dotIc('info', 17)}Please fill in the details to de-bag</div>` +
@@ -736,21 +833,31 @@ const SCREENS = {
   'receive-mismatch': () => tripInfo('Trip Receive', 'Receive', 'openSeal', 'dash-eu'), received: () => tripInfo('Trip Receive', 'Receive', 'noop', 'dash-eu'),
   'dash-kdk': dashboard, 'flm-fm-search': dashboard, 'flm-fm-trip': flmTrip, 'flm-fm-scan': flmScreen, 'flm-fm-unloaded': flmScreen,
   'dash-bsk': dashboard, 'flm-lm-search': dashboard, 'flm-lm-trip': flmTrip, 'flm-lm-scan': flmScreen, 'flm-lm-unloaded': flmScreen,
-  'unload-trip': unloadTrip, unload: unloadingScreen, unloaded: unloadingScreen, debag: debagScreen, debagged: debagScreen, sort: sortingScreen, sorted: sortingScreen
+  'unload-trip': unloadTrip, unload: unloadingScreen, unloaded: unloadingScreen, debag: debagScreen, debagged: debagScreen, sort: sortingScreen, sorted: sortingScreen,
+  'br-load-search': dashboard, 'br-trip': mmTrip, 'br-load': loadingScreen, 'br-frozen': loadingScreen,
+  'br-depart-trip': () => tripInfo('Trip Depart', 'Depart', 'openSeal', 'dash-kdk'), 'br-depart': () => tripInfo('Trip Depart', 'Depart', 'openSeal', 'dash-kdk'), 'br-departed': () => tripInfo('Trip Depart', 'Depart', 'noop', 'dash-kdk'),
+  'br-receive-trip': () => tripInfo('Trip Receive', 'Receive', 'openSeal', 'dash-as'), 'br-receive': () => tripInfo('Trip Receive', 'Receive', 'openSeal', 'dash-as'), 'br-received': () => tripInfo('Trip Receive', 'Receive', 'noop', 'dash-as'),
+  'br-unload-trip': unloadTrip, 'br-unload': unloadingScreen, 'br-unloaded': unloadingScreen,
+  'eb-trip': mmTrip, 'eb-load': loadingScreen, 'eb-frozen': loadingScreen,
+  'eb-depart-trip': () => tripInfo('Trip Depart', 'Depart', 'openSeal', 'dash-eu'), 'eb-depart': () => tripInfo('Trip Depart', 'Depart', 'openSeal', 'dash-eu'), 'eb-departed': () => tripInfo('Trip Depart', 'Depart', 'noop', 'dash-eu'),
+  'bsk-receive-trip': () => tripInfo('Trip Receive', 'Receive', 'openSeal', 'dash-bsk'), 'bsk-receive': () => tripInfo('Trip Receive', 'Receive', 'openSeal', 'dash-bsk'), 'bsk-received': () => tripInfo('Trip Receive', 'Receive', 'noop', 'dash-bsk'),
+  'bsk-unload-trip': unloadTrip, 'bsk-unload': unloadingScreen, 'bsk-unloaded': unloadingScreen
 };
 
 /* ---------------- sheets ---------------- */
 const VEH = {
   AS: [[TRIP.vehicle, TRIP.id], ['34 GLS 709', 'IST_AS_HUB000311'], ['34 KDK 290', 'KADIKOY_AS_000019'], ['34 GLS 715', ''], ['34 UMR 233', 'UMRANIYE_AS_000022'], ['34 ATS 118', 'ATASEHIR_AS_000017'], ['34 GLS 718', ''], ['34 GLS 721', ''], ['34 GLS 726', '']],
-  EU: [[TRIP.vehicle, TRIP.id], ['34 GLS 709', 'IST_AS_HUB000311'], ['34 GLS 733', 'IST_EU_HUB000327'], ['34 SSL 412', 'SISLI_EU_000031'], ['34 GLS 740', ''], ['34 BSK 104', ''], ['34 GLS 744', '']]
+  EU: [[TRIP.vehicle, TRIP.id], ['34 GLS 709', 'IST_AS_HUB000311'], ['34 GLS 733', 'IST_EU_HUB000327'], ['34 SSL 412', 'SISLI_EU_000031'], ['34 GLS 740', ''], ['34 BSK 104', ''], ['34 GLS 744', '']],
+  KDK: [[BRT.vehicle, BRT.id], ['34 KDK 295', 'KADIKOY_AS_000020'], [D.people.courierFM.vehicle, ''], ['34 KDK 211', ''], ['34 KDK 215', '']]
 };
+const vh = () => flmCtx(S.key) === 'fm' ? 'KDK' : hubOf(S.key);
 function sealSheet() {
-  const p = S.sheet.p, m = p === 'depart' ? DP : R;
-  const out = H.odometerOut;
-  return `<div class="alertbar" id="sealalert" style="display:none">${errIc(17)}<div><b>Seal mismatch. Trip cannot be received.</b><br>Hub manager ${MGR} alerted at ${TIME['receive']}</div></div>` +
-    `<div class="fld ${m.seal ? 'filled' : ''}" id="f-seal"><label>Bag/Seal No.</label><input id="in-seal" data-in="seal" inputmode="numeric" autocomplete="off" value="${esc(m.seal)}" placeholder="Bag/Seal No."><span class="sfx" data-a="scanSeal" title="Scan seal">${ic('corners', 22, 1.8)}</span></div>` +
+  const p = S.sheet.p, m = p === 'depart' ? DP : R, x = X();
+  const out = x.odoOut;
+  return `<div class="alertbar" id="sealalert" style="display:none">${errIc(17)}<div><b>Seal mismatch. Trip cannot be received.</b><br>Hub manager ${isBr(S.key) ? 'Ayşe Demirtaş' : MGR} alerted at ${TIME[S.key]}</div></div>` +
+    `<div class="fld ${m.seal ? 'filled' : ''}" id="f-seal"><label>Vehicle Seal No.</label><input id="in-seal" data-in="seal" inputmode="numeric" autocomplete="off" value="${esc(m.seal)}" placeholder="Vehicle Seal No."><span class="sfx" data-a="scanSeal" title="Scan seal">${ic('corners', 22, 1.8)}</span></div>` +
     `<div class="hint" id="h-seal"></div>` +
-    `<div class="fld ${m.km ? 'filled' : ''}" id="f-km" style="margin-top:14px"><label>KM Reading</label><input id="in-km" data-in="km" inputmode="numeric" autocomplete="off" data-auto="${p === 'depart' ? out : H.odometerIn}" value="${esc(m.km)}" placeholder="KM Reading"></div>` +
+    `<div class="fld ${m.km ? 'filled' : ''}" id="f-km" style="margin-top:14px"><label>KM Reading</label><input id="in-km" data-in="km" inputmode="numeric" autocomplete="off" data-auto="${p === 'depart' ? out : x.odoIn}" value="${esc(m.km)}" placeholder="KM Reading"></div>` +
     `<div class="hint" id="h-km"></div>` +
     `<button class="btn dis" id="b-seal" style="margin-top:14px" data-a="${p === 'depart' ? 'doDepart' : 'doReceive'}">${p === 'depart' ? 'Depart' : 'Receive'}</button>`;
 }
@@ -758,10 +865,10 @@ function sheetHTML() {
   const s = S.sheet; if (!s) return '';
   let inner = '', x = true;
   if (s.t === 'vsearch') {
-    const hub = hubOf(S.key);
+    const hub = vh();
     inner = `<h3>Vehicle Search</h3><div class="tog"><div class="chip ${s.mode === 'veh' ? 'on' : ''}" data-a="vmode" data-v="veh">Vehicle No.</div><div class="chip ${s.mode === 'trip' ? 'on' : ''}" data-a="vmode" data-v="trip">Trip No.</div></div>`;
     if (s.mode === 'trip') {
-      inner += `<div class="fld ${s.q ? 'filled' : ''}"><label>Enter Trip No.</label><input id="in-vq" data-in="vq" data-auto="${TRIP.id}" autocomplete="off" value="${esc(s.q || '')}" placeholder="Enter Trip No." data-enter="vsubmit"></div>` +
+      inner += `<div class="fld ${s.q ? 'filled' : ''}"><label>Enter Trip No.</label><input id="in-vq" data-in="vq" data-auto="${vh() === 'EU' && s.p === 'load' ? EBX.trip.id : X().trip.id}" autocomplete="off" value="${esc(s.q || '')}" placeholder="Enter Trip No." data-enter="vsubmit"></div>` +
         `<button class="btn ${s.q ? '' : 'dis'}" id="b-vs" style="margin-top:12px" data-a="vsubmit">Submit</button>`;
     } else {
       const q = (s.vq || '').toUpperCase().replace(/\s/g, '');
@@ -774,7 +881,7 @@ function sheetHTML() {
       `<input id="in-fv" data-in="fv" autocomplete="off" value="${esc(s.q || '')}" placeholder="Enter Vehicle No."></div><span class="scnx" data-a="fscan">${ic('corners', 22, 1.8)}</span></div>` +
       `<div class="vlist" id="vlist" style="margin-top:12px">${fvList(s.q)}</div><div style="height:120px;flex:none"></div>`;
   } else if (s.t === 'selhub') {
-    inner = `<h3>Select Hub</h3><div class="fld"><input placeholder="Search Hub"></div><div class="vlist"><div class="vrow" data-a="pickHub" style="margin-top:6px"><span>${TRIP.to}</span><span></span></div></div><div style="height:250px"></div>`;
+    inner = `<h3>Select Hub</h3><div class="fld"><input placeholder="Search Hub"></div><div class="vlist"><div class="vrow" data-a="pickHub" style="margin-top:6px"><span>${X().trip.to}</span><span></span></div></div><div style="height:250px"></div>`;
   } else if (s.t === 'seal') {
     inner = sealSheet();
   } else if (s.t === 'ok') {
@@ -804,7 +911,7 @@ function bagInfo(lab) {
   const it = ITEMS[lab];
   if (it && it.kind === 'bag') {
     const cns = lab === H.bag ? BAGCN.map(c => `<div><span>${c.cn}</span><span>${c.pieces} HU · ${c.kg} kg</span></div>`).join('') : '';
-    return `<h3>${lab}</h3><div class="bagkv">` + [['Bag Type', it.type], ['Origin Hub', AS.code], ['Destination Hub', EU.code], ['Waybills', it.cns], ['Weight', fmt(it.kg, 1) + ' kg'], ['Status', 'Loaded']]
+    return `<h3>${lab}</h3><div class="bagkv">` + [['Bag Type', it.type], ['Origin Hub', it.origin || AS.code], ['Destination Hub', it.bagDest || EU.code], ['Waybills', it.cns], ['Weight', fmt(it.kg, 1) + ' kg'], ['Status', 'Loaded']]
       .map(([k, v]) => `<div class="r"><span class="k">${k}</span><span>${v}</span></div>`).join('') + `</div>` + (cns ? `<div class="cnl">${cns}</div>` : '');
   }
   const base = lab.replace(/-\d{3}$/, ''); const c = ITEMS[base] || {}; const bc = BAGCN.find(b => b.cn === base) || {};
@@ -837,7 +944,7 @@ function drawerHTML() {
   const hub = hubOf(S.key), fc = flmCtx(S.key), name = fc ? FLM[fc].who : OP[hub];
   const ini = name.split(' ').map(x => x[0]).join('').slice(0, 2);
   const hubs = [['AS', AS.code], ['EU', EU.code], ['fm', FLM.fm.br.code], ['lm', FLM.lm.br.code]], cur = fc || hub;
-  return `<div class="zscrim" data-a="drawerClose"></div><div class="drw"><div class="top"><div class="av">${ini}</div><div class="nm">${name}</div><div class="rl">${fc ? 'Branch Manager · ' + FLM[fc].br.code : 'Hub Operator · ' + D.hubs[hub].code}</div></div>` +
+  return `<div class="zscrim" data-a="drawerClose"></div><div class="drw"><div class="top"><div class="av">${ini}</div><div class="nm">${name}</div><div class="rl">${fc ? 'Branch Manager · ' + FLM[fc].br.code : 'Hub Supervisor · ' + D.hubs[hub].code}</div></div>` +
     `<div class="it" data-a="drawerClose">${ic('home', 22)}Dashboard</div><div class="it" data-a="hubToggle">${ic('hub', 22)}Change Hub</div>` +
     (S.hubOpen ? hubs.map(([k, c]) => `<div class="hb" data-a="switchHub" data-v="${k}"><span class="rad ${cur === k ? 'on' : ''}"></span>${c}</div>`).join('') : '') +
     `<div class="it">${ic('lang', 22)}Language</div><div class="it">${ic('gear', 22)}Settings</div><div class="it">${ic('logout', 22)}Logout</div><div class="ver">GLS Hub Ops · v4.18.2</div></div>`;
@@ -845,14 +952,14 @@ function drawerHTML() {
 
 /* seal / KM validation (targeted DOM update to keep focus) */
 function sealState() {
-  const p = S.sheet.p, m = p === 'depart' ? DP : R;
+  const p = S.sheet.p, m = p === 'depart' ? DP : R, x = X();
   const seal = m.seal.trim(), km = +m.km;
   let sealErr = '', kmErr = '', ok;
   if (p === 'depart') { ok = seal.length > 0 && km > 0; }
   else {
-    if (seal && seal.length >= H.seal.length && seal !== H.seal) sealErr = 'Seal number does not match the seal recorded at departure';
-    if (m.km && km < H.odometerOut) kmErr = 'KM reading is less than departure reading (' + H.odometerOut + ')';
-    ok = seal === H.seal && m.km && km >= H.odometerOut;
+    if (seal && seal.length >= x.seal.length && seal !== x.seal) sealErr = 'Vehicle seal does not match the seal entered at departure';
+    if (m.km && km < x.odoOut) kmErr = 'KM reading is less than departure reading (' + x.odoOut + ')';
+    ok = seal === x.seal && m.km && km >= x.odoOut;
   }
   return { sealErr, kmErr, ok, m, p };
 }
@@ -864,7 +971,7 @@ function refreshSeal(fromInput) {
   $('sealalert').style.display = st.sealErr ? 'flex' : 'none';
   $('b-seal').classList.toggle('dis', !st.ok);
   if (st.sealErr && !R.alertFired) { R.alertFired = true; post('hub.sealMismatch'); }
-  if (st.sealErr && fromInput && S.key === 'receive') { R.alerted = true; }
+  if (st.sealErr && fromInput && (S.key === 'receive' || S.key === 'br-receive' || S.key === 'bsk-receive')) { R.alerted = true; }
 }
 
 /* typing helper (presenter-friendly: tapping an empty field types the expected value) */
@@ -887,11 +994,11 @@ function camScan(ctx, m, nextVal, apply) {
   }, wasOpen ? 380 : 800);
 }
 function loadApply(val) {
-  const q = QUEUE.find(x => (x.unknown || lbl(x.it, x.pc)) === val);
+  const q = X().queue.find(x => (x.unknown || lbl(x.it, x.pc)) === val);
   const already = L.rows.find(r => r.label === val);
   if (already) { const inp = document.getElementById('in-load'); if (inp) inp.value = ''; toast(val + ' already scanned'); return; }
   if (!q || q.unknown) { S.sheet = { t: 'err', msg: 'Consignment not found' }; S.keep = ['load', val]; render(); return; }
-  L.rows.unshift(mkRow(q)); L.qi = Math.max(L.qi, QUEUE.indexOf(q) + 1); S.flash = val; S.resetScroll = true; render();
+  L.rows.unshift(mkRow(q)); L.qi = Math.max(L.qi, X().queue.indexOf(q) + 1); S.flash = val; S.resetScroll = true; render();
 }
 const SCAN = {
   bag() {
@@ -906,7 +1013,8 @@ const SCAN = {
   bsearch() { camScan('bsearch', SB, () => H.bag, v => { SB.cam = false; searchBag(v); }); },
   load() {
     if (L.frozen) return;
-    camScan('load', L, () => { const q = QUEUE[L.qi]; if (!q) return lbl(C49); if (q.unknown) L.qi++; return q.unknown || lbl(q.it, q.pc); }, loadApply);
+    const Q = X().queue;
+    camScan('load', L, () => { const q = Q[L.qi]; if (!q) { const z = Q[Q.length - 1]; return lbl(z.it, z.pc); } if (q.unknown) L.qi++; return q.unknown || lbl(q.it, q.pc); }, loadApply);
   },
   unload() {
     if (U.done) return;
@@ -945,7 +1053,7 @@ function showSort(v) {
 }
 function bagApply(val) {
   const inp = document.getElementById('in-bag');
-  if (val === WRONGCN) { S.sheet = { t: 'err', msg: `<b>${WRONGCN}</b> cannot be added to the bag. Destination KADIKOY does not match bag destination ${BC.dest || EU.code}` }; S.keep = ['bag', val]; render(); return; }
+  if (val === WRONGCN) { S.sheet = { t: 'err', msg: `<b>${WRONGCN}</b> cannot be added to the bag. Destination ${WRONGDEST} (${AS.code}) does not match bag destination ${BC.dest || EU.code}` }; S.keep = ['bag', val]; render(); return; }
   const t = BTOK.find(x => !x.bad && x.label === val);
   if (!t) {
     const c = BAGLIST.find(x => x.cn === val);
@@ -980,6 +1088,12 @@ const ACT = {
     const hub = hubOf(S.key), fc = flmCtx(S.key);
     if (fc) {
       if (v === 'FLM Unloading') go(fc === 'fm' ? 'flm-fm-search' : 'flm-lm-search');
+      else if (fc === 'fm' && v === 'Middle Mile Loading') go('br-load-search');
+      else if (fc === 'fm' && v === 'Depart') { S.sheet = { t: 'vsearch', p: 'depart', mode: 'veh' }; render(); }
+      else if (fc === 'fm' && v === 'Create Bag') { BC = { seal: '', dest: '' }; go('bag-create'); }
+      else if (fc === 'fm' && v === 'Search Bag') { SB = { res: null, cam: false }; go('bag-search'); }
+      else if (fc === 'lm' && v === 'Receive') go('bsk-receive-trip');
+      else if (fc === 'lm' && v === 'Middle Mile Unloading') go('bsk-unload-trip');
       else { S.sheet = { t: 'err', msg: `No open ${v} tasks at ${FLM[fc].br.code}` }; render(); }
       return;
     }
@@ -991,15 +1105,21 @@ const ACT = {
     else if (v === 'Dock Outscan') go('dock-out');
     else if (v === 'Gate Out') go('gate-out');
     else if (v === 'Debag') go('debag');
-    else if (v === 'Create Bag') { if (hub === 'AS') { BC = { seal: '', dest: '' }; go('bag-create'); } else { S.sheet = { t: 'err', msg: `No bag series configured for ${EU.code}` }; render(); } }
-    else if (v === 'Search Bag') { if (hub === 'AS') { SB = { res: null, cam: false }; go('bag-search'); } else { S.sheet = { t: 'err', msg: `Search Bag is not enabled for ${EU.code}` }; render(); } }
+    else if (v === 'Create Bag') { S.sheet = { t: 'err', msg: `No bag series configured for ${D.hubs[hub].code}` }; render(); }
+    else if (v === 'Search Bag') { S.sheet = { t: 'err', msg: `Search Bag is not enabled for ${D.hubs[hub].code}` }; render(); }
     else if (v === 'De-Bag') { if (hub === 'EU') { DS = { q: '', bag: '' }; go('debag-select'); } else { S.sheet = { t: 'err', msg: `No inbound bags to de-bag at ${AS.code}` }; render(); } }
   },
   vmode(v) { S.sheet.mode = v; render(); },
-  vpick(v) { if (v !== TRIP.vehicle) { S.sheet = { t: 'err', msg: `No eligible trip found for vehicle ${v}` }; render(); return; } proceed(S.sheet.p); },
-  vsubmit() { const q = (S.sheet.q || '').trim().toUpperCase(); if (q === TRIP.id) proceed(S.sheet.p); else { S.sheet = { t: 'err', msg: 'Trip not found' }; render(); } },
+  vpick(v) {
+    const p = S.sheet.p, fc = flmCtx(S.key), hub = hubOf(S.key), nf = () => { S.sheet = { t: 'err', msg: `No eligible trip found for vehicle ${v}` }; render(); };
+    if (fc === 'fm') { if (v !== BRX.trip.vehicle) return nf(); proceed(p); return; }
+    if (hub === 'AS' && (p === 'receive' || p === 'unload')) { if (v !== BRX.trip.vehicle) return nf(); go(p === 'receive' ? 'br-receive-trip' : 'br-unload-trip'); return; }
+    if (hub === 'EU' && v === EBX.trip.vehicle && (p === 'load' || p === 'depart')) { go(p === 'load' ? 'eb-trip' : 'eb-depart-trip'); return; }
+    if (v !== TRIP.vehicle) return nf(); proceed(p);
+  },
+  vsubmit() { const q = (S.sheet.q || '').trim().toUpperCase(); if (hubOf(S.key) === 'EU' && q === EBX.trip.id && S.sheet.p === 'load') { go('eb-trip'); return; } if (q === X().trip.id) proceed(S.sheet.p); else { S.sheet = { t: 'err', msg: 'Trip not found' }; render(); } },
   startLoading() { S.sheet = { t: 'selhub' }; render(); },
-  pickHub() { go('mm-load'); },
+  pickHub() { go(K('load')); },
   scan(ctx) { SCAN[ctx](); },
   plus(ctx) { plus(ctx); },
   camx(ctx) { ({ load: L, unload: U, debag: DB, sort: SRT, bag: BS, bsearch: SB, flm: F })[ctx].cam = false; render(); },
@@ -1029,25 +1149,25 @@ const ACT = {
   freeze() {
     const partial = []; const seen = {};
     L.rows.forEach(r => { if (rowStatus(r) === 'partial' && !seen[r.it.id]) { seen[r.it.id] = 1; partial.push(r.it); } });
-    const pend = EXPECTED_HU - L.rows.length - partial.reduce((a, it) => a + it.pieces - L.rows.filter(r => r.it === it).length, 0);
+    const pend = X().exp - L.rows.length - partial.reduce((a, it) => a + it.pieces - L.rows.filter(r => r.it === it).length, 0);
     const w = [];
     if (partial.length) w.push(partial.map(it => `${it.id}: ${L.rows.filter(r => r.it === it).length}/${it.pieces} HU scanned`).join('<br>'));
     if (pend > 0) w.push(`${pend} planned item${pend > 1 ? 's' : ''} not scanned`);
-    S.sheet = { t: 'confirm', msg: 'Are you sure you want to freeze the trip?', warn: w.join('<br>'), yes() { L.frozen = true; L.cam = false; post('hub.frozen'); go('mm-frozen'); } };
+    S.sheet = { t: 'confirm', msg: 'Are you sure you want to freeze the trip?', warn: w.join('<br>'), yes() { L.frozen = true; L.cam = false; post(EVN('Frozen')); go(ctxOf(S.key) === 'mm' ? 'mm-frozen' : K('frozen')); } };
     render();
   },
   yes() { S.sheet.yes(); },
   close() { const no = S.sheet && S.sheet.no; S.sheet = null; if (no) { no(); return; } render(); const inp = document.getElementById('in-load'); if (inp) inp.value = ''; },
   go(v) { go(v); },
   goDash(v) { go(hubDash(), { exp: v || null }); },
-  openSeal() { go(S.key === 'depart-trip' || S.key === 'depart' ? 'depart' : 'receive'); },
+  openSeal() { go(K(/depart/.test(S.key) ? 'depart' : 'receive')); },
   scanSeal() {
     const el = document.getElementById('in-seal'); if (!el) return;
     el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true }));
-    typeInto(el, H.seal, () => { const km = document.getElementById('in-km'); if (km && !km.value) km.focus(); });
+    typeInto(el, X().seal, () => { const km = document.getElementById('in-km'); if (km && !km.value) km.focus(); });
   },
-  doDepart() { if (!sealState().ok) return; post('hub.departed'); go('departed'); },
-  doReceive() { if (!sealState().ok) return; post('hub.received'); go('received'); },
+  doDepart() { if (!sealState().ok) return; post(EVN('Departed')); go(K('departed')); },
+  doReceive() { if (!sealState().ok) return; post(EVN('Received')); go(K('received')); },
   dd(v) {
     const hub = hubOf(S.key);
     if (v === 'dveh' || v === 'gveh') S.sheet = { t: 'pick', f: v, title: 'Select Vehicle', search: 'Search Vehicle', items: VEH[hub].map(([a, b]) => [a, b]) };
@@ -1068,7 +1188,7 @@ const ACT = {
   doGateOut() { post('hub.gatedOut'); go('gated-out'); },
   unloadBtn() {
     const n = unloadOrder().length, k = U.scanned.length;
-    S.sheet = { t: 'confirm', msg: 'Are you sure want to complete scanning?', warn: k < n ? `${n - k} of ${n} waybills not scanned` : '', yes() { U.done = true; U.cam = false; post('hub.unloaded'); go('unloaded'); } };
+    S.sheet = { t: 'confirm', msg: 'Are you sure want to complete scanning?', warn: k < n ? `${n - k} of ${n} waybills not scanned` : '', yes() { U.done = true; U.cam = false; post(EVN('Unloaded')); go(K('unloaded')); } };
     render();
   },
   debagBtn() {
@@ -1076,7 +1196,7 @@ const ACT = {
     S.sheet = { t: 'confirm', msg: 'Are you sure want to complete debagging?', warn: k < n ? `${n - k} of ${n} HUs not scanned` : '', yes() { DB.done = true; DB.cam = false; post('hub.debagged'); go('debagged'); } };
     render();
   },
-  rowmenu(v) { S.sheet = { t: 'info', html: flmCtx(S.key) ? flmInfo(v) : bagInfo(v) }; render(); },
+  rowmenu(v) { S.sheet = { t: 'info', html: /^flm-/.test(S.key) ? flmInfo(v) : bagInfo(v) }; render(); },
   fscan() {
     const el = document.getElementById('in-fv'); if (!el || el._typing) return;
     const v = FLM[flmCtx(S.key)].veh; el.value = ''; el._typing = true;
@@ -1093,7 +1213,7 @@ const ACT = {
     if (!F.scanned.length || F.done) return;
     const n = FLM[F.ctx].order.length, k = F.scanned.length;
     S.sheet = { t: 'confirm', msg: 'Are you sure want to complete scanning?', warn: k < n ? `${n - k} of ${n} pieces not scanned` : '',
-      yes() { F.done = true; F.cam = false; post('hub.flmUnloaded'); go(F.ctx === 'fm' ? 'flm-fm-unloaded' : 'flm-lm-unloaded'); } };
+      yes() { F.done = true; F.cam = false; post(F.ctx === 'fm' ? 'hub.flmUnloaded' : 'hub.flmLmUnloaded'); go(F.ctx === 'fm' ? 'flm-fm-unloaded' : 'flm-lm-unloaded'); } };
     render();
   },
   menu() { S.drawer = true; render(); },
@@ -1111,13 +1231,14 @@ const ACT = {
     if (/^flm-.*-scan$/.test(k) && F.scanned.length && !F.done) {
       S.sheet = { t: 'confirm', msg: 'Are you sure you want to go back? All your progress would be lost', yes() { go(hubDash()); } }; render(); return;
     }
-    if (k === 'mm-load' || (k === 'unload' && U.scanned.length)) {
+    if (k === 'mm-load' || k === 'br-load' || k === 'eb-load' || ((k === 'unload' || k === 'br-unload' || k === 'bsk-unload') && U.scanned.length)) {
       S.sheet = { t: 'confirm', msg: 'Are you sure you want to go back? All your progress would be lost', yes() { go(hubDash()); } }; render(); return;
     }
     go(hubDash());
   }
 };
 function proceed(p) {
+  if (flmCtx(S.key) === 'fm') { if (p === 'load') go('br-trip'); else if (p === 'depart') go('br-depart-trip'); else { S.sheet = { t: 'err', msg: 'No trip found for this vehicle' }; render(); } return; }
   if (p === 'load') { if (hubOf(S.key) === 'AS') go('mm-trip'); else { S.sheet = { t: 'err', msg: 'Trip not found' }; render(); } }
   else if (p === 'depart') { if (hubOf(S.key) === 'AS') go('depart-trip'); else { S.sheet = { t: 'err', msg: 'No trip to depart for this vehicle' }; render(); } }
   else if (p === 'receive') { if (hubOf(S.key) === 'EU') go('receive-trip'); else { S.sheet = { t: 'err', msg: `Trip ${TRIP.id} is not inbound to ${AS.code}` }; render(); } }
@@ -1136,7 +1257,7 @@ document.addEventListener('input', e => {
   if (k === 'vq') { S.sheet.q = v; el.parentNode.classList.toggle('filled', !!v); const b = document.getElementById('b-vs'); if (b) b.classList.toggle('dis', !v); return; }
   if (k === 'vv') {
     S.sheet.vq = v; el.parentNode.classList.toggle('filled', !!v);
-    const q = v.toUpperCase().replace(/\s/g, ''); const list = VEH[hubOf(S.key)].filter(([a, t]) => !q || a.replace(/\s/g, '').includes(q) || t.includes(q));
+    const q = v.toUpperCase().replace(/\s/g, ''); const list = VEH[vh()].filter(([a, t]) => !q || a.replace(/\s/g, '').includes(q) || t.includes(q));
     document.getElementById('vlist').innerHTML = list.map(([a, t]) => `<div class="vrow" data-a="vpick" data-v="${a}"><span>${a}</span><span>${t}</span></div>`).join(''); return;
   }
   if (k === 'bcseal') { BC.seal = v; el.parentNode.classList.toggle('filled', !!v); const b = document.getElementById('b-next'); if (b) b.classList.toggle('dis', !(v.trim() && BC.dest)); return; }

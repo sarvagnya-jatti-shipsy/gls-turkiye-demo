@@ -10,6 +10,8 @@
 
   STATES (#s=<key>, optional &t=<stop no.>):
     home            Emre Şahin home, trip KADIKOY000041, Off Duty (toggle → On Duty fires driver.onDuty)
+    pu-preview      Pickup trip Preview: 6 pickups in the planner's order with ETAs (Moda Tekstil first), START → pu-tasks
+    pu-geofence     Pickup 2 (Boyner) detail: ARRIVED tapped 1.2 km away → Geofence Warning sheet (YES flags the arrival as suspicious)
     pu-tasks        Pickup trip Pending Tasks (PU-KDK-000318 Moda Tekstil first, later tasks locked), START TRIP swipe
     pu-detail       Pickup task detail, ARRIVED AT LOCATION
     pu-arrive       Arrived, geofence OK, "Check in done", NEXT
@@ -20,10 +22,11 @@
     lm-trip         (extra) Pending Tasks before loading, START LOADING
     lm-load         Scan To Load (3/8), FREEZE TRIP fires driver.loaded
     lm-loadscan     (extra) Loading Details scanner: next scan = GLSTR10421 → group C, 4 / 8, van diagram
-    lm-frozen       Pending Tasks after freeze, START TRIP swipe fires driver.tripStarted
+    lm-frozen       Pending Tasks after freeze, START TRIP swipe fires driver.tripStarted → lm-tasks
     lm-optimise     (extra) Optimise Trip (map, route preference, breaks, tasks)
     lm-sequence     Sequence Clusters (SVG Istanbul map, tap clusters in order)
-    lm-preview      Preview with ETAs (Show breaks only, EDIT BREAKS)
+    lm-preview      Preview with ETAs (Show breaks only, EDIT BREAKS). &t=pre = the planner's stop order checked BEFORE loading
+                    (09:07, back → lm-trip, START LOADING → lm-load); van sections follow this order
     lm-breaks       (extra) Edit Break Time
     lm-tasks        Trip started: Pending Tasks 8, stop 1 active, END TRIP swipe, Map View, search, menu
     lm-geofence     (extra) stop 1 detail with Geofence Warning sheet (YES → flagged suspicious)
@@ -47,7 +50,8 @@
     lm-photo        Add Attempt Proof (camera, capture, thumbnail); NEXT fires driver.delivered
     lm-delivered    Pending Tasks after delivery, stop 5 unlocked
     lm-reattempt    Failed Tasks (GLSTR10433), REATTEMPT after the customer called back
-    lm-reattempted  (extra) Pending Tasks with GLSTR10433 back in the list
+    lm-reattempted  (extra) Pending Tasks with GLSTR10433 back in the list (the dispatcher put it back on the trip, 15:20)
+    lm-reattempt-done (extra) Successful Tasks: GLSTR10433 delivered 03:24 PM on the 2nd attempt, OTP verified (tap the reattempt card)
 
   EVENTS (parent.postMessage({gls:'event', name}, '*')):
     driver.onDuty · driver.pickedUp · driver.loaded · driver.tripStarted · driver.failed · driver.delivered
@@ -467,18 +471,22 @@ const newU = () => ({ sheet: null, search: null, filter: null, map: false, menu:
 const FAIL_KEYS = ['lm-reason', 'lm-reason-sel', 'lm-fconfirm', 'lm-fproof', 'lm-fproof-done', 'lm-fpiece', 'lm-comment'];
 const STOP_KEYS = ['lm-detail', 'lm-geofence', 'lm-arrive', 'lm-failed', 'lm-pod-scan', 'lm-pod-scanner', 'lm-otp', 'lm-receiver', 'lm-signature', 'lm-photo'].concat(FAIL_KEYS);
 const DEF_T = { 'lm-geofence': 1, 'lm-failed': 3 }; FAIL_KEYS.forEach(k => { DEF_T[k] = 3; });
-function preset(key, t) {
+function preset(key, t, raw) {
   W = newWorld(); const F = W.fm, L = W.lm;
   if (key.startsWith('pu-')) {
     F.duty = true;
-    if (key !== 'pu-tasks') F.started = true;
+    if (key !== 'pu-tasks' && key !== 'pu-preview') F.started = true;
     if (['pu-arrive', 'pu-scan', 'pu-scanner', 'pu-done'].includes(key)) F.arrived = true;
-    if (key === 'pu-done') { F.done = [1]; F.scanned = PU[0].pieces.slice(); }
+    if (key === 'pu-done' || key === 'pu-geofence') { F.done = [1]; F.scanned = PU[0].pieces.slice(); }
     return;
   }
   if (!key.startsWith('lm-')) return;
   const pre = ['lm-home', 'lm-trip', 'lm-load', 'lm-loadscan'];
   if (pre.includes(key)) return;
+  /* &t=pre: the stops in the planner's order, checked BEFORE loading (van sections follow this order; no re-sequencing after loading) */
+  if (key === 'lm-preview' && raw === 'pre') { L.clusters = ['ETL', 'IHL', 'ORT']; return; }
+  /* &t=pre: optimise + sequence clusters BEFORE loading/freezing (the courier confirms the order, then loads by van section) */
+  if ((key === 'lm-optimise' || key === 'lm-sequence') && raw === 'pre') { L.clusters = []; return; }
   L.loaded = LOAD_ORDER.slice(); L.frozen = true;
   if (['lm-frozen', 'lm-optimise', 'lm-sequence', 'lm-preview', 'lm-breaks'].includes(key)) {
     if (key === 'lm-preview' || key === 'lm-breaks') L.clusters = ['ETL', 'IHL', 'ORT'];
@@ -488,10 +496,13 @@ function preset(key, t) {
   L.started = true; L.clusters = ['ETL', 'IHL', 'ORT'];
   if (key === 'lm-tasks') return;
   if (key === 'lm-fdone') { L.status = { 1: 'delivered', 2: 'delivered', 3: 'failed' }; L.reason[3] = 'CUSTOMER NOT AVAILABLE'; L.arrived[3] = true; return; }
-  if (['lm-delivered', 'lm-reattempt', 'lm-reattempted'].includes(key)) {
+  if (['lm-delivered', 'lm-reattempt', 'lm-reattempted', 'lm-reattempt-done'].includes(key)) {
     L.status = { 1: 'delivered', 2: 'delivered', 3: 'failed', 4: 'delivered' };
     L.reason[3] = 'CUSTOMER NOT AVAILABLE';
+    /* by the 15:20 reattempt the rest of the round is done: stops 5 and 7 delivered, 6 and 8 failed (they come back to the branch in the evening) */
+    if (key !== 'lm-delivered') { L.status[5] = 'delivered'; L.status[6] = 'failed'; L.status[7] = 'delivered'; L.status[8] = 'failed'; L.reason[6] = 'CUSTOMER NOT AVAILABLE'; L.reason[8] = 'PREMISES CLOSED'; }
     if (key === 'lm-reattempted') { L.status[3] = 'reattempt'; L.bump = 3; }
+    if (key === 'lm-reattempt-done') { L.status[3] = 'delivered'; L.reDone = true; L.bump = 3; }
     return;
   }
   if (STOP_KEYS.includes(key)) {
@@ -508,7 +519,7 @@ function preset(key, t) {
     if (fi >= 6) L.pproof[t] = 1;
   }
 }
-const CLOCK = { home: '9:38', 'pu-tasks': '9:41', 'pu-detail': '11:12', 'pu-arrive': '11:13', 'pu-scan': '11:15', 'pu-scanner': '11:15', 'pu-done': '11:18', 'lm-home': '9:02', 'lm-trip': '9:04', 'lm-load': '9:10', 'lm-loadscan': '9:12', 'lm-frozen': '9:26', 'lm-optimise': '9:28', 'lm-sequence': '9:30', 'lm-preview': '9:32', 'lm-breaks': '9:33', 'lm-tasks': '9:34', 'lm-geofence': '9:51', 'lm-failed': '10:37', 'lm-reason': '10:38', 'lm-reason-sel': '10:38', 'lm-fconfirm': '10:39', 'lm-fproof': '10:39', 'lm-fproof-done': '10:39', 'lm-fpiece': '10:40', 'lm-comment': '10:40', 'lm-fdone': '10:41', 'lm-arrive': '11:02', 'lm-pod-scan': '11:03', 'lm-pod-scanner': '11:03', 'lm-otp': '11:04', 'lm-receiver': '11:04', 'lm-signature': '11:04', 'lm-photo': '11:05', 'lm-delivered': '11:05', 'lm-reattempt': '13:40', 'lm-reattempted': '13:41' };
+const CLOCK = { home: '9:30', 'pu-preview': '9:36', 'pu-tasks': '9:41', 'pu-detail': '11:12', 'pu-arrive': '11:12', 'pu-scan': '11:16', 'pu-scanner': '11:16', 'pu-done': '11:18', 'pu-geofence': '11:33', 'lm-home': '9:05', 'lm-trip': '9:06', 'lm-load': '9:10', 'lm-loadscan': '9:12', 'lm-frozen': '9:25', 'lm-optimise': '9:27', 'lm-sequence': '9:28', 'lm-preview': '9:30', 'lm-breaks': '9:31', 'lm-tasks': '9:34', 'lm-geofence': '9:51', 'lm-failed': '10:37', 'lm-reason': '10:38', 'lm-reason-sel': '10:38', 'lm-fconfirm': '10:39', 'lm-fproof': '10:39', 'lm-fproof-done': '10:39', 'lm-fpiece': '10:40', 'lm-comment': '10:41', 'lm-fdone': '10:41', 'lm-arrive': '11:02', 'lm-pod-scan': '11:03', 'lm-pod-scanner': '11:03', 'lm-otp': '11:03', 'lm-receiver': '11:04', 'lm-signature': '11:04', 'lm-photo': '11:05', 'lm-delivered': '11:05', 'lm-reattempt': '15:20', 'lm-reattempted': '15:21', 'lm-reattempt-done': '15:24' };
 
 /* ------------------------------------------------------------------ map (inline SVG Istanbul, no tiles) */
 const MAP = (function () {
@@ -687,19 +698,20 @@ function fromHash() {
   let key = q.get('s') || 'home'; if (!R[key]) key = 'home';
   let t = q.get('t'); t = t == null ? null : (isNaN(+t) ? t : +t);
   if (STOP_KEYS.includes(key) && t == null) t = DEF_T[key] || 4;
-  preset(key, typeof t === 'number' ? t : 4);
+  preset(key, typeof t === 'number' ? t : 4, t);
   curKey = key; curT = t; U = newU(); initRoute(key); lastHash = location.hash;
   if (key === 'lm-loadscan' && typeof t === 'number' && ST(t)) { const L = W.lm; if (!L.loaded.includes(t)) L.loaded.push(t); L.sess = [t]; U.ld = t; }
   render(); entryToast(key);
 }
 function initRoute(key) {
   if (key === 'lm-reattempt') U.filter = 'failed';
-  if (key === 'lm-geofence') U.sheet = 'geo';
+  if (key === 'lm-reattempt-done') U.filter = 'success';
+  if (key === 'lm-geofence' || key === 'pu-geofence') U.sheet = 'geo';
   if (key === 'lm-fconfirm') U.sheet = 'fconfirm';
   if (key === 'lm-loadscan') W.lm.sess = W.lm.sess || [];
 }
 function entryToast(key) {
-  const m = { 'pu-arrive': 'Check in done', 'pu-done': H.pickupTask + ' picked up · 2/2 pieces scanned', 'lm-frozen': 'Trip frozen · 8/8 consignments loaded', 'lm-tasks': 'Trip started · customers notified with ETAs', 'lm-fdone': D.failedExample.cn + ' marked Undelivered · parcel stays with you for the branch', 'lm-arrive': 'Check in done · within geofence (8 m)', 'lm-delivered': H.cn + ' delivered · next task unlocked', 'lm-reattempted': D.failedExample.cn + ' moved back to Pending Tasks' }[key];
+  const m = { 'pu-arrive': 'Check in done', 'pu-done': H.pickupTask + ' picked up · 2/2 pieces scanned', 'lm-frozen': 'Trip frozen · 8/8 consignments loaded', 'lm-tasks': 'Trip started · customers notified with ETAs', 'lm-fdone': D.failedExample.cn + ' marked Undelivered · parcel stays with you for the branch', 'lm-arrive': 'Check in done · within geofence (8 m)', 'lm-delivered': H.cn + ' delivered · next task unlocked', 'lm-reattempted': D.failedExample.cn + ' moved back to Pending Tasks', 'lm-reattempt-done': D.failedExample.cn + ' delivered · OTP verified' }[key];
   if (m) toast(m);
 }
 window.addEventListener('hashchange', () => { if (location.hash === lastHash) return; fromHash(); });
@@ -739,15 +751,15 @@ function card(x, kind, locked, mode) {
   const id = fm ? x.id : x.cn;
   let head = '';
   if (mode === 'failed') head = `<div class="failr">${ic('xC', 18)}Undelivered · ${esc((L.reason[x.n] || 'CUSTOMER NOT AVAILABLE').toLowerCase().replace(/^./, c => c.toUpperCase()))}</div>`;
-  else if (mode === 'success') head = `<div class="okr">${ic('checkC', 18)}Delivered${x.hero ? ' · 11:05 AM · OTP verified' : ''}</div>`;
+  else if (mode === 'success') head = `<div class="okr">${ic('checkC', 18)}Delivered${x.hero ? ' · 11:05 AM · OTP verified' : !fm && L.reDone && x.n === 3 ? ' · 03:24 PM · OTP verified · 2nd attempt' : ''}</div>`;
   else if (locked) head = `<div class="lockr">${ic('info', 17)}Task is ineligible to start</div>`;
-  const att = (re || mode === 'failed') ? 1 : 0;
+  const att = !fm && L.reDone && x.n === 3 ? 2 : (re || mode === 'failed') ? 1 : 0;
   const eta = re ? '15:20' : x.eta;
   const rows = fm
-    ? kv('Customer', x.name) + kv('Address', x.addr, 'e') + kv('Parcel(s)', x.pcs) + kv('Attempts', 0) + kv('Amount', '0.0') + kv('ETA', t12(eta)) + kv('Contact', x.contact) + `<div class="kv kd"><div class="k">Label<br>description</div><div class="v" style="padding-top:8px">${esc(x.desc)}</div><span class="ch" style="padding-top:8px">${ic('chevD', 17, 1.6)}</span></div>`
-    : kv('Customer', x.name) + kv('Address', x.addr, 'e') + kv('Parcel(s)', x.pcs) + kv('Attempts', att) + kv('Amount', '0.0') + kv('ETA', t12(eta)) + kv('<span style="font-size:12.2px;letter-spacing:-.3px">Shipper name:</span>', x.shipper) + `<div class="kv kd"><div class="k">Label<br>description</div><div class="v" style="padding-top:8px">${esc(x.desc)}</div><span class="ch" style="padding-top:8px">${ic('chevD', 17, 1.6)}</span></div>`;
+    ? kv('Customer', x.name) + kv('Address', x.addr, 'e') + kv('Parcel(s)', x.pcs) + kv('Attempts', 0) + kv('ETA', t12(eta)) + kv('Contact', x.contact) + `<div class="kv kd"><div class="k">Label<br>description</div><div class="v" style="padding-top:8px">${esc(x.desc)}</div><span class="ch" style="padding-top:8px">${ic('chevD', 17, 1.6)}</span></div>`
+    : kv('Customer', x.name) + kv('Address', x.addr, 'e') + kv('Parcel(s)', x.pcs) + kv('Attempts', att) + kv('ETA', t12(eta)) + kv('<span style="font-size:12.2px;letter-spacing:-.3px">Shipper name:</span>', x.shipper) + `<div class="kv kd"><div class="k">Label<br>description</div><div class="v" style="padding-top:8px">${esc(x.desc)}</div><span class="ch" style="padding-top:8px">${ic('chevD', 17, 1.6)}</span></div>`;
   const chips = `<div class="chips"><span class="chip ${x.svc === 'EXPRESS' ? 'ex' : ''}">${x.svc}</span>${re ? '<span class="chip re">REATTEMPT</span>' : ''}</div>`;
-  return `<div class="tc ${locked ? 'lock' : ''} ${re && L.bump === x.n ? 'hl' : ''}" data-a="${mode === 'failed' || mode === 'success' ? 'noop' : 'open'}" data-v="${x.n}" data-k="${kind}" data-locked="${locked ? 1 : 0}">
+  return `<div class="tc ${locked ? 'lock' : ''} ${(re || (mode === 'success' && L.reDone)) && L.bump === x.n ? 'hl' : ''}" data-a="${mode === 'failed' || mode === 'success' ? 'noop' : 'open'}" data-v="${x.n}" data-k="${kind}" data-locked="${locked ? 1 : 0}">
     ${head}
     <div class="tch"><span class="av ${fm ? 'p' : ''}">${fm ? 'P' : 'D'}</span><b>${id}</b>${cpy}${fm ? `<span class="oa">${ic('arrowR', 15, 1.8)}</span>` : ''}
       <span class="ics"><span data-a="wa" data-v="${x.n}" data-k="${kind}">${ic('wa', 22, 1.4)}</span><span data-a="call" data-v="${x.n}" data-k="${kind}">${ic('call', 22, 1.4)}</span><span data-a="nav" data-v="${x.n}" data-k="${kind}">${ic('nav', 22, 1.5)}</span></span></div>
@@ -840,6 +852,7 @@ function loadScr() {
   const sc = L.loaded.slice().reverse().map(ST), un = STOPS.slice().reverse().filter(s => !L.loaded.includes(s.n));
   const lc = (s, ok) => `<div class="lc ${ok ? 'ok' : ''}"><div class="h">${s.cn}${ok ? `<span style="color:#1fb24a;display:flex">${ic('checkC', 17)}</span><span class="del" data-a="unload" data-v="${s.n}">${ic('trash', 17)}Delete</span>` : ''}</div>
     <div class="lr"><span class="k">Order#</span><span class="v">${s.cn}</span></div>
+    <div class="lr"><span class="k">Loading Group</span><span class="v"><b style="display:inline-block;min-width:20px;text-align:center;padding:0 6px;border-radius:4px;background:${{A:'#cfeed6',B:'#d4e3f7',C:'#f4d3b8',D:'#e2d3f6'}[s.group]};color:#222">${s.group}</b> · Stop ${s.n} / ${STOPS.length}</span></div>
     <div class="lr"><span class="k">Piece Count</span><span class="v">${s.pcs}</span><a data-a="loadInfo" data-v="${s.n}">${ic('list', 13, 1.8)}View Details</a></div>
     <div class="lr"><span class="k">Address</span><span class="v">${esc(s.addr.replace(/ (\d{5})$/, ', $1'))}, Türkiye</span></div></div>`;
   return `<div class="scr">${appbar('lm-trip', 'Loading', `<div class="ib" data-a="go" data-v="lm-loadscan">${ic('scanf', 23, 1.5)}</div><div class="cnt">${L.loaded.length}/8</div>`)}
@@ -887,7 +900,7 @@ function loadScanScr() {
 function optimiseScr() {
   const L = W.lm;
   const pins = STOPS.map(s => ({ lat: s.lat, lng: s.lng, style: 'red' }));
-  return `<div class="scr">${appbar('lm-frozen', 'Optimise Trip')}
+  return `<div class="scr">${appbar(L.frozen ? 'lm-frozen' : 'lm-home', 'Optimise Trip')}
     <div class="body">
       <div class="osum">8 tasks · 8 deliveries · 0 pickups</div>
       <div class="omap">${MAP.svg({ id: 'op', c: [41.0595, 29.0185], z: .62, w: 352, h: 200, pins, me: [D.branches.BSK.lat, D.branches.BSK.lng] })}
@@ -918,13 +931,21 @@ function clusterScr() {
     ${bottom(`<div class="btn" data-a="seqNext">NEXT</div>`)}
   </div>`;
 }
+function puPreviewScr() {
+  const row = s => `<div class="pv"><div class="n">${s.n}</div><div class="c"><div class="who">${esc(s.name)}<span>${s.id}</span></div><div class="a">${esc(s.addr)}</div><div class="e">${ic('clock', 13, 1.8)}ETA: ${t12(s.eta)} · ${s.pcs} pc${s.pcs > 1 ? 's' : ''}</div></div></div>`;
+  return `<div class="scr">${appbar('home', 'Preview', `<span style="color:#555;font-size:11.5px;margin-right:10px">KADIKOY000041 · ${PU.length} pickups</span>`)}
+    <div class="body"><div class="pvw">${PU.map(row).join('')}</div></div>
+    ${bottom(`<div class="btn" data-a="go" data-v="pu-tasks">START</div>`)}
+  </div>`;
+}
 function previewScr() {
   const L = W.lm, only = U.breaksOnly;
   const row = s => `<div class="pv"><div class="n">${s.n}</div><div class="c"><div class="who">${esc(s.name)}<span>${s.cn}</span></div><div class="a">${esc(s.addr)}</div><div class="e">${ic('clock', 13, 1.8)}ETA: ${t12(s.eta)}</div></div></div>`;
   const brk = `<div class="pv brk"><div class="n">${ic('coffee', 15, 1.8)}</div><div class="c"><div class="who">Break<span>30 min</span></div><div class="e" style="margin-top:2px">${ic('clock', 13, 1.8)}12:30 PM – 01:00 PM</div></div></div>`;
-  return `<div class="scr">${appbar('lm-sequence', 'Preview', `<span style="color:#1a58c2;font-size:11.5px;margin-right:10px;cursor:pointer" data-a="brkOnly">${only ? 'Show all' : 'Show breaks only'}</span>`)}
+  const pre = !L.started;
+  return `<div class="scr">${appbar(pre ? 'lm-trip' : 'lm-sequence', 'Preview', `<span style="color:#1a58c2;font-size:11.5px;margin-right:10px;cursor:pointer" data-a="brkOnly">${only ? 'Show all' : 'Show breaks only'}</span>`)}
     <div class="body"><div class="pvw">${only ? (L.brk ? brk : '<div class="empty">No breaks planned</div>') : STOPS.map(row).join('') + (L.brk ? brk : '')}</div></div>
-    ${bottom(`<div class="btn out wide" data-a="go" data-v="lm-breaks|pv">EDIT BREAKS</div><div class="btn" data-a="go" data-v="lm-breaks|start">NEXT</div>`)}
+    ${bottom(`<div class="btn out wide" data-a="go" data-v="lm-breaks|pv">EDIT BREAKS</div><div class="btn" data-a="go" data-v="${pre ? 'lm-load' : 'lm-breaks|start'}">${pre ? 'START LOADING' : 'NEXT'}</div>`)}
   </div>`;
 }
 function breaksScr() {
@@ -971,7 +992,7 @@ function detailScr(kind, t) {
 function geoSheet(x) {
   const me = x.id ? [x.lat - .0062, x.lng + .0085] : [x.lat - .0028, x.lng - .0024];
   return `<div class="ovl"><div class="sh" data-a="noop" style="padding:18px 14px 12px"><div class="bang" style="margin-top:4px">!</div><h3>Geofence Warning!</h3>
-    <p>The location of delivery and your current location are not matching. This might be due to incorrect address resolution or you are far away from delivery location.</p>
+    <p>The location of ${x.id ? 'pickup' : 'delivery'} and your current location are not matching. This might be due to incorrect address resolution or you are far away from ${x.id ? 'pickup' : 'delivery'} location.</p>
     <div style="height:196px;margin:14px 0 10px;position:relative;overflow:hidden;border-radius:2px">${MAP.svg({ id: 'gf', c: [(x.lat + me[0]) / 2, (x.lng + me[1]) / 2], z: x.id ? 1.6 : 3.1, w: 346, h: 196, geo: [x.lat, x.lng], geoR: 7, pins: [{ lat: x.lat, lng: x.lng, label: x.n, col: x.id ? '#e0a32a' : '#8e24aa' }], me })}
       <div style="position:absolute;left:8px;bottom:6px;background:rgba(255,255,255,.92);border-radius:3px;padding:3px 7px;font-size:10.5px;color:#333">You are ${x.id ? '1.2 km' : '412 m'} away</div></div>
     <p style="font-size:14px;margin-top:4px">Do you want to continue?</p>
@@ -1103,8 +1124,8 @@ function commentScr(t) {
 }
 
 const R = {
-  'home': () => homeScr('fm'), 'pu-tasks': () => listScr('fm'), 'pu-detail': () => detailScr('fm', typeof curT === 'number' ? curT : 1), 'pu-arrive': () => detailScr('fm', 1),
-  'pu-scan': () => piecesScr('fm', 1), 'pu-scanner': () => scannerScr('fm', 1), 'pu-done': () => listScr('fm'),
+  'home': () => homeScr('fm'), 'pu-preview': puPreviewScr, 'pu-tasks': () => listScr('fm'), 'pu-detail': () => detailScr('fm', typeof curT === 'number' ? curT : 1), 'pu-arrive': () => detailScr('fm', 1),
+  'pu-scan': () => piecesScr('fm', 1), 'pu-scanner': () => scannerScr('fm', 1), 'pu-done': () => listScr('fm'), 'pu-geofence': () => detailScr('fm', 2),
   'lm-home': () => homeScr('lm'), 'lm-trip': () => listScr('lm'), 'lm-load': loadScr, 'lm-loadscan': loadScanScr, 'lm-frozen': () => listScr('lm'),
   'lm-optimise': optimiseScr, 'lm-sequence': clusterScr, 'lm-preview': previewScr, 'lm-breaks': breaksScr,
   'lm-tasks': () => listScr('lm'), 'lm-geofence': () => detailScr('lm', curT), 'lm-detail': () => detailScr('lm', curT), 'lm-arrive': () => detailScr('lm', curT),
@@ -1112,11 +1133,14 @@ const R = {
   'lm-otp': () => otpScr(curT), 'lm-receiver': () => receiverScr(curT), 'lm-signature': () => signatureScr(curT), 'lm-photo': () => photoScr(curT, 'deliver'),
   'lm-reason': () => reasonScr(curT), 'lm-reason-sel': () => reasonScr(curT), 'lm-fconfirm': () => reasonScr(curT),
   'lm-fproof': () => premiseScr(curT), 'lm-fproof-done': () => premiseScr(curT), 'lm-fpiece': () => pieceProofScr(curT), 'lm-comment': () => commentScr(curT), 'lm-fdone': () => listScr('lm'),
-  'lm-delivered': () => listScr('lm'), 'lm-reattempt': () => listScr('lm'), 'lm-reattempted': () => listScr('lm')
+  'lm-delivered': () => listScr('lm'), 'lm-reattempt': () => listScr('lm'), 'lm-reattempted': () => listScr('lm'), 'lm-reattempt-done': () => listScr('lm')
 };
 
 function render() {
   let clk = CLOCK[curKey] || '9:34';
+  if (curKey === 'lm-preview' && !W.lm.started) clk = '9:08';
+  if (curKey === 'lm-optimise' && !W.lm.frozen) clk = '9:06';
+  if (curKey === 'lm-sequence' && !W.lm.frozen) clk = '9:07';
   if (STOP_KEYS.includes(curKey) && typeof curT === 'number' && curT !== 3 && curT !== 4 && ST(curT)) { const [h, m] = ST(curT).eta.split(':').map(Number); const mm = m + (['lm-detail', 'lm-geofence'].includes(curKey) ? -1 : ['lm-arrive'].includes(curKey) ? 0 : 2); clk = h + ':' + String(Math.max(0, mm)).padStart(2, '0'); }
   if (curKey === 'pu-detail' && typeof curT === 'number' && curT > 1) clk = PU[curT - 1].eta.replace(/^0/, '');
   document.getElementById('clk').textContent = clk;
@@ -1211,7 +1235,7 @@ const A = {
   },
   swipe(v, el) { el.classList.add('go'); setTimeout(() => A[v](), 300); },
   puStart() { W.fm.started = true; rerender(); toast('Trip ' + H.fmTrip + ' started · Out for pickup'); },
-  lmStart() { W.lm.started = true; emit('driver.tripStarted'); go('lm-optimise', null, 'Trip ' + H.lmTrip + ' started'); },
+  lmStart() { W.lm.started = true; emit('driver.tripStarted'); go('lm-tasks', null, 'Trip ' + H.lmTrip + ' started · customers notified with ETAs'); },
   endTrip() { U.sheet = 'end'; rerender(); },
   endTripOk(v) {
     if (v === 'fm') { go('home', null, 'Trip ' + H.fmTrip + ' ended'); W.fm.started = false; W.fm.ended = true; return; }
@@ -1225,7 +1249,7 @@ const A = {
     if (kind === 'fm') { if (!W.fm.started) return toast('Please start the trip to begin your tasks'); return go('pu-detail', n === 1 ? null : n); }
     const L = W.lm;
     if (!L.started) return toast(L.frozen ? 'Swipe START TRIP to begin your tasks' : 'Please load the vehicle and start the trip first');
-    if (L.status[n] === 'reattempt') return toast('Reattempt slot 03:20 PM · complete earlier tasks first');
+    if (L.status[n] === 'reattempt') { if (STOPS.some(s => !L.status[s.n])) return toast('Reattempt slot 03:20 PM · complete earlier tasks first'); L.status[n] = 'delivered'; L.reDone = true; L.bump = n; return go('lm-reattempt-done', null, ST(n).cn + ' delivered · OTP verified'); }
     go(L.arrived[n] ? (n === 3 ? 'lm-failed' : 'lm-arrive') : 'lm-detail', n);
   },
   openPin(v) { const L = W.lm, a = taskItems('lm')[0]; if (a && a.n === +v) A.open(v, { dataset: { k: 'lm', locked: '0' } }); else toast(ST(+v).cn + ' · ' + ST(+v).name + ' · stop ' + v); },
@@ -1246,6 +1270,7 @@ const A = {
     U.menu = false;
     const map = { 'Delivery Tasks': 'delivery', 'Pickup Tasks': 'pickup', 'Successful Task': 'success', 'Failure Task': 'failed' };
     if (map[v]) { U.filter = map[v]; U.map = false; return rerender(); }
+    if ((v === 'Resequence tasks' || v === 'Optimise tasks') && W.lm.frozen) { rerender(); return toast('Stop order is locked after loading · ask the branch to re-plan'); }
     if (v === 'Resequence tasks') return go('lm-sequence');
     if (v === 'Optimise tasks') return go('lm-optimise');
     if (v === 'Route View') { U.map = true; return rerender(); }
@@ -1253,7 +1278,7 @@ const A = {
   },
   clearFilter() { U.filter = null; if (curKey === 'lm-reattempt') { curKey = 'lm-delivered'; lastHash = hashFor('lm-delivered'); try { history.replaceState(null, '', lastHash); } catch (e) {} } rerender(); },
   reatt(v) { U.sheet = { reatt: +v }; rerender(); },
-  reattOk(v) { const L = W.lm; L.status[+v] = 'reattempt'; L.bump = +v; go('lm-reattempted', null, ST(+v).cn + ' moved back to Pending Tasks · ETA 03:20 PM'); },
+  reattOk(v) { const L = W.lm; L.status[+v] = 'reattempt'; L.bump = +v; emit('driver.reattempted'); go('lm-reattempted', null, ST(+v).cn + ' moved back to Pending Tasks · ETA 03:20 PM'); },
   /* loading */
   unload(v) { const L = W.lm, n = +v; L.loaded = L.loaded.filter(x => x !== n); L.sess = L.sess.filter(x => x !== n); rerender(); toast(ST(n).cn + ' removed from loading'); },
   loadInfo(v) { U.ld = +v; rerender(); },
@@ -1284,7 +1309,7 @@ const A = {
     W.lm.brk = true;
     if (v === 'list') return go('lm-frozen', null, 'Break saved · 12:30 PM – 01:00 PM');
     if (v === 'opt') return go('lm-optimise', null, 'Break saved · 12:30 PM – 01:00 PM');
-    if (v === 'pv') return go('lm-preview', null, 'Break saved · ETAs recalculated');
+    if (v === 'pv') return go('lm-preview', W.lm.started ? null : 'pre', 'Break saved · ETAs recalculated');
     W.lm.started = true; go('lm-tasks', null, 'Trip started · customers notified with ETAs');
   },
   /* task flow */

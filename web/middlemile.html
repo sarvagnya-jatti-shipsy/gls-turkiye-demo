@@ -5,6 +5,12 @@
   Middle Mile Overview (hub manager) and the Setup masters for the middle mile.
 
   STATES  (#s=<key>; unknown or empty = trips-as-loading)
+    trips-kdk-loading     MM Trips at Kadıköy (branch, Burak Demir): branch → hub run KADIKOY_AS_000019 (34 KDK 290, 18:45) in Loading (18:22)
+    trips-kdk-loaded      same, run frozen (18:40), in the Loaded tab
+    trips-kdk-departed    same, run departed 18:45 (seal 2214086), in the Departed tab
+    trips-eu-loading      MM Trips at Europe Hub – İkitelli (Levent Koç), Wed 07:12: hub → branch truck IST_EU_HUB000327 (34 GLS 733,
+                          EU_BSK_FEED 07:30, created by the system 12 Jan 17:10 from the connection master) in the Loading tab
+    trips-eu-departed     same, 07:30: IST_EU_HUB000327 in the Departed tab (seal 3308214)
     trips-as-loading      MM Trips at Asia Hub – Sancaktepe; hero IST_AS_HUB000312 (34 GLS 712) in the Loading tab
     trips-as-loaded       same, hero frozen and in the Loaded tab
     trips-as-departed     same, hero in the Departed tab (seal 9100457, 22:00)
@@ -15,7 +21,8 @@
     inbound-eu-arrived    hero in Arrived (gated in, seal verified)
     inbound-eu-unloading  hero in Unloading (vacancy rising)
     inbound-eu-completed  hero unloaded (100% vacancy), moved to the Loading tab
-    overview-eu           Middle Mile Overview for the Europe hub manager (Serkan Aydoğan) + last-mile trips per branch
+    overview-eu           Middle Mile Overview for the Europe Hub Manager (Serkan Aydoğan), Wed 07:40: today's scheduled runs (all created by the
+                          system from the connection master) with progress, exceptions, vehicle/bag/dock summaries, last-mile trips per branch
     setup-route           Setup › Network › Route (View = Additional Details modal; Add New = Upload Routes modal)
     setup-connection      Setup › Network › Connection
     setup-vehicle-make    Setup › Transport › Vehicle Make
@@ -25,7 +32,7 @@
   EXTRA STATES
     create-trip           Create Trip form (Vehicle + Route Code, + Add Market Vehicle, Navigations panel)
     setup-routing · setup-exception · setup-bagging-series · setup-vehicle · setup-docks · setup-gates · setup-hubs
-  Optional params: &hub=AS|EU switches the hub selector on Trips / Vehicle / Overview.
+  Optional params: &hub=AS|EU switches the hub selector on Trips / Vehicle / Overview (Trips also offers Kadıköy → trips-kdk-*).
 
   EVENTS: none emitted. Listens to hashchange.
 -->
@@ -178,6 +185,12 @@ table.t{width:100%;border-collapse:collapse;table-layout:fixed}
 .dock-list div{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;color:#595959}
 .dock-list b{font-weight:500;color:#262626}
 .lm{grid-column:1 / span 2}
+.runs{grid-column:1 / span 2;display:grid;grid-template-columns:1fr 340px;gap:16px}
+.exc{background:#fff;border:1px solid #e6e6e6;padding:6px 14px 10px}
+.exc div{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:#434343;padding:8px 0;border-bottom:1px solid #f0f0f0;line-height:1.4}
+.exc div:last-child{border-bottom:0}
+.exc i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:5px}
+.exc b{font-weight:600;color:#262626}
 .lmt{background:#fff;border:1px solid #e6e6e6}
 .bar{height:6px;background:#f0f0f0;border-radius:3px;width:90px;display:inline-block;vertical-align:middle;margin-right:8px;overflow:hidden}
 .bar i{display:block;height:100%;background:#52c41a}
@@ -290,14 +303,14 @@ const I = {
 };
 
 /* ---------- hubs / people ---------- */
-const HUB = { AS: D.hubs.AS, EU: D.hubs.EU };
+const HUB = { AS: D.hubs.AS, EU: D.hubs.EU, KDK: { code: D.branches.KDK.code, name: D.branches.KDK.name } };
 const hubKey = code => code === 'IST_EU_HUB' ? 'EU' : 'AS';
-const USER = { AS: { n: 'Murat Ertaş', c: 'M' }, EU: { n: 'Levent Koç', c: 'L' } };
+const USER = { AS: { n: 'Murat Ertaş', c: 'M' }, EU: { n: 'Levent Koç', c: 'L' }, KDK: { n: 'Burak Demir', c: 'B' } };
 const pName = s => String(s).split(' (')[0];
 
 /* ---------- phase clock ---------- */
 const PH = ['loading','loaded','departed','expected','arrived','unloading','completed'];
-const PHASE_OF = { 'trips-as-loading':0, 'trips-as-loaded':1, 'trips-as-departed':2, 'inbound-eu-expected':3, 'inbound-eu-arrived':4, 'inbound-eu-unloading':5, 'inbound-eu-completed':6, 'overview-eu':5 };
+const PHASE_OF = { 'trips-eu-loading':7, 'trips-eu-departed':8, 'trips-kdk-loading':0, 'trips-kdk-loaded':1, 'trips-kdk-departed':2, 'trips-as-loading':0, 'trips-as-loaded':1, 'trips-as-departed':2, 'inbound-eu-expected':3, 'inbound-eu-arrived':4, 'inbound-eu-unloading':5, 'inbound-eu-completed':6, 'overview-eu':8 };
 
 /* ---------- middle-mile trips (DEMO.mmTrips + fillers so lists aren't empty) ---------- */
 const mt = id => D.mmTrips.find(t => t.id === id) || {};
@@ -307,9 +320,9 @@ const rep = (v, n) => Array(n).fill(v);
 const TRIPS = [
   /* clock: phases 0–2 = Asia hub evening 12 Jan (~21:15–22:06); phases 3–6 = Europe hub night 13 Jan (~03:40–04:15). upd 'DD HH:MM' pins a day. */
   { ...hero, make: 'TAUTLINER_136', sched: '03:50', dockAt: { AS: hero.dock, EU: 'IST_EU_HUB_DOCK_3' }, gateAt: { AS: hero.gate, EU: 'GATE_1' }, linger: true,
-    AS: { tab: ['Loading','Loaded','Departed','Departed','Departed','Departed','Completed'], upd: ['21:15','21:46','22:06','22:06','22:06','22:06','04:12'] },
+    AS: { tab: ['Loading','Loaded','Departed','Departed','Departed','Departed','Completed'], upd: ['21:15','21:46','22:03','22:03','22:03','22:03','04:08'] },
     EU: { tab: ['Expected','Expected','Expected','Expected','Arrived','Unloading','Completed'], lbl: ['Loading','Loaded','In Transit','In Transit','Arrived','Unloading','Unloading Completed'],
-          upd: ['21:15','21:46','22:06','22:06','03:53','03:58','04:12'], wb: [612,612,612,612,612,263,0], vac: [52,18,18,18,18,57,100], post: rep(100,7) } },
+          upd: ['21:15','21:46','22:03','22:03','03:52','03:58','04:08'], wb: [612,612,612,612,612,263,0], vac: [52,18,18,18,18,57,100], post: rep(100,7) } },
   { ...t311, make: 'TAUTLINER_136', sched: '03:20', dockAt: { AS: t311.dock, EU: 'IST_EU_HUB_DOCK_1' }, gateAt: { AS: t311.gate, EU: 'GATE_2' }, linger: true,
     AS: { tab: ['Departed','Departed','Departed','Departed','Completed','Completed','Completed'], upd: ['21:34','21:34','21:34','21:34','03:38','03:38','03:38'] },
     EU: { tab: ['Expected','Expected','Expected','Unloading','Completed','Completed','Completed'], lbl: ['In Transit','In Transit','In Transit','Unloading','Unloading Completed','Unloading Completed','Unloading Completed'],
@@ -317,7 +330,7 @@ const TRIPS = [
   { id: 'IST_AS_HUB000313', vehicle: '34 GLS 718', route: 'IST_AS_EU_LH', connection: '22:30', from: 'IST_AS_HUB', to: 'IST_EU_HUB', make: 'TAUTLINER_136', sched: '04:20', waybills: 0, bags: 0,
     dockAt: { AS: 'IST_AS_HUB_DOCK_3', EU: '' }, gateAt: { AS: 'GATE_1', EU: '' },
     AS: { tab: ['Loading','Loading','Loading','Departed','Departed','Departed','Departed'], upd: ['21:20','21:41','22:04','22:36','22:36','22:36','22:36'] },
-    EU: { tab: rep('Expected',7), lbl: ['Loading','Loading','Loading','In Transit','In Transit','In Transit','In Transit'], upd: ['21:20','21:41','22:04','22:36','22:36','22:36','22:36'], wb: [212,388,455,498,498,498,498], vac: [74,52,44,38,38,38,38], post: rep(100,7) } },
+    EU: { tab: rep('Expected',7).concat(['Completed','Completed']), lbl: ['Loading','Loading','Loading','In Transit','In Transit','In Transit','In Transit','Unloading Completed','Unloading Completed'], upd: ['21:20','21:41','22:04','22:36','22:36','22:36','22:36','04:58','04:58'], wb: [212,388,455,498,498,498,498,0,0], vac: [74,52,44,38,38,38,38,100,100], post: rep(100,9) } },
   { id: 'IST_EU_HUB000326', vehicle: '34 GLS 730', route: 'IST_EU_AS_LH', connection: '21:45', from: 'IST_EU_HUB', to: 'IST_AS_HUB', make: 'TAUTLINER_136', sched: '03:40',
     dockAt: { EU: ['IST_EU_HUB_DOCK_2','IST_EU_HUB_DOCK_2','','','','',''], AS: ['','','','','IST_AS_HUB_DOCK_1','IST_AS_HUB_DOCK_1','IST_AS_HUB_DOCK_1'] }, gateAt: { EU: 'GATE_2', AS: 'GATE_2' },
     EU: { tab: ['Loading','Loaded','Departed','Departed','Departed','Departed','Departed'], upd: ['21:12','21:38','21:52','21:52','21:52','21:52','21:52'], vac: [31,22,22,22,22,22,22], post: rep(null,7) },
@@ -332,29 +345,36 @@ const TRIPS = [
   { id: 'UMRANIYE_AS_000022', vehicle: '34 UMR 305', route: 'UMR_AS_FEED', connection: '18:30', from: 'UMRANIYE', to: 'IST_AS_HUB', make: 'GLS_VAN', sched: '19:05',
     dockAt: { AS: ['','','','','','',''] }, gateAt: { AS: 'GATE_2' },
     AS: { tab: rep('Completed',7), upd: rep('19:58',7), wb: rep(0,7) } },
-  { ...tKdk, make: 'GLS_VAN', sched: '19:12', dockAt: { AS: tKdk.dock }, gateAt: { AS: tKdk.gate },
-    AS: { tab: rep('Completed',7), upd: rep('19:31',7), wb: rep(0,7) } },
+  /* KDK = Kadıköy branch view, its own evening clock: phase 0 loading 18:22 · 1 frozen 18:40 · 2 departed 18:45 */
+  { ...tKdk, make: 'GLS_VAN', sched: '19:12', dockAt: { AS: tKdk.dock, KDK: '' }, gateAt: { AS: tKdk.gate, KDK: '' }, kdkHero: true,
+    KDK: { tab: ['Loading','Loaded','Departed','Departed','Departed','Departed','Departed'], upd: ['18:22','18:40','18:45','18:45','18:45','18:45','18:45'], wb: rep(0,7) },
+    AS: { tab: rep('Completed',7), upd: rep('19:24',7), wb: rep(0,7) } },
+  { id: 'KADIKOY_AS_000018', vehicle: '34 KDK 290', route: 'KDK_AS_FEED', connection: '14:30', from: 'KADIKOY', to: 'IST_AS_HUB', make: 'GLS_VAN', dockAt: { KDK: '' }, gateAt: { KDK: '' },
+    KDK: { tab: rep('Completed',7), upd: rep('15:06',7), wb: rep(0,7) } },
+  { id: 'KADIKOY_AS_000020', vehicle: '34 KDK 295', route: 'KDK_AS_FEED', connection: '20:30', from: 'KADIKOY', to: 'IST_AS_HUB', make: 'GLS_VAN', dockAt: { KDK: '' }, gateAt: { KDK: '' },
+    KDK: { tab: rep('Created',7), upd: rep('16:40',7), wb: rep(0,7) } },
   { id: 'IST_AS_HUB000310', vehicle: '34 GLS 727', route: 'AS_ATS_FEED', connection: '07:30', from: 'IST_AS_HUB', to: 'ATASEHIR', make: 'GLS_VAN', dockAt: { AS: 'IST_AS_HUB_DOCK_3' }, gateAt: { AS: 'GATE_2' }, AS: { tab: rep('Completed',7), upd: rep('12 08:18',7) } },
   { id: 'IST_AS_HUB000309', vehicle: '34 GLS 724', route: 'AS_UMR_FEED', connection: '07:30', from: 'IST_AS_HUB', to: 'UMRANIYE', make: 'GLS_VAN', dockAt: { AS: 'IST_AS_HUB_DOCK_2' }, gateAt: { AS: 'GATE_2' }, AS: { tab: rep('Completed',7), upd: rep('12 08:06',7) } },
-  { id: 'IST_AS_HUB000308', vehicle: '34 GLS 721', route: 'AS_KDK_FEED', connection: '07:30', from: 'IST_AS_HUB', to: 'KADIKOY', make: 'GLS_VAN', dockAt: { AS: 'IST_AS_HUB_DOCK_1' }, gateAt: { AS: 'GATE_2' }, AS: { tab: rep('Completed',7), upd: rep('12 08:12',7) } },
+  { id: 'IST_AS_HUB000308', vehicle: '34 GLS 721', route: 'AS_KDK_FEED', connection: '07:30', from: 'IST_AS_HUB', to: 'KADIKOY', make: 'GLS_VAN', dockAt: { AS: 'IST_AS_HUB_DOCK_1', KDK: '' }, gateAt: { AS: 'GATE_2', KDK: '' }, AS: { tab: rep('Completed',7), upd: rep('12 08:12',7) },
+    KDK: { tab: rep('Completed',7), upd: rep('12 08:31',7), wb: rep(0,7) } },
   { id: 'SISLI_EU_000018', vehicle: '34 SSL 221', route: 'SSL_EU_FEED', connection: '18:50', from: 'SISLI', to: 'IST_EU_HUB', make: 'GLS_VAN', sched: '19:30',
     dockAt: { EU: '' }, gateAt: { EU: 'GATE_2' },
     EU: { tab: rep('Completed',7), lbl: rep('Unloading Completed',7), upd: rep('20:41',7), wb: rep(0,7), vac: rep(100,7), post: rep(100,7) } },
-  { ...t327, make: 'GLS_VAN', dockAt: { EU: t327.dock }, gateAt: { EU: t327.gate },
-    EU: { tab: ['Created','Created','Created','Created','Created','Loading','Loading'], upd: ['17:10','17:10','17:10','17:10','17:10','04:05','04:14'], vac: [100,100,100,100,100,64,51], post: rep(null,7) } },
+  { ...t327, make: 'GLS_VAN', dockAt: { EU: t327.dock }, gateAt: { EU: t327.gate }, ebHero: true, seal: H.hubToBranchSeal,
+    EU: { tab: ['Created','Created','Created','Created','Created','Loading','Loading','Loading','Departed'], upd: ['17:10','17:10','17:10','17:10','17:10','04:05','04:14','07:12','07:30'], vac: [100,100,100,100,100,64,51,22,18], post: rep(null,9) } },
   { id: 'IST_EU_HUB000328', vehicle: '34 GLS 735', route: 'EU_SSL_FEED', connection: '07:30', from: 'IST_EU_HUB', to: 'SISLI', make: 'GLS_VAN', dockAt: { EU: '' }, gateAt: { EU: '' },
-    EU: { tab: rep('Created',7), upd: rep('17:12',7), vac: rep(100,7), post: rep(null,7) } },
+    EU: { tab: rep('Created',7).concat(['Loading','Departed']), upd: rep('17:12',7).concat(['07:10','07:31']), vac: rep(100,7).concat([31,24]), post: rep(null,9) } },
   { id: 'BESIKTAS_EU_000021', vehicle: '34 BSK 310', route: 'BSK_EU_FEED', connection: '18:40', from: 'BESIKTAS', to: 'IST_EU_HUB', make: 'GLS_VAN', sched: '19:20', dockAt: { EU: 'IST_EU_HUB_DOCK_2' }, gateAt: { EU: 'GATE_2' },
     EU: { tab: rep('Completed',7), upd: rep('19:48',7), wb: rep(0,7) } },
   { id: 'IST_EU_HUB000323', vehicle: '34 GLS 735', route: 'EU_SSL_FEED', connection: '07:30', from: 'IST_EU_HUB', to: 'SISLI', make: 'GLS_VAN', dockAt: { EU: 'IST_EU_HUB_DOCK_4' }, gateAt: { EU: 'GATE_2' }, EU: { tab: rep('Completed',7), upd: rep('12 08:21',7) } },
   { id: 'IST_EU_HUB000322', vehicle: '34 GLS 733', route: 'EU_BSK_FEED', connection: '07:30', from: 'IST_EU_HUB', to: 'BESIKTAS', make: 'GLS_VAN', dockAt: { EU: 'IST_EU_HUB_DOCK_4' }, gateAt: { EU: 'GATE_2' }, EU: { tab: rep('Completed',7), upd: rep('12 08:34',7) } }
 ];
-const at = (v, p) => Array.isArray(v) ? v[p] : v;
+const at = (v, p) => Array.isArray(v) ? v[Math.min(p, v.length - 1)] : v;
 function tripAt(t, hk, p) {
   const s = t[hk]; if (!s) return null;
-  const tab = s.tab[p];
-  return { t, tab, label: (s.lbl && s.lbl[p]) || tab, upd: s.upd[p], wb: s.wb ? s.wb[p] : 0,
-    vac: s.vac ? s.vac[p] : null, post: s.post ? s.post[p] : null, dock: at(t.dockAt[hk], p) || '', gate: t.gateAt[hk] || '' };
+  const tab = at(s.tab, p);
+  return { t, tab, label: (s.lbl && at(s.lbl, p)) || tab, upd: at(s.upd, p), wb: s.wb ? at(s.wb, p) : 0,
+    vac: s.vac ? at(s.vac, p) : null, post: s.post ? at(s.post, p) : null, dock: at(t.dockAt[hk], p) || '', gate: t.gateAt[hk] || '' };
 }
 const MM_TABS = ['Created','Expected','Arrived','Unloading','Loading','Loaded','Departed','Completed'];
 const VEH_TABS = ['Expected','Arrived','Unloading','Loading','Outbound'];
@@ -382,8 +402,15 @@ const ROUTES = D.routes.concat([
 ]);
 const ROUTE_MAKE_COUNT = { TAUTLINER_136: 4, GLS_VAN: 2 };
 function connCode(c) {
-  const map = { 'IST_AS_EU_LH|IST_AS_HUB|21:30': '2130', 'IST_AS_EU_LH|IST_AS_HUB|22:00': '2200', 'IST_AS_EU_LH|IST_EU_HUB|03:50': '2200', 'KDK_AS_FEED|KADIKOY|18:45': '1845', 'EU_BSK_FEED|IST_EU_HUB|07:30': '0730', 'EU_BSK_FEED|BESIKTAS|08:30': '0730' };
+  const map = { 'IST_AS_EU_LH|IST_AS_HUB|21:30': '2130', 'IST_AS_EU_LH|IST_AS_HUB|22:00': '2200', 'IST_AS_EU_LH|IST_EU_HUB|03:50': '2200', 'KDK_AS_FEED|KADIKOY|18:45': '1845', 'KDK_AS_FEED|IST_AS_HUB|19:12': '1845', 'EU_BSK_FEED|IST_EU_HUB|07:30': '0730', 'EU_BSK_FEED|BESIKTAS|08:30': '0730' };
   return c.route + '_' + (c.code || map[c.route + '|' + c.hub + '|' + (c.dep !== '—' ? c.dep : c.arr)] || '01');
+}
+// Both times on every node: origin arrival = vehicle reports for loading (line-haul 50 min, branch van 30 min before departure);
+// destination departure = arrival + 30 min unloading.
+function connTimes(c) {
+  const add = (t, m) => { const x = (+t.slice(0, 2) * 60 + +t.slice(3) + m + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+  const lh = /_LH$/.test(c.route);
+  return [c.arr !== '—' ? c.arr : add(c.dep, lh ? -50 : -30), c.dep !== '—' ? c.dep : add(c.arr, 30)];
 }
 const CONNS = D.connections.concat([
   { route: 'IST_AS_EU_LH', hub: 'IST_EU_HUB', arr: '03:20', dep: '—', mode: 'SURFACE', code: '2130' },
@@ -391,7 +418,6 @@ const CONNS = D.connections.concat([
   { route: 'IST_AS_EU_LH', hub: 'IST_EU_HUB', arr: '04:20', dep: '—', mode: 'SURFACE', code: '2230' },
   { route: 'IST_EU_AS_LH', hub: 'IST_EU_HUB', arr: '—', dep: '21:45', mode: 'SURFACE', code: '2145' },
   { route: 'IST_EU_AS_LH', hub: 'IST_AS_HUB', arr: '03:40', dep: '—', mode: 'SURFACE', code: '2145' },
-  { route: 'KDK_AS_FEED', hub: 'IST_AS_HUB', arr: '19:12', dep: '—', mode: 'SURFACE', code: '1845' },
   { route: 'UMR_AS_FEED', hub: 'UMRANIYE', arr: '—', dep: '18:30', mode: 'SURFACE', code: '1830' },
   { route: 'UMR_AS_FEED', hub: 'IST_AS_HUB', arr: '19:05', dep: '—', mode: 'SURFACE', code: '1830' },
   { route: 'ATS_AS_FEED', hub: 'ATASEHIR', arr: '—', dep: '19:00', mode: 'SURFACE', code: '1900' },
@@ -410,40 +436,27 @@ const ADMIN = 'GLS_ADMIN@GLS-TR', ADMIN_T = '05-01-2027 11:42:18';
 
 /* ---------- bags & waybills on the hero trip ---------- */
 const bskParcels = D.parcels.filter(p => p.branch === 'BSK');
-const HERO_BAGS = (() => {
-  const b45 = D.bags.find(b => b.id === H.bag), b44 = D.bags.find(b => b.id === 'GLSBAG044');
-  const list = [b45, b44];
-  const dests = ['BESIKTAS','SISLI','BESIKTAS','SISLI','IST_EU_HUB','BESIKTAS','SISLI','BESIKTAS'];
-  let total = b45.cns + b44.cns, totalKg = 0;
-  for (let i = 0; i < hero.bags - 2; i++) {
-    const n = 47 + i, cns = 9 + ((n * 7) % 9);
-    total += cns;
-    list.push({ id: 'GLSBAG0' + String(n).padStart(2, '0'), cns, kg: +(cns * 2.6 + (n % 5)).toFixed(1), origin: 'IST_AS_HUB', destination: 'IST_EU_HUB',
-      cnDestination: dests[n % dests.length], type: n % 4 === 0 ? 'Premium Service Bag' : 'Express Service Bag', tag: n % 6 === 0 ? 'Console' : 'Positive' });
-  }
-  // scale the last bag so the trip adds up to its waybill count
-  list[list.length - 1].cns += hero.waybills - total;
-  return list;
-})();
+/* the shared line-haul bag list (data.js): GLSBAG045/044 + Kadıköy's IST_EU_HUB bags 050/053/055 + other branches' GLSBAG060+ */
+const HERO_BAGS = D.lineHaulBags.map(b => ({ ...b }));
 const BAG_LOAD_TIME = i => { if (i === 0) return '21:44'; if (i === 1) return '21:43'; return '21:' + String(15 + Math.floor(i * 27 / 46)).padStart(2,'0'); };
 function bagStatus(i, b, p) {
   if (p === 0) return (b.id === H.bag || b.id === 'GLSBAG044' || i >= 33) ? 'Sealed' : 'Loaded';
   if (p === 1) return 'Loaded';
   if (p <= 3) return 'In Transit';
-  if (p === 4) return 'Reached at Hub';
-  if (p === 5) return (b.id === H.bag || i < 2 || i > 26) ? 'Reached at Hub' : 'Unloaded';
+  if (p === 4) return 'Inscan at Hub';
+  if (p === 5) return (b.id === H.bag || i < 2 || i > 26) ? 'Inscan at Hub' : 'Unloaded';
   return 'Unloaded';
 }
 const WAYBILLS = (() => {
   const rows = [{ cn: H.cn, bag: H.bag, service: H.service, pieces: H.pieces, kg: H.weightKg, branch: 'BESIKTAS', hero: true },
-                { cn: D.failedExample.cn, bag: H.bag, service: 'EXPRESS', pieces: 1, kg: 3.2, branch: 'BESIKTAS' }];
-  bskParcels.forEach((p, i) => rows.push({ cn: p.cn, bag: i < 12 ? H.bag : 'GLSBAG047', service: p.service, pieces: p.pieces, kg: p.weightKg, branch: 'BESIKTAS' }));
+                { cn: D.failedExample.cn, bag: 'GLSBAG053', service: 'EXPRESS', pieces: 1, kg: 3.2, branch: 'BESIKTAS' }];
+  bskParcels.forEach((p, i) => rows.push({ cn: p.cn, bag: D.bag45Cns.includes(p.cn) ? H.bag : 'GLSBAG053', service: p.service, pieces: p.pieces, kg: p.weightKg, branch: 'BESIKTAS' }));
   for (let i = 0; i < 6; i++) rows.push({ cn: 'GLSTR' + (10436 + i), bag: 'GLSBAG044', service: i % 3 ? 'EXPRESS' : 'PREMIUM', pieces: 1, kg: +(1.2 + i * 1.7).toFixed(1), branch: 'SISLI' });
   return rows.sort((a, b) => (b.hero ? 1 : 0) - (a.hero ? 1 : 0) || (a.bag === H.bag ? 0 : 1) - (b.bag === H.bag ? 0 : 1));
 })();
 function wbStatus(w, p) {
   if (p === 0) return w.bag === H.bag || w.bag === 'GLSBAG044' ? 'Added to Bag' : 'Loaded';
-  return ['', 'Loaded', 'In Transit', 'In Transit', 'Reached at Hub', 'Reached at Hub', 'Unloaded'][p];
+  return ['', 'Loaded', 'In Transit', 'In Transit', 'Inscan at Hub', 'Inscan at Hub', 'Unloaded'][p];
 }
 
 /* ---------- hero trip tracking ---------- */
@@ -454,14 +467,14 @@ const HERO_EVENTS = [
   { p: 0, t: '21:15', hub: 'AS', src: 'Hub Ops App', ev: 'Loading Started', notes: hero.dock },
   { p: 1, t: '21:46', hub: 'AS', src: 'Hub Ops App', ev: 'Trip Frozen', notes: hero.bags + ' bags · ' + hero.waybills + ' waybills', add: 'Scan gap: 0' },
   { p: 2, t: '22:00', hub: 'AS', src: 'Hub Ops App', ev: 'Departed', notes: 'Seal ' + H.seal + ' · Odometer ' + H.odometerOut.toLocaleString('en-US') + ' km', add: 'Driver: ' + D.people.lineHaulDriver.name },
-  { p: 2, t: '22:02', hub: 'AS', src: 'Hub Ops App', ev: 'Docked Out', notes: hero.dock },
-  { p: 2, t: '22:06', hub: 'AS', src: 'Hub Ops App', ev: 'Gated Out', notes: hero.gate },
+  { p: 2, t: '22:01', hub: 'AS', src: 'Hub Ops App', ev: 'Docked Out', notes: hero.dock },
+  { p: 2, t: '22:03', hub: 'AS', src: 'Hub Ops App', ev: 'Gated Out', notes: hero.gate },
   { p: 4, t: '03:49', hub: 'EU', src: 'Hub Ops App', ev: 'Gated In', notes: 'GATE_1' },
-  { p: 4, t: '03:52', hub: 'EU', src: 'Hub Ops App', ev: 'Arrived', notes: 'Odometer ' + H.odometerIn.toLocaleString('en-US') + ' km', add: 'Distance: ' + (H.odometerIn - H.odometerOut) + ' km' },
-  { p: 4, t: '03:53', hub: 'EU', src: 'Hub Ops App', ev: 'Seal Verified', notes: 'Seal ' + H.seal + ' matched' },
+  { p: 4, t: '03:50', hub: 'EU', src: 'Hub Ops App', ev: 'Arrived', notes: 'Odometer ' + H.odometerIn.toLocaleString('en-US') + ' km', add: 'Distance: ' + (H.odometerIn - H.odometerOut) + ' km' },
+  { p: 4, t: '03:52', hub: 'EU', src: 'Hub Ops App', ev: 'Seal Verified', notes: 'Seal ' + H.seal + ' matched' },
   { p: 5, t: '03:56', hub: 'EU', src: 'Hub Ops App', ev: 'Docked In', notes: 'IST_EU_HUB_DOCK_3' },
   { p: 5, t: '03:58', hub: 'EU', src: 'Hub Ops App', ev: 'Unloading Started', notes: 'IST_EU_HUB_DOCK_3' },
-  { p: 6, t: '04:12', hub: 'EU', src: 'Hub Ops App', ev: 'Completed', notes: hero.waybills + ' waybills unloaded', add: 'Short: 0 · Excess: 0' }
+  { p: 6, t: '04:08', hub: 'EU', src: 'Hub Ops App', ev: 'Completed', notes: hero.waybills + ' waybills unloaded', add: 'Short: 0 · Excess: 0' }
 ];
 
 /* ---------- overview numbers ---------- */
@@ -475,28 +488,31 @@ const OVERVIEW = {
 };
 
 /* ---------- state ---------- */
-const STATE_KEYS = ['trips-as-loading','trips-as-loaded','trips-as-departed','trip-detail','inbound-eu-expected','inbound-eu-arrived','inbound-eu-unloading','inbound-eu-completed','overview-eu',
+const STATE_KEYS = ['trips-eu-loading','trips-eu-departed','trips-kdk-loading','trips-kdk-loaded','trips-kdk-departed','trips-as-loading','trips-as-loaded','trips-as-departed','trip-detail','inbound-eu-expected','inbound-eu-arrived','inbound-eu-unloading','inbound-eu-completed','overview-eu',
   'setup-route','setup-connection','setup-vehicle-make','setup-bagging','setup-tat','setup-serviceability',
   'create-trip','setup-routing','setup-exception','setup-bagging-series','setup-vehicle','setup-docks','setup-gates','setup-hubs'];
 let S = {}, ui = {};
 function parse() {
   const p = new URLSearchParams(location.hash.replace(/^#/, ''));
-  let s = p.get('s'); if (!STATE_KEYS.includes(s)) s = STATE_KEYS[0];
+  let s = p.get('s'); if (!STATE_KEYS.includes(s)) s = 'trips-as-loading';
   let phase = PHASE_OF[s];
   if (s === 'trip-detail') {
     const ph = p.get('phase'), upto = p.get('upto');
     if (ph && PH.includes(ph)) phase = PH.indexOf(ph);
-    else if (upto != null && upto !== '') { const u = +upto; phase = u <= 7 ? 0 : u === 8 ? 1 : u === 9 ? 2 : u === 10 ? 4 : 6; }
+    else if (upto != null && upto !== '') { const u = +upto; phase = u <= 8 ? 0 : u === 9 ? 1 : u === 10 ? 2 : u === 11 ? 4 : 6; }
     else phase = 2;
   }
+  const kdk = s.startsWith('trips-kdk-');
   if (phase == null) phase = +(sessionStorage.getItem('mmPhase') || 2);
-  else sessionStorage.setItem('mmPhase', phase);
+  else if (!kdk) sessionStorage.setItem('mmPhase', phase);
   const page = s.startsWith('trips-') ? 'trips' : s.startsWith('inbound-') ? 'vehicle' : s === 'overview-eu' ? 'overview' : s === 'trip-detail' ? 'detail' : s === 'create-trip' ? 'create' : 'setup';
   let hub = p.get('hub'); if (hub !== 'AS' && hub !== 'EU') hub = (page === 'vehicle' || page === 'overview') ? 'EU' : 'AS';
+  if (kdk) hub = 'KDK';
+  if (s.startsWith('trips-eu-')) hub = 'EU';
   return { s, page, phase, hub, tab: p.get('tab') };
 }
 const go = (s, extra) => { location.hash = 's=' + s + (extra || ''); };
-const tripsStateFor = p => p <= 0 ? 'trips-as-loading' : p === 1 ? 'trips-as-loaded' : 'trips-as-departed';
+const tripsStateFor = p => p <= 0 ? 'trips-as-loading' : p === 1 ? 'trips-as-loaded' : p === 7 ? 'trips-eu-loading' : p >= 8 ? 'trips-eu-departed' : 'trips-as-departed';
 const vehStateFor = p => p <= 3 ? 'inbound-eu-expected' : p === 4 ? 'inbound-eu-arrived' : p === 5 ? 'inbound-eu-unloading' : 'inbound-eu-completed';
 
 /* ---------- chrome ---------- */
@@ -537,12 +553,13 @@ function renderTrips() {
   const hk = S.hub, p = S.phase;
   const rows = TRIPS.map(t => tripAt(t, hk, p)).filter(Boolean);
   const counts = Object.fromEntries(MM_TABS.map(k => [k, rows.filter(r => r.tab === k).length]));
-  if (!ui.tab) { const h = rows.find(r => r.t.hero); ui.tab = h ? h.tab : 'Created'; }
+  const isH = r => hk === 'KDK' ? !!r.t.kdkHero : hk === 'EU' && p >= 7 ? !!r.t.ebHero : !!r.t.hero;
+  if (!ui.tab) { const h = rows.find(isH); ui.tab = h ? h.tab : 'Created'; }
   const list = rows.filter(r => r.tab === ui.tab);
   const cols = ['', 'MM Trip No.', 'Vehicle No.', 'Route Code', 'Connection Time', 'Dock No.', 'Gate No.', 'Current Status', '#Waybills to Unload', 'Last Updated Time', 'Actions'];
   const w = [38, 160, 110, 130, 132, 165, 82, 140, 145, 150, 80];
   const here = HUB[hk].code;
-  const body = list.length ? list.map(r => `<tr class="${r.t.hero ? 'hero' : ''}" data-veh="${esc(r.t.vehicle)}">
+  const body = list.length ? list.map(r => `<tr class="${isH(r) ? 'hero' : ''}" data-veh="${esc(r.t.vehicle)}">
       <td class="c"><span class="cb"></span></td>
       <td><a data-trip="${r.t.id}">${r.t.id}</a></td><td>${esc(r.t.vehicle)}</td><td>${r.t.route}</td><td>${r.t.connection}</td>
       <td>${r.dock || '<span style="color:#bfbfbf">—</span>'}</td><td>${r.gate || '<span style="color:#bfbfbf">—</span>'}</td>
@@ -592,7 +609,8 @@ function donut(a, u) {
     <text x="64" y="61" text-anchor="middle" font-size="18" font-weight="600" fill="#262626">${a}/${tot}</text><text x="64" y="78" text-anchor="middle" font-size="10.5" fill="#8c8c8c">assigned</text></svg>`;
 }
 function renderOverview() {
-  const hk = S.hub, O = OVERVIEW[hk];
+  const hk = S.hub, O = { ...OVERVIEW[hk] };
+  if (hk === 'EU' && S.phase >= 8) O.docks = O.docks.map(d => d[0] === 'IST_EU_HUB_DOCK_4' ? [d[0], ''] : d); /* the 07:30 truck has left */
   const assigned = O.docks.filter(d => d[1]).length, un = O.docks.length - assigned;
   const user = hk === 'EU' ? { n: pName(D.people.hubMgrEU), c: 'S' } : USER.AS;
   const lmTot = O.lm.reduce((a, r) => [a[0] + r[2], a[1] + r[3], a[2] + r[4], a[3] + r[5], a[4] + r[6], a[5] + r[7]], [0,0,0,0,0,0]);
@@ -603,11 +621,28 @@ function renderOverview() {
     <div><h3>Dock Summary</h3><div class="dock"><div class="tot">Total Dock: ${O.docks.length}</div>
       <div class="row">${donut(assigned, un)}<div class="leg"><div><i style="background:#f26b5b"></i>Assigned Dock : ${assigned}</div><div><i style="background:#7a1f5c"></i>Unassigned Dock : ${un}</div></div></div>
       <div class="dock-list">${O.docks.map(d => `<div><span>${d[0]}</span><b>${d[1] ? esc(d[1].split(' · ')[0]) : '<span style="color:#bfbfbf;font-weight:400">Free</span>'}</b></div>`).join('')}</div></div></div>
+    ${hk === 'EU' ? runsBlock(hk) : ''}
     <div class="lm"><h3>Last Mile Trip Summary <span style="font-weight:400;color:#8c8c8c;font-size:12.5px;margin-left:6px">${DAY} · branches under ${HUB[hk].code}</span></h3>
       <div class="lmt"><table class="t"><colgroup><col style="width:15%"><col style="width:13%"><col><col><col><col><col><col><col style="width:16%"></colgroup>
       <thead><tr><th>Branch</th><th>Hub Code</th><th>Trips Planned</th><th>Out For Delivery</th><th>Completed</th><th>#CNs</th><th>Delivered</th><th>Undelivered</th><th>Delivery %</th></tr></thead>
       <tbody>${O.lm.map(r => lmRow(r)).join('')}${lmRow(['Total', '', ...lmTot], true)}</tbody></table></div></div>
   </div>`;
+}
+
+/* today's scheduled runs at the hub (every middle-mile trip is created by the system from the connection master) + exceptions */
+function runsBlock(hk) {
+  const here = HUB[hk].code, p = S.phase, key = c => (c < '12:00' ? '1' : '0') + c;
+  const rows = TRIPS.filter(t => t[hk] && (t.from === here || t.to === here)).map(t => tripAt(t, hk, p)).filter(r => r && !/^12 /.test(r.upd))
+    .sort((a, b) => key(a.t.connection) < key(b.t.connection) ? -1 : 1);
+  const body = rows.map(r => `<tr><td>${r.t.connection}</td><td><a data-trip="${r.t.id}">${r.t.id}</a></td><td>${esc(r.t.vehicle)}</td><td>${r.t.from} → ${r.t.to}</td><td>${stDot(r.label)}</td><td>${dt(r.upd).slice(-5)}</td><td>System</td></tr>`).join('');
+  const ex = [['#faad14', `<b>IST_AS_HUB000313</b> · 22:30 line-haul arrived 04:31, 11 min after its 04:20 slot; unloaded by 04:58`],
+    ['#faad14', `<b>GLSTR10446</b> · 1 of 2 pieces arrived on ${H.mmTrip} (partial HU); the scan gap warned, it did not block`],
+    ['#52c41a', `<b>Seal checks</b> · 3 of 3 inbound runs matched at receive; no mismatch alerts`],
+    ['#52c41a', `<b>07:30 runs</b> · ${t327.id} (Beşiktaş) and IST_EU_HUB000328 (Şişli) departed on time`]];
+  return `<div class="runs"><div><h3>Today’s Scheduled Runs <span style="font-weight:400;color:#8c8c8c;font-size:12.5px;margin-left:6px">${rows.length} trips · created by the system from the connection master</span></h3>
+      <div class="lmt"><table class="t"><colgroup><col style="width:10%"><col style="width:19%"><col style="width:11%"><col style="width:23%"><col style="width:16%"><col style="width:12%"><col></colgroup>
+      <thead><tr><th>Conn.</th><th>MM Trip No.</th><th>Vehicle</th><th>Origin → Destination</th><th>Current Status</th><th>Updated</th><th>Created By</th></tr></thead><tbody>${body}</tbody></table></div></div>
+    <div><h3>Exceptions</h3><div class="exc">${ex.map(e => `<div><i style="background:${e[0]}"></i><span>${e[1]}</span></div>`).join('')}</div></div></div>`;
 }
 
 /* ---------- TRIP DETAIL ---------- */
@@ -624,7 +659,7 @@ function renderDetail() {
     kv('Route Code', H.mmRoute), kv('Origin', hero.from), kv('Destination', hero.to), kv('Connection Time', hero.connection),
     kv('Dock No.', atEU && p >= 5 ? 'IST_EU_HUB_DOCK_3' : atEU ? '' : hero.dock), kv('Gate No.', atEU ? 'GATE_1' : hero.gate), kv('Seal No.', p >= 2 ? H.seal : ''),
     kv('Odometer Start (km)', p >= 2 ? H.odometerOut.toLocaleString('en-US') : ''), kv('Odometer End (km)', p >= 4 ? H.odometerIn.toLocaleString('en-US') : ''),
-    kv('Departed At', p >= 2 ? dt('22:00') : ''), kv('Arrived At', p >= 4 ? dt('03:52') : ''), kv('Driver', D.people.lineHaulDriver.name),
+    kv('Departed At', p >= 2 ? dt('22:00') : ''), kv('Arrived At', p >= 4 ? dt('03:50') : ''), kv('Driver', D.people.lineHaulDriver.name),
     kv('No. of Bags', p === 0 ? '31 / ' + hero.bags : hero.bags), kv('No. of Waybills', p === 0 ? '441 / ' + hero.waybills : hero.waybills), kv('Capacity Used', p === 0 ? '48 %' : '82 %'), kv('Created At', dt('20:40'))
   ].join('');
   let table = '';
@@ -641,7 +676,7 @@ function renderDetail() {
     table = `<div class="toolbar" style="margin:0 12px;border-top:1px solid #f0f0f0"><span style="color:#595959">${hero.waybills} waybills</span><div class="sp"></div>${pager('of 25')}${pp('25/page')}</div>
       <div class="tw dtw"><table class="t"><colgroup><col style="width:52px"><col><col><col><col style="width:110px"><col style="width:110px"><col><col><col><col style="width:150px"></colgroup>
       <thead><tr><th>S.N.</th><th>Waybill No.</th><th>Bag No.</th><th>Service Type</th><th>No. of Pieces</th><th>Weight (Kg)</th><th>Origin Hub</th><th>Destination Hub</th><th>Destination Branch</th><th>Status</th></tr></thead><tbody>
-      ${WAYBILLS.map((w, i) => `<tr class="${w.hero ? 'hero' : ''}"><td>${i + 1}.</td><td><a>${w.cn}</a></td><td>${w.bag}</td><td>${w.service}</td><td>${w.pieces}</td><td>${w.kg}</td><td>IST_AS_HUB</td><td>IST_EU_HUB</td><td>${w.branch}</td><td>${wbStatus(w, p)}</td></tr>`).join('')}
+      ${WAYBILLS.map((w, i) => `<tr class="${w.hero ? 'hero' : ''}"><td>${i + 1}.</td><td><a>${w.cn}</a></td><td>${w.bag}</td><td>${w.service}</td><td>${w.pieces}</td><td>${w.kg}</td><td>${(HERO_BAGS.find(b => b.id === w.bag) || {}).origin || 'IST_AS_HUB'}</td><td>IST_EU_HUB</td><td>${w.branch}</td><td>${wbStatus(w, p)}</td></tr>`).join('')}
       </tbody></table></div>`;
   } else {
     const evs = HERO_EVENTS.filter(e => e.p <= p).slice().reverse();
@@ -709,7 +744,7 @@ function renderSetup() {
   } else if (s === 'setup-connection') {
     html = band(NETWORK, 'Connection') + `<div class="frow"><span class="fl">Hub</span>${fsel('Select Hub')}<span class="fl">Route</span>${fsel('Apply Route Filter')}<span class="fl">Status</span>${fsel('', 'All')}${stdTools()}</div>` +
       stable(['S.N.','Route Code','Connection Code','Hub','Arrival Time','Departure Time','Mode','Customer Code','Active','Last Updated By','Last Updated At'],
-        CONNS.map((c, i) => [i + 1 + '.', c.route, c.cc, c.hub, c.arr === '—' ? '' : c.arr, c.dep === '—' ? '' : c.dep, c.mode, '', 'TRUE', ADMIN, createdAt(i)]),
+        CONNS.map((c, i) => [i + 1 + '.', c.route, c.cc, c.hub, connTimes(c)[0], connTimes(c)[1], c.mode, '', 'TRUE', ADMIN, createdAt(i)]),
         { w: [52, 135, 160, 120, 100, 115, 95, 120, 70, 140, 150] });
   } else if (s === 'setup-routing') {
     html = band(NETWORK, 'Routing') + `<div class="frow">${stdTools().replace('<div style="flex:1"></div>', '<div style="flex:1"></div>').replace(/<button class="btn-ic lt">[\s\S]*?<\/button>/, '')}</div><div class="smsg"></div>`;
@@ -734,7 +769,7 @@ function renderSetup() {
           rows.map((r, i) => [i + 1 + '.', r[0], r[1], r[2], 'TRUE', ADMIN, createdAt(i), ADMIN, createdAt(i)]), { w: [52, 140, 160, 200, 80, 0, 160, 0, 160] });
     } else {
       body = `<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button class="btn lt" data-act="addnew">Add New</button><button class="btn-ic lt" data-act="refresh">${I.ref}</button></div>` +
-        stable(['S.N.','Start','End','Count','Next In Series','Date of Issue','Actions'], [['1.','GLSBAG001','GLSBAG999','999','GLSBAG' + String(47 + hero.bags - 2).padStart(3, '0'), '02-01-2027 14:39:02', `<div style="text-align:center">${delI}</div>`]], { w: [52, 0, 0, 0, 0, 0, 160] });
+        stable(['S.N.','Start','End','Count','Next In Series','Date of Issue','Actions'], [['1.','GLSBAG001','GLSBAG999','999','GLSBAG' + String(Math.max(...HERO_BAGS.map(b => +b.id.slice(6))) + 1).padStart(3, '0'), '02-01-2027 14:39:02', `<div style="text-align:center">${delI}</div>`]], { w: [52, 0, 0, 0, 0, 0, 160] });
     }
     html = band(NETWORK, 'Bagging') + `<div class="subtabs"><div class="${master ? 'on' : ''}" data-go="setup-bagging">Bagging Master</div><div class="${master ? '' : 'on'}" data-go="setup-bagging-series">Virtual Series</div></div>` + body;
   } else if (s === 'setup-tat') {
@@ -817,7 +852,7 @@ function render() {
   m.innerHTML = html.slice(0, i) + html.slice(end);
   if (ui.hubdd) {
     const box = $('#hubbox');
-    if (box) box.insertAdjacentHTML('beforeend', `<div class="hub-dd">${['AS', 'EU'].map(k => `<div class="${S.hub === k ? 'on' : ''}" data-hub="${k}">${esc(HUB[k].name)}, ${HUB[k].code}</div>`).join('')}</div>`);
+    if (box) box.insertAdjacentHTML('beforeend', `<div class="hub-dd">${(S.page === 'trips' ? ['KDK', 'AS', 'EU'] : ['AS', 'EU']).map(k => `<div class="${S.hub === k ? 'on' : ''}" data-hub="${k}">${esc(HUB[k].name)}, ${HUB[k].code}</div>`).join('')}</div>`);
   }
   const vs = $('#vsearch'); if (vs && ui.q) { vs.value = ui.q; filterRows(); }
 }
@@ -837,11 +872,16 @@ document.addEventListener('click', e => {
   if (d.go) { const [s, ...rest] = d.go.split('&'); go(s, rest.length ? '&' + rest.join('&') : ''); return; }
   if (d.tab) { ui.tab = d.tab; ui.dd = false; render(); return; }
   if (d.trip) {
-    if (d.trip === H.mmTrip) go('trip-detail', '&phase=' + PH[S.phase]);
+    if (d.trip === H.mmTrip) go('trip-detail', '&phase=' + PH[Math.min(S.phase, 6)]);
     else toast('Trip ' + d.trip + ' · ' + (TRIPS.find(t => t.id === d.trip) || {}).vehicle);
     return;
   }
-  if (d.hub) { ui.hubdd = false; const h = d.hub; go(S.s, (h === 'AS' && S.page === 'trips') || (h === 'EU' && S.page !== 'trips') ? '' : '&hub=' + h); return; }
+  if (d.hub) {
+    ui.hubdd = false; const h = d.hub, ph = Math.min(S.phase, 2);
+    if (h === 'KDK') { go('trips-kdk-' + ['loading', 'loaded', 'departed'][ph]); return; }
+    const s0 = S.s.startsWith('trips-kdk-') ? tripsStateFor(+(sessionStorage.getItem('mmPhase') || 2)) : S.s;
+    go(s0, (h === 'AS' && S.page === 'trips') || (h === 'EU' && S.page !== 'trips') ? '' : '&hub=' + h); return;
+  }
   if (d.dtab) { ui.dtab = d.dtab; render(); return; }
   if (d.bpage) { ui.bpage = +d.bpage; render(); return; }
   if (d.route) {

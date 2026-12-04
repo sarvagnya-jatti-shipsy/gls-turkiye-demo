@@ -98,12 +98,12 @@ var CH = [
   { n: 2, h: 'Branch sees the order', s: 'Kadıköy picks it up in the list', p: nm(P.plannerKDK), r: 'Branch manager · Kadıköy', apps: ['dash'], fit: 'std' },
   { n: 3, h: 'First-mile planning', s: 'Pickup route + dispatch', p: nm(P.plannerKDK), r: 'Planner + dispatcher', apps: ['planner'], fit: 'cus' },
   { n: 4, h: 'Courier pickup', s: '2 / 2 pieces at Moda Tekstil', p: P.courierFM.name, r: 'Courier · Kadıköy', apps: ['driver', 'live'], fit: 'mix' },
-  { n: 5, h: 'Asia hub & bagging', s: 'Inscan, bag GLSBAG045', p: nm(P.hubOpAS), r: 'Hub operator · Asia', apps: ['dash', 'hubops'], fit: 'std' },
-  { n: 6, h: 'Middle mile: load & depart', s: 'Freeze, seal, odometer, gate out', p: nm(P.hubOpAS), r: 'Hub operator · Asia', apps: ['hubops', 'dash'], fit: 'std' },
-  { n: 7, h: 'Europe hub: receive & sort', s: 'Seal check, unload, de-bag, sort', p: nm(P.hubOpEU), r: 'Hub operator · Europe', apps: ['hubops', 'dash'], fit: 'std' },
-  { n: 8, h: "Hub manager's view", s: 'The night at a glance', p: nm(P.hubMgrEU), r: 'Hub manager · Europe', apps: ['dash'], fit: 'std' },
-  { n: 9, h: 'Last-mile planning', s: 'Delivery route + dispatch', p: nm(P.plannerBSK), r: 'Planner + dispatcher', apps: ['planner'], fit: 'cus' },
-  { n: 10, h: 'Last-mile delivery', s: 'Load, sequence, OTP, POD', p: P.courierLM.name, r: 'Courier → ' + P.consignee.name, apps: ['driver', 'live'], fit: 'mix' },
+  { n: 5, h: 'Kadıköy branch: inscan, bag, load', s: 'Unload van, bag GLSBAG045, 18:45 run to the hub', p: nm(P.plannerKDK), r: 'Branch manager · Kadıköy', apps: ['hubops', 'dash'], fit: 'std' },
+  { n: 6, h: 'Asia hub: inscan & line-haul', s: 'Run in 19:14; load, freeze, seal, depart 22:00', p: nm(P.hubOpAS), r: 'Hub Supervisor · Asia', apps: ['hubops', 'dash'], fit: 'std' },
+  { n: 7, h: 'Europe hub: receive, sort, send', s: 'Seal check, unload, de-bag, sort; 07:30 truck to Beşiktaş', p: nm(P.hubOpEU), r: 'Hub Supervisor · Europe', apps: ['hubops', 'dash'], fit: 'std' },
+  { n: 8, h: "Hub manager's view", s: 'Monitoring: today’s runs, progress, exceptions', p: nm(P.hubMgrEU), r: 'Hub Manager · Europe', apps: ['dash'], fit: 'std' },
+  { n: 9, h: 'Beşiktaş: receive & plan', s: 'Truck in 08:30; delivery route + dispatch', p: nm(P.plannerBSK), r: 'Planner + dispatcher', apps: ['planner'], fit: 'cus' },
+  { n: 10, h: 'Last-mile delivery', s: 'Stop order, guided loading, OTP, POD', p: P.courierLM.name, r: 'Courier → ' + P.consignee.name, apps: ['driver', 'live'], fit: 'mix' },
   { n: 11, h: 'Tracking history', s: 'Every scan, one record', p: nm(P.plannerKDK), r: 'Branch manager', apps: ['dash'], fit: 'std' }
 ];
 var FIT = { std: '<span class="tag std">Standard</span>', cus: '<span class="tag cus">Custom</span>', mix: '<span class="tag std">Std</span>' };
@@ -146,19 +146,19 @@ var PEOPLE = [
   { ic: 'user', h: 'Business customer', k: 'External', who: [{ n: P.shipper.contact, p: P.shipper.name + ' · Kadıköy' }],
     r: 'Books parcels, prints labels, downloads POD, cancels and reschedules pickups, manages its own portal users.', apps: ['portal'], ch: '1' },
   { ic: 'manager', h: 'Branch manager', k: 'Branch', who: [{ n: nm(P.plannerKDK), p: 'Kadıköy branch' }, { n: nm(P.plannerBSK), p: 'Beşiktaş branch' }],
-    r: 'Runs the branch: seal check, unload into courier heaps, plan review, exceptions, rosters. The branch’s control tower by day. Only role that cancels orders.', apps: ['dash'], ch: '2 · 3 · 9 · 11' },
-  { ic: 'plan', h: 'Planner', k: 'Role · branch / hub', pd: 1, who: [{ na: 'At go-live: the branch manager (hub supervisor at the hub)' }],
+    r: 'Runs the branch: unload (inscan) the vans, bag parcels by destination hub, load and seal the evening run, plan review, exceptions. Only role that cancels orders.', apps: ['dash', 'hubops'], ch: '2 · 3 · 5 · 9 · 11' },
+  { ic: 'plan', h: 'Planner', k: 'Role · branch / hub', pd: 1, who: [{ na: 'At go-live: the branch manager (hub manager at the hub)' }],
     r: 'Decides which courier takes which parcels and in what order: fixed zones, unplanned parcels by age, optimiser on demand, re-plan for a late truck.', apps: ['planner'], ch: '3 · 9' },
   { ic: 'send', h: 'Dispatcher', k: 'Role · branch / hub', pd: 1, who: [{ na: 'At go-live: the same person as the planner' }],
     r: 'Releases planned trips to couriers and watches the start: trips not started, couriers not checked in, loading not finished, trips not closed.', apps: ['planner', 'live'], ch: '3 · 9 · 10' },
   { ic: 'courier', h: 'Courier (kurye)', k: 'Branch', who: [{ n: P.courierFM.name, p: 'Pickup · Kadıköy · ' + P.courierFM.vehicle }, { n: P.courierLM.name, p: 'Delivery · Beşiktaş · ' + P.courierLM.vehicle }],
     r: 'Goes on duty, picks up, scans every piece into the van, delivers with OTP and photo, records failed attempts.', apps: ['driver'], ch: '4 · 10' },
-  { ic: 'hubop', h: 'Hub operator', k: 'Hub', who: [{ n: nm(P.hubOpAS), p: D.hubs.AS.name }, { n: nm(P.hubOpEU), p: D.hubs.EU.name }],
-    r: 'Receives, unloads, sorts, bags and loads sealed trips: inscan, bag, load, freeze, depart with seal and odometer, dock and gate out.', apps: ['hubops', 'dash'], ch: '5 · 6 · 7' },
+  { ic: 'hubop', h: 'Hub Supervisor', k: 'Hub · day-to-day', who: [{ n: nm(P.hubOpAS), p: D.hubs.AS.name }, { n: nm(P.hubOpEU), p: D.hubs.EU.name }],
+    r: 'Does the hub’s day-to-day work: opens the system-created runs, receives and unloads them (inscan), de-bags and sorts, loads, freezes and departs them with seal and odometer.', apps: ['hubops', 'dash'], ch: '6 · 7' },
   { ic: 'wheel', h: 'Line-haul driver', k: 'Middle mile', who: [{ n: P.lineHaulDriver.name, p: H.mmVehicle + ' · ' + H.mmTrip }],
     r: 'Drives the sealed runs: hub ↔ hub overnight, hub ↔ branch shuttles, sometimes a double shift. Seal and odometer go on the trip.', apps: [['driver', 'Driver app · own user type']], ch: '6 · 7' },
-  { ic: 'hub', h: 'Hub manager · supervisor', k: 'Hub', who: [{ n: nm(P.hubMgrEU), p: 'Europe hub manager' }],
-    r: 'Runs the hub from about 04:00: big trucks, ad hoc pickups for branches, extra vehicles. Alerted on a seal mismatch. The hub supervisor plans the hub’s own last mile.', apps: ['dash', 'hubops'], ch: '7 · 8' },
+  { ic: 'hub', h: 'Hub Manager', k: 'Hub · planning + monitoring', who: [{ n: nm(P.hubMgrEU), p: 'Europe hub manager' }],
+    r: 'Plans and monitors the hub: capacity, extra vehicles, today’s runs and exceptions. Alerted on a seal mismatch. The Hub Supervisor does the day-to-day floor work.', apps: ['dash'], ch: '8' },
   { ic: 'tower', h: 'Regional manager', k: 'Control tower', who: [{ na: 'Not on screen today: sees every trip in this demo' }],
     r: 'Watches all hubs and branches in the region and handles exceptions. Hires and removes couriers, edits vehicles, approves spot vehicles and extra staff.', apps: ['ct'], ch: 'all' },
   { ic: 'home', h: 'Consignee', k: 'External', who: [{ n: P.consignee.name, p: 'Ihlamurdere Cad. 38 · Beşiktaş' }],
@@ -178,7 +178,7 @@ function slidePeople() {
     '<section class="card pvd"><div class="k">Planner vs dispatcher<small>Two roles, two screens</small></div>' +
       '<div class="c"><b>Planner = the plan</b>Who takes which parcels, in what order. Runs at a fixed time per branch, set to the hub truck’s planned departure.</div>' +
       '<div class="c"><b>Dispatcher = the start</b>Hands the trips to couriers and watches them leave: not started, not checked in, loading not done, not closed.</div>' +
-      '<div class="c gls"><b>At GLS today</b>No dedicated planner: the branch manager does both at a branch, the hub supervisor at the hub. Shipsy still builds two screens, because GLS expects the roles to split as volume grows.</div></section>';
+      '<div class="c gls"><b>At GLS today</b>No dedicated planner: the branch manager does both at a branch, the Hub Manager at the hub. Shipsy still builds two screens, because GLS expects the roles to split as volume grows.</div></section>';
 }
 
 /* ======================= c · words ======================= */
@@ -189,23 +189,23 @@ var WORDS = [
     ['Softdata', 'Parcel data from the booking, before anyone has scanned the parcel.', 'Softdata Received'],
     ['TAT', 'Promised transit time for origin × destination × service, with a cut-off.', '1 day · 18:00'],
     ['Serviceability', 'Which postcodes we serve, on which days, for which service.', '34710 → 34353'],
-    ['Inscan', 'First scan at a hub or branch: proof the parcel has arrived there.', '19:14'],
+    ['Inscan at Hub', 'Scan-in at the first branch and at every hub on the way. “Reached at Hub” is only the destination branch.', '17:20 · 19:14'],
     ['Sort', 'Scan that tells the hub where the parcel goes next.', '→ BESIKTAS']
   ] },
   { ic: 'route', h: 'Moving it', t: [
     ['First mile', 'Pickup at the sender and the run to the origin hub.', 'Kadıköy'],
     ['Middle mile', 'Scheduled sealed runs: branch → hub, hub → hub, hub → branch.', '18:45 · 22:00 · 07:30'],
     ['Last mile', 'Branch to the consignee’s door, on a courier trip.', 'Beşiktaş'],
-    ['Trip', 'One run by one vehicle: a courier trip or a middle-mile trip.', H.mmTrip],
+    ['Trip', 'One run by one vehicle. Courier trips are made in the planner; middle-mile trips are created by the system from the connection schedule.', H.mmTrip],
     ['Route', 'The fixed path a middle-mile trip follows between nodes.', H.mmRoute],
-    ['Connection', 'A scheduled departure or arrival on a route.', '22:00 → 03:50'],
+    ['Connection', 'A scheduled departure or arrival on a route; the system creates each middle-mile trip from it.', '22:00 → 03:50'],
     ['Line-haul', 'Hub to hub. At go-live only Asia hub ↔ Europe hub, overnight.', H.mmVehicle]
   ] },
   { ic: 'hub', h: 'At the hub', t: [
-    ['Bag · bagging', 'Parcels (0–25 kg) for one destination, closed in one numbered bag.', H.bag],
+    ['Bag · bagging', 'The origin branch bags parcels (0–25 kg) per destination hub, in one numbered bag.', H.bag],
     ['Freeze', 'Locks a trip after loading: nothing more is added before departure.', '21:46'],
     ['Seal', 'One-time numbered seal on the truck door for every run, checked at receive.', H.seal],
-    ['Dock out · gate out', 'The truck leaves the loading dock, then the hub gate. Both are scanned.', 'Dock 2 · Gate 1'],
+    ['Dock out · gate out', 'Optional scans as the truck leaves the dock and the gate; GLS does not use them at go-live.', 'optional'],
     ['Receive', 'Seal and odometer check before unloading. A seal mismatch blocks it.', '03:52'],
     ['De-bag', 'Open a received bag and scan its parcels out of it.', '04:16'],
     ['Odometer', 'Km reading at departure and arrival, stored on the trip.', H.odometerOut.toLocaleString('en')]
@@ -252,52 +252,55 @@ var EV = [
   { lane: 'courier', d: 'Tue', t: '11:18', h: 'Picked up, 2 / 2 pieces', who: P.courierFM.name, role: 'Courier · Moda Cad. 112',
     w: 'Emre checks in inside the geofence and scans both pieces. Status: Pickup Completed.',
     rule: 'Multi-piece parcels are scanned per piece. The geofence is a soft check: outside it warns and logs.', go: 'driver:pu-done' },
-  { lane: 'truck', d: 'Tue', t: '18:45', h: 'Branch → hub run', who: P.courierFM.name, role: 'Back at Kadıköy 17:20',
-    w: 'Emre is back at Kadıköy at 17:20: Burak scans the pickups off his van (FLM Unloading) and the trip closes. The evening run KADIKOY_AS_000019 leaves for the Asia hub at 18:45.',
-    rule: 'Every middle-mile run is sealed: branch → hub, hub → hub, hub → branch.', go: 'consignments:list-ashub', go2: ['Van unloaded at Kadıköy · 17:20', 'hubops:flm-fm-scan'] },
-  { lane: 'hub', d: 'Tue', t: '19:14', h: 'Inscan at the Asia hub', who: nM, role: 'Hub operator · Sancaktepe',
-    w: 'Murat scans the parcel in at Sancaktepe. It is now Inscan at Hub, ready to be bagged for Europe.',
-    rule: 'A hub sorts, runs the line-haul and stores overnight. It takes no bookings.', go: 'consignments:list-ashub' },
-  { lane: 'hub', d: 'Tue', t: '19:40', h: 'Bagged in ' + H.bag, who: nM, role: 'Hub operator · Sancaktepe',
-    w: 'Murat creates bag GLSBAG045 to IST_EU_HUB, scans 14 parcels into it (the hero among them) and seals it.',
-    rule: 'Bags hold 0–25 kg for one destination and have their own number series.', go: 'hubops:bag-scan' },
+  { lane: 'branch', d: 'Tue', t: '17:20', h: 'Inscan at Kadıköy', who: nB, role: 'Branch manager · Hub Ops app',
+    w: 'Emre is back at Kadıköy at 17:20: Burak scans the pickups off his van (FLM Unloading) and the trip closes. The parcel is Inscan at Hub at Kadıköy, its first hub.',
+    rule: 'Inscan at Hub at the first branch and at every hub on the way; Reached at Hub only at the destination branch.', go: 'hubops:flm-fm-scan' },
+  { lane: 'branch', d: 'Tue', t: '17:45', h: 'Bagged in ' + H.bag, who: nB, role: 'Branch manager · Kadıköy',
+    w: 'Burak creates bag GLSBAG045 to IST_EU_HUB at 17:35, scans 14 parcels into it (the hero at 17:45) and seals it at 17:55.',
+    rule: 'The origin branch bags parcels up to 25 kg by destination hub; bags have their own number series.', go: 'hubops:bag-scan', go2: ['Bag record on the web', 'bags:sealed'] },
+  { lane: 'truck', d: 'Tue', t: '18:45', h: 'Branch → hub run', who: nB, role: 'Van 34 KDK 290 · ' + H.branchToHubTrip,
+    w: 'Burak scans the bags onto the 18:45 run KADIKOY_AS_000019 from 18:20, freezes it, enters seal ' + H.branchRunSeal + ' and the odometer, and the van leaves for the Asia hub.',
+    rule: 'Every middle-mile run is sealed: branch → hub, hub → hub, hub → branch.', go: 'hubops:br-departed', go2: ['Loading the run · 18:31', 'hubops:br-load'] },
+  { lane: 'hub', d: 'Tue', t: '19:14', h: 'Inscan at the Asia hub', who: nM, role: 'Hub Supervisor · Sancaktepe',
+    w: 'Murat checks seal ' + H.branchRunSeal + ', receives the Kadıköy run and unloads it: GLSBAG045 and the hero are Inscan at Hub at Sancaktepe, still sealed for Europe.',
+    rule: 'A hub sorts, runs the line-haul and stores overnight. It takes no bookings.', go: 'hubops:br-received', go2: ['Asia hub parcel list', 'consignments:list-ashub'] },
   { lane: 'hub', d: 'Tue', t: '21:46', h: 'Loaded and frozen', who: nM, role: 'Hub Ops app · Dock 2',
-    w: 'From about 21:15 Murat scans the bags onto ' + H.mmVehicle + ' (trip ' + H.mmTrip + '). At 21:46 he freezes the trip.',
+    w: 'From about 21:15 Murat opens trip ' + H.mmTrip + ', which the system created from the 22:00 connection, and scans the bags onto ' + H.mmVehicle + '. At 21:46 he freezes the trip.',
     rule: 'Freeze locks the trip after loading: nothing more is added before departure.', go: 'hubops:mm-frozen' },
   { lane: 'truck', d: 'Tue', t: '22:00', h: 'Sealed and departed', who: nM, role: 'Driver ' + P.lineHaulDriver.name,
-    w: 'Seal ' + H.seal + ' and odometer ' + H.odometerOut.toLocaleString('en') + ' are entered, the trip departs, then dock out and gate out are scanned.',
+    w: 'Seal ' + H.seal + ' and odometer ' + H.odometerOut.toLocaleString('en') + ' are entered and the trip departs at 22:00.',
     rule: 'Seal number and odometer at every departure; the web Middle Mile tabs move to Departed.', go: 'hubops:departed' },
   { lane: 'truck', d: 'Night', t: '22–04', h: 'Across the Bosphorus', who: P.lineHaulDriver.name, role: 'Line-haul driver · ' + H.mmVehicle, bos: 1,
     w: 'The tautliner runs IST_AS_EU_LH overnight with 46 bags. The Europe hub sees it as an expected vehicle.',
-    rule: 'Line-haul crosses the Bosphorus only between the two hubs, overnight (22:00 → 04:00).', go: 'middlemile:trip-detail' },
-  { lane: 'hub', d: 'Wed', t: '03:52', h: 'Received at the Europe hub', who: nL, role: 'Hub operator · İkitelli',
-    w: 'Levent scans seal ' + H.seal + ' and the odometer at İkitelli. The seal matches, so the trip is received.',
+    rule: 'Line-haul crosses the Bosphorus only between the two hubs, overnight (22:00 → 03:50 at İkitelli, Inscan 03:52).', go: 'middlemile:trip-detail' },
+  { lane: 'hub', d: 'Wed', t: '03:52', h: 'Inscan at the Europe hub', who: nL, role: 'Hub Supervisor · İkitelli',
+    w: 'Levent scans seal ' + H.seal + ' and the odometer at İkitelli. The seal matches, so the trip is received: Inscan at Hub.',
     rule: 'Seal mismatch: the trip cannot be received and the hub manager (' + nSA + ') is alerted.', go: 'hubops:receive', go2: ['Side path: seal mismatch', 'hubops:receive-mismatch'] },
-  { lane: 'hub', d: 'Wed', t: '04:20', h: 'Unloaded, de-bagged, sorted', who: nL, role: 'Hub operator · İkitelli',
+  { lane: 'hub', d: 'Wed', t: '04:20', h: 'Unloaded, de-bagged, sorted', who: nL, role: 'Hub Supervisor · İkitelli',
     w: 'Unloaded 04:08, GLSBAG045 opened 04:16, and the sort scan sends both pieces to Beşiktaş at about 04:20.',
     rule: 'Hub sort runs 04:00–05:00, so the morning trucks leave full.', go: 'hubops:debag-select', go2: ['Sort to Beşiktaş', 'hubops:sort'] },
-  { lane: 'truck', d: 'Wed', t: '07:30', h: 'Hub → branch truck, plan runs', who: nSA, role: 'Hub manager · İkitelli',
-    w: 'Truck IST_EU_HUB000327 leaves İkitelli at 07:30. Its planned departure also runs Beşiktaş’s last-mile plan.',
-    rule: 'The plan runs at a fixed time per branch, set to the hub truck’s planned departure.', go: 'middlemile:overview-eu' },
+  { lane: 'truck', d: 'Wed', t: '07:30', h: 'Hub → branch truck, plan runs', who: nL, role: 'Hub Supervisor · İkitelli',
+    w: 'Levent loads the system-created trip ' + H.hubToBranchTrip + ' for Beşiktaş, freezes it, seals it with ' + H.hubToBranchSeal + ' and it leaves İkitelli at 07:30. Its planned departure also runs Beşiktaş’s last-mile plan.',
+    rule: 'The plan runs at a fixed time per branch, set to the hub truck’s planned departure.', go: 'hubops:eb-departed', go2: ['Loading the 07:30 truck', 'hubops:eb-load'] },
   { lane: 'branch', d: 'Wed', t: '08:30', h: 'At Beşiktaş branch', who: nS, role: 'Branch manager · Beşiktaş',
-    w: 'The truck reaches Beşiktaş at 08:30. Selin sees the parcel in the branch list, already in the morning plan.',
-    rule: 'Hub truck at the branch 08:30; couriers out at 09:30.', go: 'consignments:list-bsk' },
+    w: 'The truck reaches Beşiktaş at 08:30: Selin checks seal ' + H.hubToBranchSeal + ' and unloads it, so the parcel is Reached at Hub at its destination branch.',
+    rule: 'Reached at Hub only at the destination branch. Hub truck at the branch 08:30; couriers out at 09:30.', go: 'hubops:bsk-unloaded', go2: ['Seal check at Beşiktaş', 'hubops:bsk-receive'] },
   { lane: 'branch', d: 'Wed', t: '08:52', h: 'Delivery route confirmed', who: nS, role: 'Branch manager, as planner + dispatcher',
     w: 'Selin reviews the plan and confirms trip BESIKTAS000087 for Ozan Çelik: the hero is stop 4 of 8.',
     rule: 'Planner and dispatcher are separate screens; at GLS the branch manager does both today.', go: 'planner:lm-planned' },
   { lane: 'courier', d: 'Wed', t: '09:34', h: 'Loaded by group, out for delivery', who: P.courierLM.name, role: 'Courier · ' + P.courierLM.vehicle,
-    w: 'Ozan scans the parcels into van groups, freezes the load and starts the trip at 09:34.',
+    w: 'Ozan checks the stops in the planner’s order, scans the parcels into van sections by that order, freezes the load and starts the trip at 09:34.',
     rule: 'A scan-count gap warns the courier and lists the missing parcels. It does not block the trip.', go: 'driver:lm-load' },
   { lane: 'courier', d: 'Wed', t: '10:41', h: 'Stop 3 not at home', who: P.courierLM.name, role: 'Stop 3 · ' + D.failedExample.cn,
     w: 'Deniz Aksoy is not available. Ozan records the failed attempt with a reason and a photo, and moves on.',
-    rule: 'Undelivered parcels stay at the branch. Reattempt the same day if the customer calls back (15:20).', go: 'driver:lm-failed', go2: ['Same-day reattempt · 15:20', 'driver:lm-reattempt'] },
+    rule: 'Undelivered parcels stay at the branch. Reattempt the same day if the customer calls back (15:20).', go: 'driver:lm-reason', go2: ['Same-day reattempt · 15:20', 'driver:lm-reattempted'] },
   { lane: 'consignee', d: 'Wed', t: '11:05', h: 'Delivered with OTP', who: P.consignee.name, role: 'Consignee · served by ' + P.courierLM.name,
     w: 'Ozan arrives 8 m inside the geofence at 11:02, scans both pieces, Can gives OTP ' + H.otp + ', signs, and a POD photo is taken.',
     rule: 'OTP is always required. Photo proof is required. No COD.', go: 'driver:lm-otp', go2: ['Delivered · live map', 'driver:lm-delivered'] }
 ];
-var MILESTONES = [[1, 'Booked', 'Mon 16:42'], [4, 'Picked up', 'Tue 11:18'], [6, 'Asia hub', '19:14'], [7, 'Bagged', '19:40'], [9, 'Line-haul out', '22:00'],
-  [11, 'Europe hub', 'Wed 03:52'], [12, 'Sorted', '04:20'], [14, 'At Beşiktaş', '08:30'], [16, 'Out for delivery', '09:34'], [18, 'Delivered', '11:05']];
-var BOS = 10, sel = 1;
+var MILESTONES = [[1, 'Booked', 'Mon 16:42'], [4, 'Picked up', 'Tue 11:18'], [5, 'Inscan Kadıköy', '17:20'], [6, 'Bagged', '17:45'], [8, 'Asia hub', '19:14'], [10, 'Line-haul out', '22:00'],
+  [12, 'Europe hub', 'Wed 03:52'], [13, 'Sorted', '04:20'], [15, 'At Beşiktaş', '08:30'], [17, 'Out for delivery', '09:34'], [19, 'Delivered', '11:05']];
+var BOS = 11, sel = 1;
 /* GLS SMS to the consignee (phone/consignee.html): small markers on the Consignee lane, click = jump to that step */
 var SMS_AT = { '09:34': ['consignee:sms-ofd', 'Wed 09:34 · SMS to ' + P.consignee.name + ': out for delivery, tracking link, OTP ' + H.otp],
                '11:05': ['consignee:sms-delivered', 'Wed 11:06 · SMS to ' + P.consignee.name + ': delivered, rate your delivery'] };
@@ -319,7 +322,7 @@ function slideClock() {
   return head('The 24-hour clock · Tue 09:00 → Wed 11:05 (night compressed)',
       '24 hours of ' + H.cn,
       'Who touches the parcel, when, and on which side of the Bosphorus. <b>Click a dot</b> for the story, then jump straight into the demo.', 3) +
-    '<section class="card lane-card">' + h + '<div class="lane-cap"><span><i class="d"></i>Done</span><span><i class="n"></i>This moment</span><span><i></i>Still to come</span><span class="sp"></span><span>Booked Mon 16:42 · line-haul 22:00 → 03:52 · delivered Wed 11:05</span></div></section>' +
+    '<section class="card lane-card">' + h + '<div class="lane-cap"><span><i class="d"></i>Done</span><span><i class="n"></i>This moment</span><span><i></i>Still to come</span><span class="sp"></span><span>Booked Mon 16:42 · line-haul 22:00 → 03:50 (Inscan 03:52) · delivered Wed 11:05</span></div></section>' +
     '<section class="card stp" id="stp"></section>' +
     '<section class="card ev" id="evCard"></section>';
 }
@@ -353,7 +356,7 @@ function paintClock(root, api) {
   var e = EV[sel - 1];
   var side = e.bos ? 'Bosphorus' : sel < BOS ? 'Asia side' : 'Europe side';
   root.querySelector('#evCard').innerHTML =
-    '<div class="when"><span class="n">' + sel + '</span><span class="d">' + esc(e.d === 'Night' ? 'Tue → Wed' : e.d + ' ' + (e.d === 'Mon' ? '11' : e.d === 'Tue' ? '12' : '13') + ' Jan') + '</span><span class="t">' + esc(e.t === '22–04' ? '22:00–04:00' : e.t) + '</span></div>' +
+    '<div class="when"><span class="n">' + sel + '</span><span class="d">' + esc(e.d === 'Night' ? 'Tue → Wed' : e.d + ' ' + (e.d === 'Mon' ? '11' : e.d === 'Tue' ? '12' : '13') + ' Jan') + '</span><span class="t">' + esc(e.t === '22–04' ? '22:00–03:50' : e.t) + '</span></div>' +
     '<div class="body"><h3>' + esc(e.h) + '<span class="lanechip">' + esc(laneName(e.lane)) + '</span><span class="side-tag">' + side + '</span></h3>' +
       '<div class="what">' + esc(e.w) + '</div>' +
       '<div class="meta"><span class="av">' + ini(e.who) + '</span><b>' + esc(e.who) + '</b><span>· ' + esc(e.role) + '</span></div>' +
