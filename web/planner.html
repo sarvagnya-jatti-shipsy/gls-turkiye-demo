@@ -487,7 +487,7 @@ function ctxFM(){var C={k:'fm'},cf=PPL.courierFM||{},sh=PPL.shipper||{};
   C.BACKT=[['16:52','—','17:12','16:58','16:41','17:20','17:20'],['16:52','18:12','17:12','16:58','16:41','17:20','17:20']];
   C.PK=pkRows(PK0,function(k){return 'PU-KDK-000'+(294+k);});
   var EP=[['PU-KDK-000319','Boyner','Kerem Tunç','Caferağa','Recep Peker Cad. No:64',1,'11:00–14:00','11:35',40.9905,29.0262],
-   ['PU-KDK-000321','Trendyol Express','Kerem Tunç','Rasimpaşa','Kuşdili Cad. No:11',3,'11:00–14:00','11:58',40.9928,29.0368],
+   ['PU-KDK-000321','Kuşdili Ev Tekstili','Kerem Tunç','Rasimpaşa','Kuşdili Cad. No:11',3,'11:00–14:00','11:58',40.9928,29.0368],
    ['PU-KDK-000322','Mavi','Kerem Tunç','Osmanağa','Bahariye Cad. No:77',1,'12:00–15:00','12:20',40.9887,29.0305],
    ['PU-KDK-000325','Hepsiburada','Ayşe Koç','Rasimpaşa','Kuşdili Cad. No:62',2,'12:00–15:00','12:45',40.9935,29.0395],
    ['PU-KDK-000327','LC Waikiki','İrem Çakır','Fenerbahçe','Fahrettin Kerim Gökay Cad. No:106',1,'12:00–15:00','13:10',40.9792,29.0418]];
@@ -739,7 +739,7 @@ function mkr(sp,p,html,o){o=o||{};sp.mk.push({ll:LL(p),html:html,cls:o.cls||'',t
 function zoneSpec(sp){ZLL.forEach(function(z,i){var ring=z.map(function(q){return [q[1],q[0]];});ring.push(ring[0]);sp.zones.push(gF({type:'Polygon',coordinates:[ring]},{c:COL[i]}));
   var c=[0,0];ZP[i].forEach(function(q){c[0]+=q[0]/z.length;c[1]+=q[1]/z.length;});
   mkr(sp,c,'<b style="color:'+COL[i]+'">'+ZN[i]+'</b><small>'+MAH[i].slice(0,3).join(' · ')+'</small>',{cls:'mzl'});});}
-function branchSpec(sp){mkr(sp,BRP,'<span class="mbr">G</span><span class="mbl">GLS '+CX.N.br+'</span>',{cls:'mbrw',title:'GLS '+CX.N.br+' '+X('branch','şube')+' · '+CX.N.code});}
+function branchSpec(sp){mkr(sp,BRP,'<img class="gls-logo" src="../shared/gls-logo.png" alt="GLS" style="height:14px;width:auto;display:block;border-radius:3px;flex:none;border:1.5px solid #fff;box-sizing:content-box"><span class="mbl">GLS '+CX.N.br+'</span>',{cls:'mbrw',title:'GLS '+CX.N.br+' '+X('branch','şube')+' · '+CX.N.code});}
 /* route through the trip's stops in sequence: deliveries ●, pickups ■P, done faded, next stop ringed */
 function routeStops(t){if(t.fx)return fxSeq(t).map(function(x){return {x:x,p:x.pt};});var s=seq(t),pts=tripPts(t),pk=pksOf(t),di=0;return s.map(function(x){var p;if(x.kind==='d'){p=pts[Math.min(di,pts.length-1)]||BRP;di++;}else{var it=pk.filter(function(q){return q.id===x.who;})[0];p=it?itemPt(it):BRP;}return {x:x,p:p};});}
 function routeSpec(sp,t,dim,num){var c=t.col||'#1659CB',st=routeStops(t),nx=nextStop(t),ld=0,k=dim?.28:1;

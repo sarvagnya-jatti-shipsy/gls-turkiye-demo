@@ -317,7 +317,7 @@ function topbar(title, mode){
       ${hubSel()}
       <div class="tsel"><div class="lab">Last Updated ${I.down('#fff')}</div><div class="date">${S.hub === 'EU' ? '13/01/2027' : '12/01/2027'}</div><div class="date" style="opacity:.8">&rarr;</div><div class="date">${S.hub === 'EU' ? '13/01/2027' : '12/01/2027'}</div><div class="ic" style="border:0">${I.cal}</div></div>`;
   } else if (mode === 'hub') mid = hubSel();
-  return `<div class="top"><div class="ham">${I.ham}</div><span class="gls">GLS</span><div class="title">${title}</div><div class="sp"></div>${mid}
+  return `<div class="top"><div class="ham">${I.ham}</div><img class="gls-logo" src="../shared/gls-logo.png" alt="GLS" style="height:24px;width:auto;display:block;border-radius:3px;flex:none"><div class="title">${title}</div><div class="sp"></div>${mid}
     <div class="ticons">${mode === 'full' ? I.apps : ''}${I.help}<div class="bell">${I.bell}<b>3</b></div><div class="ava">${S.hub === 'EU' ? 'L' : 'M'}</div></div></div>`;
 }
 function hubSel(){
