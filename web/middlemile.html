@@ -509,7 +509,7 @@ function topbar(title, opt) {
       <div class="tb-f" id="hubbox"><span class="tb-lbl">Hub</span><div class="tb-hub" data-act="hubdd"><span>${esc(HUB[hk].name)}, ${HUB[hk].code}</span>${I.chev}</div></div>
       ${opt.noDate ? '' : `<div class="tb-f"><div class="tb-sel">Last Updated ${I.chev}</div><div class="tb-date">${DAY} <i>→</i> ${S.phase >= 3 || S.page === 'overview' ? '13/01/2027' : DAY} ${I.cal}</div></div>`}`;
   }
-  return `<div class="tb"><span class="gls">GLS</span><button class="tb-ham" data-act="menu">${sv('<path d="M4 6h16M4 12h16M4 18h16"/>')}</button>
+  return `<div class="tb"><img class="gls-logo" src="../shared/gls-logo.png" alt="GLS" style="height:24px;width:auto;display:block;border-radius:3px;flex:none;margin-right:4px"><button class="tb-ham" data-act="menu">${sv('<path d="M4 6h16M4 12h16M4 18h16"/>')}</button>
     <div class="tb-title">${esc(title)}</div><div class="tb-sp"></div>${f}
     ${opt.filters ? `<span class="tb-ico">${I.grid}</span>` : ''}<span class="tb-ico">${I.help}</span>${opt.filters ? `<span class="tb-ico">${I.clock}</span>` : ''}<span class="tb-ico">${I.bell}<b>6</b></span>
     <span class="tb-av" title="${esc(u ? u.n : '')}">${u ? u.c : 'G'}</span></div>`;

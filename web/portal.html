@@ -351,7 +351,7 @@ details.more[open] summary{margin-bottom:10px}
 <body>
 
 <header class="bar">
-  <div class="brand"><span class="wm">GLS<i>.</i></span><span class="sub" data-t="brandSub"></span></div>
+  <div class="brand"><img class="gls-logo" src="../shared/gls-logo.png" alt="GLS" style="height:30px;width:auto;display:block;border-radius:3px;flex:none"><span class="sub" data-t="brandSub"></span></div>
   <nav class="switch" aria-label="Portal" hidden>
     <button type="button" id="swBiz" aria-pressed="true" data-t="portalBiz"></button>
     <button type="button" id="swCtr" aria-pressed="false" data-t="portalCtr"></button>
@@ -742,7 +742,7 @@ function shipitCall(n,cb){apiWait(t("shipitT"),t("shipitWait",{n}),"POST /shipit
 const shipitNote=r=>`<div class="shipit"><span class="tag navy">ShipIT</span><div><b>${t("shipitOk")}</b><span class="hint mono">POST /shipit/v1/labels · 200 OK · ${r.ms} ms · ${r.id}</span></div></div>`;
 function bars(seed){let h="",s=0;for(const c of seed)s=(s*33+c.charCodeAt(0))>>>0;for(let i=0;i<64;i++){s=(s*1103515245+12345)>>>0;h+=`<i style="width:${1+(s>>>28)%3}px;margin-right:${1+((s>>>20)%2)}px"></i>`;}return h;}
 function labelHtml(d,i){const p=(d.zone||"H?-B?-C?").split("-");const n=d.kgs.length;const code=d.cn+"-"+String(i+1).padStart(3,"0");
-  return `<div class="label"><div class="lh"><b>GLS</b><span>${dstr(today)}${d.svc==="exp"?" · EXP":""}</span><span class="pc">${i+1}/${n}</span></div>
+  return `<div class="label"><div class="lh"><img class="gls-logo" src="../shared/gls-logo.png" alt="GLS" style="height:22px;width:auto;display:block;border-radius:3px;flex:none"><span>${dstr(today)}${d.svc==="exp"?" · EXP":""}</span><span class="pc">${i+1}/${n}</span></div>
   <div class="route"><div><small>${t("lblHub")}</small><b>${p[0]}</b></div><div><small>${t("lblBr")}</small><b>${p[1]}</b></div><div><small>${t("lblZone")}</small><b>${p[2]}</b></div></div>
   <div class="adr"><small>${t("lblTo")}</small><br><b style="font-size:13px">${esc(d.toN)}</b><br>${esc(d.toA)}<br>${esc(d.toPh||"")}</div>
   <div class="adr"><small>${t("lblFrom")}</small><br>${esc(d.fromN)} · ${esc(d.fromA)}</div>
