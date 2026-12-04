@@ -82,7 +82,7 @@ window.DEMO = (function () {
       cn: "GLSTR" + (10390 + i + (i >= 31 ? 1 : 0)),
       service: rnd() < 0.7 ? "EXPRESS" : "PREMIUM", pieces: rnd() < 0.8 ? 1 : 2,
       weightKg: +(0.5 + rnd() * 12).toFixed(1),
-      customer: pick(["Moda Tekstil A.Ş.","Trendyol Express","Hepsiburada","Boyner","LC Waikiki","Koton","Defacto","Mavi"]),
+      customer: pick(["Moda Tekstil A.Ş.","Kuşdili Ev Tekstili","Hepsiburada","Boyner","LC Waikiki","Koton","Defacto","Mavi"]),
       consignee: pick(names),
       address: (at === "KDK" ? pick(kdkStreets) + " No:" + (1 + Math.floor(rnd() * 140)) + ", Kadıköy" : pick(bskStreets) + " No:" + (1 + Math.floor(rnd() * 140)) + ", Beşiktaş"),
       branch: at,

@@ -324,7 +324,7 @@ function go(hash) { if (location.hash === hash) render(); else location.hash = h
 
 /* ---------------- top bar ---------------- */
 function topbarList(S, scope) {
-  return '<header class="topbar"><span class="gls-chip">GLS</span><button class="hamb" aria-label="Menu">' + IC.menu + '</button><div class="tb-title">Consignments Dashboard</div>' +
+  return '<header class="topbar"><img class="gls-logo" src="../shared/gls-logo.png" alt="GLS" style="height:24px;width:auto;display:block;border-radius:3px;flex:none"><button class="hamb" aria-label="Menu">' + IC.menu + '</button><div class="tb-title">Consignments Dashboard</div>' +
     '<div class="tb-grp"><button class="tb-dd">Reference Number ' + IC.down + '</button><label class="tb-in"><input id="gq" placeholder="Search Reference Nu..."><span style="opacity:.85">' + IC.search + "</span></label></div>" +
     '<div class="tb-grp"><button class="tb-hub" id="hubBtn"><span class="k">Hub</span><span class="v">' + esc(S.hub) + "</span>" + IC.down + "</button></div>" +
     '<div class="tb-grp"><button class="tb-dd dtype">Created At ' + IC.down + '</button><div class="tb-date"><u>' + S.from + "</u><span>→</span><u>" + S.to + "</u>" + IC.cal + "</div></div>" +
@@ -447,7 +447,7 @@ function renderDetail(h, defTab) {
   var sched = has(ev, "Delivery Scheduled") ? "13 Jan 2027, 09:30 AM" : has(ev, "Pickup Scheduled") ? "12 Jan 2027, 09:30 AM" : "Not Available";
   var hf = function (l, v) { return '<div class="hf"><small>' + l + "</small><b>" + v + "</b></div>"; };
 
-  var html = '<header class="topbar"><span class="gls-chip">GLS</span><button class="hamb" aria-label="Menu">' + IC.menu + '</button><div class="tb-title">Consignment Details</div>' +
+  var html = '<header class="topbar"><img class="gls-logo" src="../shared/gls-logo.png" alt="GLS" style="height:24px;width:auto;display:block;border-radius:3px;flex:none"><button class="hamb" aria-label="Menu">' + IC.menu + '</button><div class="tb-title">Consignment Details</div>' +
     '<div class="tb-ic"><span>' + IC.help + '</span><span class="bell">' + IC.bell + '<b>6</b></span><span class="ava">C</span></div></header>' +
     '<div class="dv-h" style="position:relative"><button class="back" id="back" aria-label="Back">' + IC.back + '</button><h2>Detail View</h2><button class="pb" id="actBtn">Actions</button></div>' +
     '<div class="hcard">' + hf("CN#", cn) + hf("Carrier AWB Number", "Not Available") + hf("Status", '<span class="sdot ' + dotCls(status) + '"></span>' + esc(status)) +

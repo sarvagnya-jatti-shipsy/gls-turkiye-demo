@@ -565,7 +565,7 @@ function mmTrip() {
     ['Payload Capacity', VM.kg + ' KG'], ['Waybills Loaded', st.wb], ["Driver's Mobile No.", DRV.phone]]),
     foot: `<button class="btn" data-a="startLoading">Start Loading</button>` };
 }
-function camHTML(m, ctx) { return m.cam ? `<div class="cam" id="cam"><div class="lb"><i>GLS</i><b></b><s></s><u>GLSTR · 34</u></div><div class="ret"></div><div class="ls"></div><div class="cx" data-a="camx" data-v="${ctx}">${ic('close', 20, 2.2)}</div></div>` : ''; }
+function camHTML(m, ctx) { return m.cam ? `<div class="cam" id="cam"><div class="lb"><img class="gls-logo" src="../shared/gls-logo.png" alt="GLS" style="height:14px;width:auto;display:block;border-radius:3px;flex:none;position:absolute;left:7px;top:6px"><b></b><s></s><u>GLSTR · 34</u></div><div class="ret"></div><div class="ls"></div><div class="cx" data-a="camx" data-v="${ctx}">${ic('close', 20, 2.2)}</div></div>` : ''; }
 function scanRow(ctx, ph, dis) {
   return `<div class="scanrow"><div class="fld ${dis ? 'dis' : ''}"><input id="in-${ctx}" placeholder="${ph}" autocomplete="off" ${dis ? 'disabled' : ''} data-enter="plus" data-v="${ctx}"><span class="plus" data-a="plus" data-v="${ctx}">${ic('plus', 22, 1.6)}</span></div>` +
     `<button class="qrb ${dis ? 'dis' : ''}" data-a="scan" data-v="${ctx}">${ic('qr', 24, 1.6)}</button></div>`;

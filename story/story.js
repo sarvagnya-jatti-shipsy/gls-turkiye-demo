@@ -53,7 +53,7 @@ function app(k, label) { var a = APPS[k]; return '<span class="sxapp ' + a[0] + 
 
 function head(kicker, title, lede, idx) {
   var dots = ''; for (var i = 0; i < 4; i++) dots += '<i' + (i === idx ? ' class="on"' : '') + '></i>';
-  return '<header class="sx-h"><div class="tt"><div class="sx-kick"><span class="chip">GLS</span>' + esc(kicker) + '</div><h1>' + title + '</h1><div class="lede">' + lede + '</div></div><div class="sx-dots">' + dots + '</div></header>';
+  return '<header class="sx-h"><div class="tt"><div class="sx-kick"><img class="gls-logo" src="shared/gls-logo.png" alt="GLS" style="height:22px;width:auto;display:block;border-radius:3px;flex:none">' + esc(kicker) + '</div><h1>' + title + '</h1><div class="lede">' + lede + '</div></div><div class="sx-dots">' + dots + '</div></header>';
 }
 
 /* ---------- Istanbul map (inline SVG, projected from lat/lng) ---------- */
