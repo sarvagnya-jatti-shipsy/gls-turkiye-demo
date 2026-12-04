@@ -121,11 +121,11 @@
 .sx .glc dd { margin: 3px 0 0; font-size: 12.3px; color: var(--ink-2); line-height: 1.38; }
 /* ---------- slide d · the clock ---------- */
 .sx .lane-card { overflow: hidden; flex: 1 1 auto; min-height: 330px; display: flex; flex-direction: column; }
-.sx .lane { display: grid; grid-template-columns: 136px repeat(18, minmax(0,1fr)); grid-template-rows: auto auto repeat(6, minmax(39px, 1fr)); flex: 1; position: relative; }
+.sx .lane { display: grid; grid-template-columns: 136px repeat(19, minmax(0,1fr)); grid-template-rows: auto auto repeat(6, minmax(39px, 1fr)); flex: 1; position: relative; }
 .sx .lane .band { font-size: 10.5px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.sx .lane .band.as { grid-column: 2 / span 9; background: linear-gradient(90deg, var(--land-as), var(--surface)); }
-.sx .lane .band.bos { grid-column: 11 / span 1; background: var(--sea); color: #1d4f80; text-align: center; padding: 6px 0; overflow: visible; position: relative; z-index: 2; letter-spacing: .03em; }
-.sx .lane .band.eu { grid-column: 12 / span 8; background: linear-gradient(90deg, var(--surface), var(--land-eu)); text-align: right; }
+.sx .lane .band.as { grid-column: 2 / span 10; background: linear-gradient(90deg, var(--land-as), var(--surface)); }
+.sx .lane .band.bos { grid-column: 12 / span 1; background: var(--sea); color: #1d4f80; text-align: center; padding: 6px 0; overflow: visible; position: relative; z-index: 2; letter-spacing: .03em; }
+.sx .lane .band.eu { grid-column: 13 / span 8; background: linear-gradient(90deg, var(--surface), var(--land-eu)); text-align: right; }
 .sx .lane .band.blank { grid-column: 1 / span 1; }
 .sx .lane .tm { font-size: 10.5px; color: var(--ink-3); text-align: center; padding: 5px 0 4px; border-bottom: 1px solid var(--line); white-space: nowrap; line-height: 1.25; }
 .sx .lane .tm b { display: block; color: var(--ink); font-size: 12px; font-weight: 650; }

@@ -647,14 +647,14 @@ function renderEmail() {
       '<div class="mail-body">' + mailBody(true) + '</div>' +
       '<span class="att"><span class="pdf">PDF</span><span><b>' + PDF + '</b><br><small>1 page · 84 KB · read by agent</small></span></span>' +
       '<table class="pl"><thead><tr><th>Packing list</th><th>Size (cm)</th><th>Weight</th></tr></thead><tbody>' +
-        '<tr><td>Box 1 · textile samples</td><td>40×30×12.5</td><td>3.8 kg</td></tr><tr><td>Box 2 · textile samples</td><td>30×25×16</td><td>2.6 kg</td></tr></tbody></table>' +
+        '<tr><td>Box 1 · textile samples</td><td>40×30×12.5</td><td>3.2 kg</td></tr><tr><td>Box 2 · textile samples</td><td>30×25×16</td><td>3.2 kg</td></tr></tbody></table>' +
     '</div></section>' +
     '<section class="card" style="overflow:hidden"><div class="card-h">' + IC.spark + ' Extracted booking<span class="chip ai" style="margin-left:4px">15 fields</span><span class="sp"></span><small>source · confidence</small></div>' +
       grp("SHIPMENT") + row(9, "Service", "Express", "“Express please” · TAT rule", "96%") + row(8, "Customer ref", '<span class="mono">' + esc(H.customerRef) + '</span>', "Email · exact", "99%") +
         row(4, "Description", esc(H.description), "Email + packing list", "97%") + row("", "Customer account", esc(SH.name) + ' <small>· ' + SH.customerCode + '</small>', "Sender domain @" + ACC.moda.dom, "100%") +
       grp("SENDER AND RECEIVER") + row(3, "Pickup from", 'Moda mağaza <small>· Caferağa Mah., Moda Cad. No:112, Kadıköy 34710</small>', "Matched saved address", "98%") +
         row(5, "Receiver", esc(CG.name), "Email · address book match", "99%") + row(6, "Address", 'Sinanpaşa Mah., Ihlamurdere Cad. No:38 D:5 <small>· Beşiktaş 34353</small>', "Normalised · postcode added", "97%") + phone +
-      grp("PARCELS") + row(1, "Pieces", '2 <small>· non-document, box</small>', "Email + packing list", "99%") + row(7, "Weight", '6.4 kg <small>· 3.8 + 2.6</small>', "Packing list · matches email", "99%") +
+      grp("PARCELS") + row(1, "Pieces", '2 <small>· non-document, box</small>', "Email + packing list", "99%") + row(7, "Weight", '6.4 kg <small>· 3.2 + 3.2</small>', "Packing list · matches email", "99%") +
         row("", "Volume", '9.00 desi <small>· 40×30×12.5 · 30×25×16</small>', "Packing list", "97%") +
       grp("PICKUP") + row(2, "Pickup date", 'Tue 12 Jan <small>· full day · standing slot</small>', "“tomorrow” · customer slot", "95%") + row("", "Courier from", "Kadıköy branch", "Serviceability", "✓") +
     '</section></div>' +
