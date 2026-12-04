@@ -410,6 +410,16 @@ details.more[open] summary{margin-bottom:10px}
               <label class="f"><span data-t="fService"></span><select class="in" id="nsSvc"><option value="std" data-t="svcStd"></option><option value="exp" data-t="svcExp"></option></select></label>
               <label class="f"><span data-t="fRef"></span><input class="in" id="nsRef" data-tp="phRef"></label>
             </div>
+            <!-- D12 booking master data: extra shipment fields -->
+            <div class="g g3" style="margin-top:16px">
+              <label class="f"><span data-t="fCustCode"></span><div class="in ro mono">CUST_MODATEKSTIL</div></label>
+              <label class="f"><span data-t="fPickRef"></span><div class="in ro" data-t="pickRefAuto"></div></label>
+              <label class="f"><span data-t="fBagNo"></span><input class="in mono" data-nsx="bagNo" inputmode="numeric" data-tp="phOpt"></label>
+            </div>
+            <div class="g g3" style="margin-top:16px">
+              <label class="f" id="retCodeF" hidden><span><span data-t="fRetCode"></span> <em>*</em></span><input class="in mono" id="nsRetCode" data-nsx="retCode" data-tp="phRetCode"></label>
+              <label class="f"><span data-t="fRetAddr"></span><select class="in" id="nsRetAddr" data-nsx="retAddr"></select></label>
+            </div>
             <div id="revNote" style="margin-top:16px" hidden></div>
           </div>
 
@@ -439,15 +449,32 @@ details.more[open] summary{margin-bottom:10px}
               <div class="hint" style="margin-top:8px" data-t="chRule"></div>
             </div>
             <div class="g g2" style="margin-top:16px">
-              <label class="f"><span data-t="fDesc"></span><input class="in" id="nsDesc" data-tp="phDesc"></label>
+              <label class="f"><span><span data-t="fDesc"></span> <em>*</em></span><input class="in" id="nsDesc" data-tp="phDesc"></label>
               <label class="f"><span data-t="fDg"></span><select class="in" id="nsDg"><option value="no" data-t="dgNo"></option><option value="li" data-t="dgLi"></option><option value="other" data-t="dgOther"></option></select></label>
             </div>
             <div id="dgNote" style="margin-top:12px"></div>
+            <div class="g g2" style="margin-top:16px">
+              <label class="f"><span data-t="fDelNote"></span><input class="in" data-nsx="delNote" data-tp="phDelNote"></label>
+              <div class="f"><span>&nbsp;</span>
+                <label class="row" style="gap:8px"><input type="checkbox" data-nsx="nonStd"><span data-t="fNonStd"></span></label>
+                <label class="row" style="gap:8px"><input type="checkbox" data-nsx="fragile"><span data-t="fFragile"></span></label>
+                <label class="row" style="gap:8px" id="liabF" hidden><input type="checkbox" id="nsLiab" data-nsx="liab"><span><span data-t="fLiab"></span> <em>*</em></span></label>
+              </div>
+            </div>
           </div>
 
           <div class="sec">
             <h3><span class="n">4</span><span data-t="s4"></span><button type="button" class="ib" data-info="pickup" aria-label="Info">i</button></h3>
             <div id="pickBox"></div>
+          </div>
+
+          <div class="sec">
+            <h3><span class="n">5</span><span data-t="s5Del"></span></h3>
+            <div class="row" style="gap:24px">
+              <label class="row" style="gap:8px"><input type="checkbox" data-nsx="smsS" checked><span data-t="fSmsS"></span></label>
+              <label class="row" style="gap:8px"><input type="checkbox" data-nsx="smsR" checked><span data-t="fSmsR"></span></label>
+              <span class="hint" data-t="etaAutoHint"></span>
+            </div>
           </div>
         </div>
 
@@ -627,6 +654,24 @@ cReceiver:[`<h5>Where this comes from</h5><p>Same choice as the sender. <b>Retai
 let L=0;try{const s=localStorage.getItem("glsDemoLang");if(s!==null)L=+s;}catch(e){}
 const t=(k,v)=>{let s=(T[k]||[k,k])[L];if(v)for(const x in v)s=s.split("{"+x+"}").join(v[x]);return s;};
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+/* D12 booking master data · new field labels */
+Object.assign(T,{
+fCustCode:["Customer code","Müşteri kodu"],fPickRef:["Pickup request reference","Alım talebi referansı"],pickRefAuto:["Linked on booking","Kayıtta bağlanır"],
+fBagNo:["Parcel bag no. (security)","Torba güvenlik no."],fRetCode:["Return code","İade kodu"],phRetCode:["Marketplace return code","Pazaryeri iade kodu"],
+fRetAddr:["Return address","İade adresi"],retAddrDef:["Sender address in the contract","Sözleşmedeki gönderici adresi"],mRetCode:["Enter the marketplace return code.","Pazaryeri iade kodunu girin."],ckRetCode:["Return code","İade kodu"],
+fDelNote:["Delivery note for the courier","Kurye için teslimat notu"],phDelNote:["Optional · courier sees it, can't edit","İsteğe bağlı · kurye görür, değiştiremez"],
+fNonStd:["Non-standard parcel","Standart dışı koli"],fFragile:["Fragile (glass, porcelain, ceramics)","Kırılabilir (cam, porselen, seramik)"],
+fLiab:["Customer accepts liability for damage","Müşteri hasar sorumluluğunu kabul eder"],mLiab:["Fragile goods need the liability declaration.","Kırılabilir ürün için sorumluluk beyanı gerekir."],ckLiab:["Liability declaration","Sorumluluk beyanı"],
+mDesc:["Describe the contents.","İçeriği yazın."],ckDesc:["Contents","İçerik"],
+s5Del:["Delivery","Teslimat"],fSmsS:["Delivery SMS to sender","Göndericiye teslimat SMS'i"],fSmsR:["Delivery SMS to receiver","Alıcıya teslimat SMS'i"],etaAutoHint:["Expected delivery date is calculated: Get delivery date.","Tahmini teslim tarihi hesaplanır: Teslim tarihini al."],
+fContact:["Contact person","Yetkili kişi"],fFirst:["First name","Ad"],fLast:["Last name","Soyad"],fPass:["Passport / foreign ID no.","Pasaport / yabancı kimlik no."],
+idTc:["T.C. ID","T.C. kimlik"],idPass:["Passport / foreign ID","Pasaport / yabancı kimlik"],mPass:["Enter the passport or foreign ID number.","Pasaport veya yabancı kimlik numarasını girin."],
+fPhone2:["Secondary phone","İkinci telefon"],fEmail:["Email","E-posta"],mEmail:["Check the email address.","E-posta adresini kontrol edin."],mTaxOff:["Choose the tax office.","Vergi dairesini seçin."],
+fBldg:["Building no.","Bina no."],fApt:["Apartment / door no.","Daire / kapı no."],fPostal:["Postal code","Posta kodu"],postalAuto:["From the neighbourhood","Mahalleden gelir"],
+fAddrDesc:["Address description","Adres tarifi"],phAddrDesc:["Directions to find the premises","Adresi bulmak için tarif"],
+fKvkk:["Privacy notice (KVKK) acknowledged","Aydınlatma metni (KVKK) okundu"],mKvkk:["The privacy notice (KVKK) must be acknowledged.","Aydınlatma metni (KVKK) onaylanmalı."]
+});
+const TAX_OFF=["Kadıköy","Göztepe","Erenköy","Beşiktaş","Zincirlikuyu","Şişli","Mecidiyeköy","Üsküdar","Ümraniye","Kozyatağı","Maltepe","Bakırköy","Beyoğlu","Fatih"];
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmtTRY=n=>{const s=Number(n).toLocaleString(L?"tr-TR":"en-GB",{minimumFractionDigits:2,maximumFractionDigits:2});return L?s+" ₺":"₺"+s;};
 const num=(n,d)=>Number(n||0).toLocaleString(L?"tr-TR":"en-GB",{minimumFractionDigits:d||0,maximumFractionDigits:d||0});
@@ -783,15 +828,23 @@ function renderOverview(){
 
 /* ============================== BUSINESS: NEW SHIPMENT ============================== */
 const blankPiece=()=>({l:"",w:"",h:"",kg:""});
-const NS0=()=>({type:"fwd",svc:"std",sSel:null,sNew:null,sq:"",rSel:null,rNew:null,rq:"",item:"nondoc",sub:"box",pieces:[blankPiece()],dg:"no",slot:null,etaSig:null});
+const NS0=()=>({type:"fwd",svc:"std",sSel:null,sNew:null,sq:"",rSel:null,rNew:null,rq:"",item:"nondoc",sub:"box",pieces:[blankPiece()],dg:"no",slot:null,etaSig:null,
+  /* D12 fields */ bagNo:"",retCode:"",retAddr:"",delNote:"",nonStd:false,fragile:false,liab:false,smsS:true,smsR:true});
 let NS=NS0();
-function resetNS(){NS=NS0();["#nsRef","#nsDesc"].forEach(s=>{$(s).value="";$(s).classList.remove("err");});$("#nsDg").value="no";renderNew();}
+function resetNS(){NS=NS0();["#nsRef","#nsDesc"].forEach(s=>{$(s).value="";$(s).classList.remove("err");});$("#nsDg").value="no";syncNsx();renderNew();}
+/* D12 fields: plain inputs bound to NS[data-nsx] */
+function syncNsx(){$$("[data-nsx]").forEach(i=>{const k=i.dataset.nsx;if(i.type==="checkbox")i.checked=!!NS[k];else i.value=NS[k]||"";});}
+function nsxSet(e){const i=e.target;if(!i.dataset||i.dataset.nsx==null)return;NS[i.dataset.nsx]=i.type==="checkbox"?i.checked:i.value;if(i.dataset.nsx==="fragile"&&!i.checked)NS.liab=false;renderD12();renderSide();}
+document.addEventListener("input",nsxSet);document.addEventListener("change",nsxSet);
+function renderD12(){$("#retCodeF").hidden=NS.type!=="rev";$("#liabF").hidden=!NS.fragile;$("#nsLiab").checked=!!NS.liab;
+  $("#nsRetAddr").innerHTML=`<option value="">${t("retAddrDef")}</option>`+SADDR.filter(a=>a.kind==="biz").map(a=>`<option value="${a.id}" ${NS.retAddr===a.id?"selected":""}>${esc(a.lbl||a.n)} · ${esc(a.d)}</option>`).join("");}
 $("#btnReset").onclick=()=>openModal(t("btnReset"),`<p style="margin:0">${t("resetQ")}</p>`,[[t("noKeep"),closeLayer],[t("btnReset"),()=>{closeLayer();resetNS();},true]],null,true);
 function segBind(id,key,after){$$(id+" button").forEach(b=>b.onclick=()=>{NS[key]=b.dataset.val;after&&after();renderNew();});}
 segBind("#nsType","type");segBind("#itemType","item");
 $("#nsSvc").onchange=e=>{NS.svc=e.target.value;renderSide();};
 $("#subType").onchange=e=>{NS.sub=e.target.value;};
 $("#nsDg").onchange=e=>{NS.dg=e.target.value;renderNew();};
+$("#nsDesc").addEventListener("input",()=>renderSide());
 const sAddrObj=()=>NS.sSel?SADDR.find(a=>a.id===NS.sSel)||null:null;
 const rAddrObj=()=>NS.rSel?RADDR.find(a=>a.id===NS.rSel)||null:null;
 const distOpts=sel=>`<option value="">—</option>`+DISTS.map(d=>`<option ${sel===d?"selected":""}>${d}</option>`).join("");
@@ -808,34 +861,54 @@ function abResHtml(sd){const raw=NS[sd+"q"].trim(),list=(sd==="s"?SADDR:RADDR).f
 function abForm(sd){const o=NS[sd+"New"],biz=o.kind==="biz",f=k=>`data-${sd}f="${k}"`;
   return `<div class="newc" style="margin-top:0"><div class="nh"><b>${t("newAddrT")}</b><span class="sp"></span><button class="btn ghost sm" type="button" data-${sd}cancel="1">${t("backSearch")}</button></div>
    <div class="g g3"><label class="f"><span>${t("addrKind")}</span><div class="seg">${["biz","ind"].map(k=>`<button type="button" data-${sd}kind="${k}" aria-pressed="${o.kind===k}">${t(k==="biz"?"rBiz":"rInd")}</button>`).join("")}</div></label>
-    <label class="f"><span>${t(biz?"fCoName":"fName")} <em>*</em></span><input class="in" ${f("name")} value="${esc(o.name)}" autocomplete="off"></label>
-    <label class="f"><span>${t("fPhone")} <em>*</em></span><input class="in mono" ${f("ph")} value="${esc(o.ph)}" inputmode="tel" placeholder="0532 123 45 67"></label></div>
-   <div class="g g3"><label class="f"><span>${t(biz?"fVkn":"fTc")} <em>*</em></span><input class="in mono" ${f("id")} value="${esc(o.id)}" inputmode="numeric" maxlength="${biz?10:11}" placeholder="${biz?"0000000000":"00000000000"}"></label>
-    ${biz?`<label class="f"><span>${t("fTaxOff")}</span><input class="in" ${f("taxOff")} value="${esc(o.taxOff)}" placeholder="${t("phOpt")}"></label>`:""}
+    ${biz?`<label class="f"><span>${t("fCoName")} <em>*</em></span><input class="in" ${f("name")} value="${esc(o.name)}" autocomplete="off"></label>`
+         :`<label class="f"><span>${t("fFirst")} <em>*</em></span><input class="in" ${f("first")} value="${esc(o.first)}" autocomplete="off"></label>`}
+    ${biz?`<label class="f"><span>${t("fContact")} <em>*</em></span><input class="in" ${f("contact")} value="${esc(o.contact)}" autocomplete="off"></label>`
+         :`<label class="f"><span>${t("fLast")} <em>*</em></span><input class="in" ${f("last")} value="${esc(o.last)}" autocomplete="off"></label>`}</div>
+   <div class="g g3">${biz?`<label class="f"><span>${t("fVkn")} <em>*</em></span><input class="in mono" ${f("id")} value="${esc(o.id)}" inputmode="numeric" maxlength="10" placeholder="0000000000"></label>
+    <label class="f"><span>${t("fTaxOff")} <em>*</em></span><select class="in" ${f("taxOff")}><option value="">—</option>${TAX_OFF.map(x=>`<option ${o.taxOff===x?"selected":""}>${x}</option>`).join("")}</select></label>`
+    :`<label class="f"><span>${t("idTc")} / ${t("idPass")}</span><div class="seg">${["tc","pass"].map(k=>`<button type="button" data-${sd}idk="${k}" aria-pressed="${o.idk===k}">${t(k==="tc"?"idTc":"idPass")}</button>`).join("")}</div></label>
+    <label class="f"><span>${t(o.idk==="pass"?"fPass":"fTc")} <em>*</em></span><input class="in mono" ${f("id")} value="${esc(o.id)}" ${o.idk==="pass"?"":`inputmode="numeric" maxlength="11" placeholder="00000000000"`}></label>`}
     <label class="f"><span>${t("fSite")}</span><input class="in" ${f("lbl")} value="${esc(o.lbl)}" placeholder="${t("phSite")}"></label></div>
+   <div class="g g3"><label class="f"><span>${t("fPhone")} <em>*</em></span><input class="in mono" ${f("ph")} value="${esc(o.ph)}" inputmode="tel" placeholder="0532 123 45 67"></label>
+    <label class="f"><span>${t("fPhone2")}</span><input class="in mono" ${f("ph2")} value="${esc(o.ph2)}" inputmode="tel" placeholder="${t("phOpt")}"></label>
+    <label class="f"><span>${t("fEmail")}</span><input class="in" ${f("email")} value="${esc(o.email)}" inputmode="email" placeholder="${t("phOpt")}"></label></div>
    <div class="g g3"><label class="f"><span>${t("fProv")}</span><div class="in ro">İstanbul</div></label><label class="f"><span>${t("fDist")} <em>*</em></span><select class="in" ${f("dist")}>${distOpts(o.dist)}</select></label><label class="f"><span>${t("fNbh")}</span><input class="in" ${f("nbh")} value="${esc(o.nbh)}" placeholder="${t("phNbh")}"></label></div>
-   <label class="f"><span>${t("fStreet")} <em>*</em></span><input class="in" ${f("street")} value="${esc(o.street)}" placeholder="${t("phStreet")}"></label>
+   <div class="g g3"><label class="f"><span>${t("fStreet")} <em>*</em></span><input class="in" ${f("street")} value="${esc(o.street)}" placeholder="${t("phStreet")}"></label>
+    <label class="f"><span>${t("fBldg")} <em>*</em></span><input class="in" ${f("bldg")} value="${esc(o.bldg)}"></label>
+    <label class="f"><span>${t("fApt")} <em>*</em></span><input class="in" ${f("apt")} value="${esc(o.apt)}"></label></div>
+   <div class="g g3"><label class="f" style="grid-column:span 2"><span>${t("fAddrDesc")} <em>*</em></span><input class="in" ${f("adesc")} value="${esc(o.adesc)}" placeholder="${t("phAddrDesc")}"></label>
+    <label class="f"><span>${t("fPostal")}</span><div class="in ro hint">${t("postalAuto")}</div></label></div>
+   ${biz?"":`<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" ${f("kvkk")} ${o.kvkk?"checked":""}><span>${t("fKvkk")} <em>*</em></span></label>`}
    <details class="more"><summary>${t("more")}</summary><label class="f" style="max-width:280px"><span>${t("fUavt")}</span><input class="in mono" ${f("uavt")} value="${esc(o.uavt)}" placeholder="${t("phOpt")}"></label></details>
    <div class="row"><button class="btn pri sm" type="button" data-${sd}save="1">${t("saveAddr")}</button><span class="hint">${t("saveHint")}</span></div></div>`;}
 function renderParty(sd){const box=$(sd==="s"?"#senderBox":"#rcvBox"),o=NS[sd+"New"],a=sd==="s"?sAddrObj():rAddrObj();
-  if(o){box.innerHTML=abForm(sd);$$(`[data-${sd}f]`).forEach(i=>{i.oninput=i.onchange=()=>{o[i.dataset[sd+"f"]]=i.value;};});return;}
+  if(o){box.innerHTML=abForm(sd);$$(`[data-${sd}f]`).forEach(i=>{i.oninput=i.onchange=()=>{o[i.dataset[sd+"f"]]=i.type==="checkbox"?i.checked:i.value;};});return;}
   if(!a){box.innerHTML=`<input class="in" id="${sd}Q" value="${esc(NS[sd+"q"])}" placeholder="${t("addrQph")}" autocomplete="off"><div id="${sd}Res">${abResHtml(sd)}</div>`;
     $("#"+sd+"Q").oninput=e=>{NS[sd+"q"]=e.target.value;$("#"+sd+"Res").innerHTML=abResHtml(sd);};return;}
   box.innerHTML=`<div class="selc"><div><span>${abTitle(a)}</span><span class="hint">${esc(a.a)}, ${a.d} / İstanbul${a.nbh?" · "+esc(a.nbh):""}</span><span class="hint"><span class="mono">${esc(a.ph)}</span>${a.ct?" · "+t("spoc")+": "+esc(a.ct):""}</span></div><button class="btn ghost sm" type="button" data-${sd}unpick="1">${t("cSwap")}</button></div>`;}
 function abSave(sd){const o=NS[sd+"New"],biz=o.kind==="biz",sel=k=>`[data-${sd}f="${k}"]`;
-  if(!o.name.trim()){flag(sel("name"),t("mName"));return;}
+  if(!biz)o.name=[o.first,o.last].map(x=>(x||"").trim()).filter(Boolean).join(" ");
+  if(biz&&!o.name.trim()){flag(sel("name"),t("mName"));return;}
+  if(!biz&&!(o.first||"").trim()){flag(sel("first"),t("mName"));return;}
+  if(!biz&&!(o.last||"").trim()){flag(sel("last"),t("mName"));return;}
+  if(biz&&!(o.contact||"").trim()){flag(sel("contact"),t("mName"));return;}
+  if(biz?!validVkn(o.id):o.idk==="pass"?!String(o.id).trim():!validTc(o.id)){flag(sel("id"),t(biz?"mVkn":o.idk==="pass"?"mPass":"mTc"));return;}
+  if(biz&&!o.taxOff){flag(sel("taxOff"),t("mTaxOff"));return;}
   if(!validMobile(o.ph)){flag(sel("ph"),t("mPhone"));return;}
-  if(biz?!validVkn(o.id):!validTc(o.id)){flag(sel("id"),t(biz?"mVkn":"mTc"));return;}
+  if((o.email||"").trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email.trim())){flag(sel("email"),t("mEmail"));return;}
   if(!o.dist){flag(sel("dist"),t("mAddrReq"));return;}
-  if(!o.street.trim()){flag(sel("street"),t("mAddrReq"));return;}
-  const rec={id:sd+Date.now(),kind:o.kind,n:o.name.trim(),lbl:o.lbl.trim(),ct:"",ph:o.ph.trim(),a:o.street.trim(),d:o.dist,nbh:o.nbh.trim(),idNo:digits(o.id),taxOff:biz?o.taxOff.trim():""};
+  for(const k of ["street","bldg","apt","adesc"])if(!(o[k]||"").trim()){flag(sel(k),t("mAddrReq"));return;}
+  if(!biz&&!o.kvkk){flag(sel("kvkk"),t("mKvkk"));return;}
+  const rec={id:sd+Date.now(),kind:o.kind,n:o.name.trim(),lbl:o.lbl.trim(),ct:biz?(o.contact||"").trim():"",ph:o.ph.trim(),ph2:(o.ph2||"").trim(),email:(o.email||"").trim(),a:[o.street.trim(),"No:"+o.bldg.trim(),"D:"+o.apt.trim()].join(" "),adesc:o.adesc.trim(),d:o.dist,nbh:o.nbh.trim(),idNo:digits(o.id),taxOff:biz?o.taxOff.trim():""};
   if(sd==="s"){rec.sch=null;SADDR.push(rec);NS.slot=null;}else RADDR.push(rec);
   NS[sd+"Sel"]=rec.id;NS[sd+"New"]=null;NS[sd+"q"]="";toast(t("addrSavedDb"));renderNew();}
 document.addEventListener("click",e=>{if(portal!=="biz")return;const g=s=>e.target.closest(s);let x;
   for(const sd of ["s","r"]){
     if(x=g(`[data-${sd}pick]`)){NS[sd+"Sel"]=x.dataset[sd+"pick"];if(sd==="s")NS.slot=null;renderNew();return;}
     if(g(`[data-${sd}unpick]`)){NS[sd+"Sel"]=null;renderNew();$("#"+sd+"Q").focus();return;}
-    if(g(`[data-${sd}new]`)){const raw=NS[sd+"q"].trim();NS[sd+"New"]={kind:sd==="s"?"biz":"ind",name:"",ph:/^\+?[\d\s]{3,}$/.test(raw)?raw:"",id:"",taxOff:"",lbl:"",dist:"",nbh:"",street:"",uavt:""};renderParty(sd);renderSide();const f=$$(`input[data-${sd}f]`).find(i=>!i.value);if(f)f.focus();return;}
+    if(g(`[data-${sd}new]`)){const raw=NS[sd+"q"].trim();NS[sd+"New"]={kind:sd==="s"?"biz":"ind",name:"",ph:/^\+?[\d\s]{3,}$/.test(raw)?raw:"",id:"",idk:"tc",taxOff:"",lbl:"",dist:"",nbh:"",street:"",uavt:"",first:"",last:"",contact:"",ph2:"",email:"",bldg:"",apt:"",adesc:"",kvkk:false};renderParty(sd);renderSide();const f=$$(`input[data-${sd}f]`).find(i=>!i.value);if(f)f.focus();return;}
+    if(x=g(`[data-${sd}idk]`)){const o=NS[sd+"New"];o.idk=x.dataset[sd+"idk"];o.id="";renderParty(sd);return;}
     if(x=g(`[data-${sd}kind]`)){const o=NS[sd+"New"];o.kind=x.dataset[sd+"kind"];o.id="";o.taxOff="";renderParty(sd);return;}
     if(g(`[data-${sd}cancel]`)){NS[sd+"New"]=null;renderParty(sd);renderSide();$("#"+sd+"Q").focus();return;}
     if(g(`[data-${sd}save]`)){abSave(sd);return;}}
@@ -872,13 +945,16 @@ function renderNew(){
   $("#subType").innerHTML=[["packet","subPacket"],["large","subLarge"],["box","subBox"],["bulky","subBulky"]].map(o=>`<option value="${o[0]}" ${NS.sub===o[0]?"selected":""}>${t(o[1])}</option>`).join("");
   renderPieces();
   $("#dgNote").innerHTML=NS.dg==="li"?note("warn",t("dgLiNote")):NS.dg==="other"?note("bad",t("dgOtherNote")):"";
-  renderPick();renderSide();}
+  renderD12();renderPick();renderSide();}
 function nsChecks(){const emptyPc=NS.item==="doc"?null:$$("[data-pi]").find(i=>!(+i.value.replace(",",".")>0));
   const lim=NS.item==="doc"?[]:limitErrs(NS.pieces);
   return [
    {k:"ckSender",ok:!!sAddrObj(),msg:NS.sNew?"mSaveAddr":"mSenderA",el:()=>NS.sNew?$("[data-ssave]"):$("#sQ")},
    {k:"ckRcv",ok:!!rAddrObj(),msg:NS.rNew?"mSaveAddr":"mRcv",el:()=>NS.rNew?$("[data-rsave]"):$("#rQ")},
+   ...(NS.type==="rev"?[{k:"ckRetCode",ok:!!NS.retCode.trim(),msg:"mRetCode",el:()=>$("#nsRetCode")}]:[]),
    {k:"ckParcel",ok:!emptyPc,msg:"mParcel",el:()=>emptyPc},
+   {k:"ckDesc",ok:!!$("#nsDesc").value.trim(),msg:"mDesc",el:()=>$("#nsDesc")},
+   ...(NS.fragile?[{k:"ckLiab",ok:!!NS.liab,msg:"mLiab",el:()=>$("#nsLiab")}]:[]),
    {k:"ckLimits",ok:lim.length===0,bad:lim.length>0,msg:"mLimit",el:()=>$("#pieceT .in.err")},
    {k:"ckDg",ok:NS.dg!=="other",bad:NS.dg==="other",msg:"mDg",el:()=>$("#nsDg")}];}
 function nsLeave(){const s=SLOTS[NS.slot||"day"],off=nextOff(curDow(),s[2]);return off===0&&afterCut()?addWork(today,1):dAt(off);}
@@ -1282,7 +1358,7 @@ const heroLeave=()=>{const a=SADDR.find(x=>x.id==="a1");return dAt(nextOff(a.sch
 const heroEta=()=>promiseFrom(heroLeave(),"Beşiktaş","exp");
 function heroReset(){heroBooked=false;const i=SHIP.findIndex(s=>s.cn===H.cn);if(i>=0)SHIP.splice(i,1);const p=PICKS.find(x=>x.a==="a1"&&x.off===1);if(p)p.n="—";}
 function heroNS(){const n=NS0();n.svc="exp";n.sSel="a1";n.rSel="r0";n.sub="box";n.slot="day";n.pieces=HERO_PCS.map(p=>Object.assign({},p));return n;}
-function fillHero(eta){NS=heroNS();$("#nsRef").value=H.customerRef;$("#nsDesc").value=H.description;["#nsRef","#nsDesc"].forEach(s=>$(s).classList.remove("err"));$("#nsDg").value="no";if(eta)NS.etaSig=nsSig();}
+function fillHero(eta){NS=heroNS();setTimeout(syncNsx);$("#nsRef").value=H.customerRef;$("#nsDesc").value=H.description;["#nsRef","#nsDesc"].forEach(s=>$(s).classList.remove("err"));$("#nsDg").value="no";if(eta)NS.etaSig=nsSig();}
 function heroBookedData(){const sa=SADDR.find(a=>a.id==="a1"),rc=RADDR.find(a=>a.id==="r0");const kgs=HERO_PCS.map(p=>+p.kg),chs=HERO_PCS.map(pcCh);
   const d={cn:H.cn,toN:rc.n,toA:`${rc.a}, ${rc.d} / İstanbul`,toPh:rc.ph,fromN:sa.n,fromA:`${sa.a}, ${sa.d}`,ref:H.customerRef,zone:zoneFor(rc.d,rc.nbh||rc.a),kgs,chs,li:false,svc:"exp"};
   return {cn:H.cn,d,eta:heroEta(),res:{ms:312,id:"SHP-7F3A2C"},sa,rc,hero:true,slot:"day",n:kgs.length};}
