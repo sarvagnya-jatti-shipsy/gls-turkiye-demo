@@ -1,0 +1,812 @@
+<!doctype html>
+<!--
+  GLS Türkiye demo · web/emailagent.html  (chapter 1, optional: booking by email agent)
+  GLS ops dashboard · Email Bookings. ONE GLS booking mailbox (bookings@gls-tr.com) shared by every business customer.
+  The email booking agent reads each email, matches the customer account by sender domain, extracts the booking,
+  runs the checks and books it; anything it is unsure of waits for an ops user (human in the loop). Not in the customer portal.
+  Ops user on screen: Burak Demir (Kadıköy branch manager); review items are routed to the pickup branch.
+
+  STATES (#s=<key>; other params are ignored; unknown/empty -> overview)
+    overview  Mailbox overview, Mon 11 Jan 16:40: KPI tiles (today / this week: emails received, bookings created by email,
+              needs review, not a booking (routed to CS), duplicates blocked, avg time to book), breakdown by customer account
+              and by pickup branch, and the email bookings table (status tabs Booked / Needs review / Not a booking / Duplicate).
+              Moda Tekstil's 16:39 email (Elif Aydın, MT-ORD-58812) is highlighted as "Needs review".
+    email     The selected email (Elif Aydın, Moda Tekstil, 16:39, 2 boxes, ~6.4 kg, packing-list PDF) next to the agent's
+              extraction (fields with source + confidence) and checks; receiver mobile flagged for the ops user to confirm.
+              "Create booking" is the human-in-the-loop action.
+    booked    GLSTR10421 created (labels GLSTR10421-001 / -002, pickup PU-KDK-000318), auto-reply sent to Elif,
+              and the email now "Booked" in the mailbox list.
+    logs      Agent activity log: timestamped entries per email (received, classified, account matched, fields extracted,
+              checks, waiting for review, approved by Burak Demir, CN created, reply sent), filterable; Moda Tekstil thread on top.
+
+  EVENTS (parent.postMessage({gls:'event', name, via:'email'}, '*'))
+    booking.created  "Create booking" on #s=email (the screen moves itself to #s=booked).
+-->
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email Bookings</title>
+<style>
+:root{
+  --nav:#0e1a3c; --nav-2:#1b2a52; --nav-ink:#e8ecf7;
+  --bg:#f4f4f2; --panel:#fff; --line:#e6e8ec; --line-2:#d9dde4; --th:#f3f6fa;
+  --ink:#1f1f1f; --ink-2:#3d3d3d; --ink-3:#6b7080; --ink-4:#a0a4ae;
+  --blue:#1565d8; --blue-2:#0f52b8; --blue-weak:#eef5ff; --blue-line:#7eaaf0;
+  --green:#22a447; --green-bg:#e8f7ec; --green-line:#b9e3c6; --green-ink:#167a35;
+  --orange:#e8890c; --amber-bg:#fff5e6; --amber-line:#f5cf94; --amber-ink:#a35f00;
+  --red:#e0362c; --red-bg:#fdecea; --red-line:#f3bcb7;
+  --grey-pill:#8d8f95; --sun:#ffd100; --hero:#fffbe8;
+  --ai:#5b3ba8; --ai-bg:#f1ecfa; --ai-line:#b9a2e6;
+  --font:"Open Sans","Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:var(--font);font-size:13px;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;min-width:1240px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--blue);text-decoration:none}
+svg{flex:none}
+.mono{font-family:var(--mono);font-size:.94em}
+
+/* ---------- top bar (Shipsy ops portal) ---------- */
+.topbar{height:54px;background:var(--nav);color:#fff;display:flex;align-items:center;gap:10px;padding:0 14px 0 12px;position:sticky;top:0;z-index:20}
+.gls-chip{background:var(--sun);color:#0a1c6b;font-weight:800;font-size:12.5px;letter-spacing:.02em;border-radius:4px;padding:3px 6px;line-height:1.1;flex:none}
+.hamb{background:none;border:0;color:#fff;padding:4px;display:grid;place-items:center}
+.tb-title{font-size:15.5px;font-weight:500;white-space:nowrap;margin-right:auto;padding-left:2px}
+.tb-grp{display:flex;align-items:stretch;height:34px;border-radius:2px;overflow:hidden;flex:none}
+.tb-grp>*{display:flex;align-items:center;gap:8px;padding:0 11px;font-size:12.5px;white-space:nowrap;border:0;color:#fff}
+.tb-dd{background:var(--nav-2)}
+.tb-sel{background:#24345e;cursor:pointer}
+.tb-sel .k{background:var(--nav-2);align-self:stretch;display:flex;align-items:center;padding:0 10px;margin-left:-11px}
+.tb-sel .v{overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.tb-date{background:#24345e;gap:12px}
+.tb-ic{display:flex;align-items:center;gap:12px;margin-left:4px;flex:none}
+.tb-ic .bell{position:relative;display:grid}
+.tb-ic .bell b{position:absolute;top:-8px;right:-9px;background:var(--blue);color:#fff;font-size:10px;font-weight:600;border-radius:9px;min-width:17px;height:17px;display:grid;place-items:center;padding:0 4px;border:1.5px solid var(--nav)}
+.ava{width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600}
+.dd-menu{position:absolute;top:50px;background:#fff;color:var(--ink);border-radius:4px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:4px 0;min-width:260px;z-index:40}
+.dd-menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 14px;font-size:13px}
+.dd-menu button:hover{background:#f2f6fd}
+.dd-menu button.on{background:#e8f1ff;font-weight:600}
+.dd-menu small{color:var(--ink-3);margin-left:6px}
+
+/* ---------- page tabs ---------- */
+.ptabs{display:flex;align-items:center;background:#fff;padding:0 14px;border-bottom:1px solid var(--line);height:44px}
+.ptab{background:none;border:0;height:44px;padding:0 16px;font-size:13px;color:var(--ink-2);border-bottom:2px solid transparent;display:flex;align-items:center;gap:7px}
+.ptab.on{color:var(--blue);border-bottom-color:var(--blue);font-weight:600}
+.ptab .pill{background:var(--orange);color:#fff;font-size:10.5px;font-weight:600;border-radius:10px;min-width:18px;height:17px;display:inline-grid;place-items:center;padding:0 6px}
+.mbx{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink-3)}
+.live{display:inline-flex;align-items:center;gap:6px;background:var(--green-bg);border:1px solid var(--green-line);color:var(--green-ink);border-radius:10px;padding:1px 9px;font-size:11.5px;font-weight:600}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;box-shadow:0 0 0 3px rgba(34,164,71,.18)}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:3px;overflow:hidden;background:#fff}
+.seg button{background:#fff;border:0;padding:0 12px;height:26px;font-size:12px;color:var(--ink-2);border-right:1px solid var(--line-2)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--blue-weak);color:var(--blue);font-weight:600}
+
+/* ---------- overview ---------- */
+.wrap{padding:12px 10px 24px}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.kt{background:#fff;border:1px solid var(--line);border-radius:4px;padding:10px 14px 10px;position:relative;overflow:hidden;cursor:default}
+.kt[data-tab]{cursor:pointer}
+.kt[data-tab]:hover{border-color:var(--blue-line)}
+.kt small{display:block;font-size:11.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kt b{display:block;font-size:24px;font-weight:700;line-height:1.25;margin-top:2px}
+.kt b em{font-style:normal;font-size:12px;font-weight:600;color:var(--ink-3);margin-left:4px}
+.kt span{display:block;font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kt::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c,transparent)}
+.kt.blue{--c:var(--blue)}.kt.green{--c:var(--green)}.kt.amber{--c:var(--orange)}.kt.grey{--c:#b5b9c2}.kt.red{--c:var(--red)}.kt.ai{--c:var(--ai)}
+.kt.amber b{color:var(--amber-ink)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:10px;align-items:start}
+.card{background:#fff;border:1px solid var(--line);border-radius:4px}
+.card-h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13px;font-weight:600}
+.card-h .sp{flex:1}
+.card-h small{font-weight:400;color:var(--ink-3);font-size:11.5px}
+.stabs{display:flex;gap:2px;padding:0 8px;border-bottom:1px solid var(--line)}
+.stab{background:none;border:0;padding:11px 12px 9px;display:flex;align-items:center;gap:8px;white-space:nowrap;color:var(--ink-2);font-size:13px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.stab .pill{background:var(--grey-pill);color:#fff;font-size:10.5px;font-weight:600;border-radius:10px;min-width:20px;height:18px;display:inline-grid;place-items:center;padding:0 6px}
+.stab.on{color:var(--blue);border-bottom-color:var(--blue)}
+.stab.on .pill{background:var(--blue)}
+.stab:hover{color:var(--blue)}
+.stab.rv .pill{background:var(--orange)}
+.acts{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line-2)}
+.fin{border:1px solid var(--line-2);border-radius:2px;height:27px;padding:0 8px;font-size:12px;width:230px;outline:0}
+.fin:focus{border-color:var(--blue)}
+.fdd{background:none;border:0;display:flex;align-items:center;gap:7px;font-size:12.5px;padding:0 4px}
+.freset{color:var(--red);background:none;border:0;font-size:12.5px;padding:0 4px}
+.ob{background:var(--blue-weak);border:1px solid var(--blue-line);color:var(--blue);border-radius:3px;height:28px;padding:0 12px;font-size:12px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.ob:hover{background:#dfeaff}
+.ob.sm{height:24px;padding:0 9px;font-size:11.5px}
+.ob.amber{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:600}
+.ob.amber:hover{background:#d27a05}
+.pager{display:flex;align-items:center;gap:6px;margin-left:auto;color:var(--ink-4);font-size:12px}
+.pager .cur{color:var(--blue);padding:0 3px}
+.pager .pg{color:var(--ink-2);padding:0 3px}
+.sq{border:1px solid var(--blue-line);border-radius:3px;height:28px;width:30px;display:grid;place-items:center;color:var(--blue);background:#fff}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th{background:var(--th);font-size:12px;font-weight:600;text-align:left;padding:0 10px;height:33px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid #e9edf2}
+th:last-child{border-right:0}
+td{font-size:12px;padding:0 10px;height:33px;vertical-align:middle;border-bottom:1px solid #eef0f3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
+td .sub{color:var(--ink-3);font-size:11px}
+tr.r{cursor:pointer}
+tr.r:hover td{background:#f7f9fc}
+tr.hero td{background:var(--hero)}
+tr.hero td:first-child{box-shadow:inset 3px 0 0 var(--sun)}
+tr.hero:hover td{background:#fff6d1}
+tr.just td{animation:just 1.6s ease 1}
+@keyframes just{0%,40%{background:#dff3e4}}
+.two{display:flex;flex-direction:column;justify-content:center;line-height:1.3;height:100%}
+.two .sub{overflow:hidden;text-overflow:ellipsis}
+td.tl{height:40px}
+.clip{color:var(--ink-3);margin-right:4px;vertical-align:-2px}
+.cn-link{color:var(--blue)}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:10px;padding:0 8px;font-size:11.5px;font-weight:600;height:20px;border:1px solid;white-space:nowrap}
+.chip i{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+.chip.booked{background:var(--green-bg);border-color:var(--green-line);color:var(--green-ink)}
+.chip.review{background:var(--amber-bg);border-color:var(--amber-line);color:var(--amber-ink)}
+.chip.not{background:#f1f2f4;border-color:#dcdfe4;color:#5d626e}
+.chip.dup{background:var(--red-bg);border-color:var(--red-line);color:#b3261e}
+.chip.ai{background:var(--ai-bg);border-color:#ddd0f5;color:var(--ai)}
+.chip.info{background:var(--blue-weak);border-color:#cfe0fb;color:var(--blue)}
+.auto{font-size:10.5px;color:var(--ink-3);margin-left:6px}
+.bars{padding:6px 14px 12px}
+.bar-r{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:2px 10px;align-items:center;padding:5px 0}
+.bar-r .nm{font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-r .nm small{color:var(--ink-4);margin-left:4px;font-size:10.5px}
+.bar-r .n{font-size:12px;text-align:right;font-weight:600}
+.bar-r .n small{font-weight:400;color:var(--ink-4)}
+.bar-t{grid-column:1/-1;height:6px;background:#eef0f3;border-radius:3px;overflow:hidden;display:flex}
+.bar-t i{display:block;height:100%}
+.bar-t i.b{background:var(--green)}.bar-t i.v{background:var(--orange)}.bar-t i.x{background:#b5b9c2}.bar-t i.d{background:var(--red)}
+.bar-r.hero .nm{font-weight:600;color:var(--ink)}
+.legend{display:flex;gap:12px;padding:8px 14px 0;font-size:11px;color:var(--ink-3);flex-wrap:wrap}
+.legend i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:5px;vertical-align:0}
+.side{display:flex;flex-direction:column;gap:10px}
+.agent-card{padding:10px 14px 12px;font-size:12px;color:var(--ink-2)}
+.agent-card .kv{display:grid;grid-template-columns:118px minmax(0,1fr);gap:5px 10px}
+.agent-card .kv span{color:var(--ink-3)}
+
+/* ---------- email detail ---------- */
+.dv-h{display:flex;align-items:center;gap:10px;padding:12px 16px 4px}
+.dv-h .back{background:none;border:0;padding:2px;display:grid}
+.dv-h h2{font-size:14.5px;font-weight:600;margin:0}
+.dv-h .sp{flex:1}
+.pb{background:var(--blue);color:#fff;border:0;border-radius:3px;height:32px;padding:0 16px;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.pb:hover{background:var(--blue-2)}
+.pb:disabled{opacity:.75;cursor:default}
+.sb{background:#fff;color:var(--ink-2);border:1px solid var(--line-2);border-radius:3px;height:32px;padding:0 14px;font-size:12.5px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.sb:hover{border-color:var(--blue-line);color:var(--blue)}
+.hcard{margin:6px 10px 0;background:#fff;border-radius:4px;box-shadow:0 1px 6px rgba(0,0,0,.12);display:flex;padding:12px 18px 13px;overflow:hidden}
+.hf{padding-right:26px;min-width:0}
+.hf small{display:block;font-size:10px;color:var(--ink-3);white-space:nowrap;margin-bottom:2px}
+.hf b{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.hf b .sub{font-weight:400;color:var(--ink-3);font-size:11.5px}
+.cks{margin:10px 10px 0;background:#fff;border:1px solid var(--line);border-radius:4px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:9px 14px}
+.cks h4{margin:0;font-size:12px;font-weight:600;color:var(--ink-3);display:flex;align-items:center;gap:6px}
+.ck{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);white-space:nowrap}
+.ck i{width:15px;height:15px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:9.5px;font-weight:700;color:#fff;background:#52c41a;flex:none}
+.ck.w i{background:var(--orange)}
+.ck.w{color:var(--amber-ink);font-weight:600}
+.xp{display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);gap:10px;margin:10px 10px 0;align-items:start}
+.mail{padding:14px 18px 16px}
+.mail-h{display:flex;gap:11px;align-items:flex-start}
+.mail-h .av{width:32px;height:32px;border-radius:50%;background:#e8edf8;color:#13289f;display:grid;place-items:center;font-weight:700;font-size:11.5px;flex:none}
+.mail-h h3{margin:0 0 2px;font-size:14px;font-weight:600}
+.mail-meta{font-size:12px;color:var(--ink-3);line-height:1.55}
+.mail-meta b{color:var(--ink-2);font-weight:600}
+.mail-body{font-size:13px;line-height:1.62;color:var(--ink-2);white-space:pre-line;margin-top:12px}
+.att{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line-2);border-radius:4px;padding:6px 11px;font-size:12px;background:#fff;margin-top:12px}
+.att .pdf{font-size:9.5px;font-weight:700;color:#fff;background:var(--red);border-radius:2px;padding:1px 4px}
+.att small{color:var(--ink-3)}
+.pl{margin-top:10px;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.pl th,.pl td{height:27px;font-size:11.5px}
+mark.hl{background:var(--ai-bg);color:inherit;border-bottom:1.5px solid var(--ai-line);padding:0 1px;border-radius:2px;transition:background .15s}
+mark.hl.on{background:#dccdf7}
+mark.hl sup{font:700 9px var(--mono);color:var(--ai);margin-left:1px}
+.xg{font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--ink-3);padding:8px 14px 4px;background:#f6f7f9;border-top:1px solid var(--line)}
+.xf{display:grid;grid-template-columns:22px 112px minmax(0,1fr) 168px 38px;align-items:center;gap:0 10px;padding:6px 14px;border-top:1px solid #eef0f3;font-size:12.5px;min-height:33px}
+.xf .k{font:700 10px/16px var(--mono);color:var(--ai);background:var(--ai-bg);border-radius:2px;text-align:center}
+.xf .k.none{background:#f1f2f4;color:var(--ink-4)}
+.xf .lb{font-size:11.5px;color:var(--ink-3)}
+.xf .v{font-weight:600;min-width:0;line-height:1.35}
+.xf .v small{font-weight:400;color:var(--ink-3)}
+.xf .src{font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xf .cf{font:11px var(--mono);text-align:right;color:var(--green-ink)}
+.xf.flag{background:var(--amber-bg);box-shadow:inset 3px 0 0 var(--orange)}
+.xf.flag .cf{color:var(--amber-ink);font-family:var(--font);font-weight:600}
+.xf.ok2{background:#f3fbf5}
+.flash{animation:flash 1s ease 2}
+@keyframes flash{50%{background:#ffe2b0}}
+.actbar{position:sticky;bottom:0;z-index:15;margin-top:10px;background:#fff;border-top:1px solid var(--line-2);box-shadow:0 -4px 14px rgba(0,0,0,.06);display:flex;align-items:center;gap:22px;padding:9px 16px}
+.actbar .s small{display:block;font-size:10.5px;color:var(--ink-3)}
+.actbar .s b{font-size:12.5px;font-weight:600}
+.actbar .sp{flex:1}
+.actbar .hint{font-size:12px;font-weight:600}
+.spin{width:13px;height:13px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;display:inline-block;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ---------- booked ---------- */
+.okbar{margin:8px 10px 0;background:var(--green-bg);border:1px solid var(--green-line);border-radius:4px;display:flex;align-items:center;gap:12px;padding:10px 16px;font-size:12.5px;color:#1d5e30}
+.okbar b{color:#0f4a22}
+.okbar .sp{flex:1}
+.bk{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:10px;margin:10px 10px 0;align-items:start}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;padding:6px 14px 10px}
+.fv{padding:6px 0 5px}
+.fv small{display:block;font-size:10.5px;color:var(--ink-3);margin-bottom:2px}
+.fv b{display:block;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.labels{display:flex;gap:10px;padding:4px 14px 14px}
+.lbl{flex:1;border:1px solid #c9cdd6;border-radius:3px;padding:8px 10px;font-size:10.5px;background:#fff}
+.lbl .t{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.lbl .t .gls-chip{font-size:10px;padding:2px 4px}
+.lbl .bc{height:30px;background:repeating-linear-gradient(90deg,#111 0 2px,#fff 2px 3px,#111 3px 4px,#fff 4px 6px,#111 6px 9px,#fff 9px 10px,#111 10px 11px,#fff 11px 13px);margin:3px 0}
+.lbl .id{font-family:var(--mono);font-weight:700;font-size:11px;text-align:center}
+.lbl .sub{color:var(--ink-3);font-size:10px}
+.tlog{padding:4px 14px 12px}
+.tlog div{display:grid;grid-template-columns:58px minmax(0,1fr);gap:8px;padding:3px 0;font-size:12px;color:var(--ink-2)}
+.tlog span{font:11px var(--mono);color:var(--ink-3);padding-top:1px}
+.tlog b{font-weight:600}
+.tlog .who{color:var(--blue);font-weight:600}
+
+/* ---------- logs ---------- */
+.lfil{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line-2);flex-wrap:wrap}
+.fchip{background:#fff;border:1px solid var(--line-2);border-radius:14px;height:26px;padding:0 11px;font-size:12px;color:var(--ink-2);display:inline-flex;align-items:center;gap:6px}
+.fchip.on{background:var(--blue-weak);border-color:var(--blue-line);color:var(--blue);font-weight:600}
+.fchip .x{font-weight:700;margin-left:2px}
+.fchip small{color:var(--ink-4);font-weight:400}
+.lsep{width:1px;height:20px;background:var(--line-2);margin:0 4px}
+.ev{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink)}
+.ev i{width:8px;height:8px;border-radius:50%;display:inline-block;background:#b5b9c2}
+.ev.recv i{background:#6b7fa8}.ev.cls i{background:var(--ai)}.ev.acct i{background:#2f7fd8}.ev.ext i{background:var(--ai)}
+.ev.chk i{background:#52c41a}.ev.rev i{background:var(--orange)}.ev.ops i{background:var(--blue)}.ev.cn i{background:var(--green)}
+.ev.reply i{background:#16a2b8}.ev.cs i{background:#8d8f95}.ev.dup i{background:var(--red)}
+.byop{color:var(--blue);font-weight:600}
+.th-link{color:var(--blue);cursor:pointer}
+.th-link:hover{text-decoration:underline}
+.res{font-size:11.5px}
+.tscroll{max-height:calc(100vh - 210px);overflow:auto}
+.tscroll thead th{position:sticky;top:0;z-index:2}
+
+/* ---------- overlays ---------- */
+.msg{position:fixed;top:66px;left:50%;transform:translateX(-50%);background:#fff;border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.16);padding:9px 16px;font-size:13px;display:flex;align-items:center;gap:9px;z-index:90;animation:mi .18s ease-out}
+@keyframes mi{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:80}
+.modal{background:#fff;border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.3);width:500px;max-width:calc(100% - 40px)}
+.modal-h{display:flex;align-items:center;padding:13px 18px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px}
+.modal-h button{margin-left:auto;background:none;border:0;font-size:18px;color:var(--ink-3)}
+.modal-b{padding:16px 18px;font-size:12.5px;color:var(--ink-2);line-height:1.55}
+.modal-f{display:flex;justify-content:flex-end;gap:8px;padding:10px 18px 14px}
+.chat{position:fixed;right:22px;bottom:22px;width:44px;height:44px;border-radius:50%;background:var(--blue);display:grid;place-items:center;box-shadow:0 4px 12px rgba(21,101,216,.35);z-index:10;border:0}
+body.has-bar .chat{display:none}
+
+@media (max-width:1380px){
+  .tb-sel .v{max-width:150px}
+  .tb-dd.dtype{display:none}
+  .grid{grid-template-columns:minmax(0,1fr) 286px}
+  .kt b{font-size:22px}
+  .stab{padding:11px 9px 9px}
+  .xf{grid-template-columns:22px 100px minmax(0,1fr) 140px 36px}
+  .bk{grid-template-columns:minmax(0,1fr) 360px}
+  .fin{width:180px}
+  .hf{padding-right:18px}
+  .col-subj{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="ovl"></div>
+<button class="chat" aria-label="Help chat"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="1.6"><path d="M4 4h12v9H8l-4 3z" stroke-linejoin="round"/></svg></button>
+
+<script src="../shared/data.js"></script>
+<script>
+(function () {
+"use strict";
+var D = window.DEMO, H = D.hero, P = D.people, SH = P.shipper, CG = P.consignee;
+var $ = function (s, el) { return (el || document).querySelector(s); };
+var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+
+/* ---------------- icons ---------------- */
+var IC = {
+  menu: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg>',
+  down: '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>',
+  cal: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3" width="12" height="11" rx="1"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3"/></svg>',
+  help: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.3"/><path d="M6.2 6.2a1.9 1.9 0 0 1 3.6.6c0 1.3-1.8 1.6-1.8 2.7M8 11.6h.01" stroke-linecap="round"/></svg>',
+  bell: '<svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.2 1.5H2.8zM6.5 14h3" stroke-linejoin="round"/></svg>',
+  mail: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.8" y="3.2" width="12.4" height="9.6" rx="1"/><path d="m2.2 4 5.8 4.6L13.8 4" stroke-linejoin="round"/></svg>',
+  clip: '<svg class="clip" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M13 7.5 8 12.5a3.2 3.2 0 0 1-4.5-4.5l5.3-5.3a2.1 2.1 0 0 1 3 3L6.5 11a1 1 0 0 1-1.5-1.5L10 4.5"/></svg>',
+  refresh: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  dl: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 2v8M4.5 6.8 8 10.3l3.5-3.5M2.5 13.5h11"/></svg>',
+  back: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10H4M9 5l-5 5 5 5"/></svg>',
+  ok: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="#52c41a"/><path d="M4.8 8.2l2.2 2.1 4.2-4.4" fill="none" stroke="#fff" stroke-width="1.6"/></svg>',
+  info: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="#1565d8"/><path d="M8 7v4.2M8 4.6h.01" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  warn: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="#e8890c"/><path d="M8 4.4v4.6M8 11.4h.01" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  spark: '<svg width="12" height="12" viewBox="0 0 16 16" fill="#6e4bc2"><path d="M8 0l1.7 6.3L16 8l-6.3 1.7L8 16l-1.7-6.3L0 8l6.3-1.7z"/></svg>'
+};
+
+/* ---------------- people + mailbox ---------------- */
+var OPS = (function () { var m = /^(.*?)\s*\((.*)\)$/.exec(P.plannerKDK || ""); return { name: m ? m[1] : "Burak Demir", role: m ? m[2] : "Kadıköy branch manager" }; })();
+var MB = "bookings@gls-tr.com";
+var HERO_ID = "EM-0111-046";
+var ELIF = { name: SH.contact, addr: "elif.aydin@modatekstil.com.tr" };
+var SUBJ = "Pickup tomorrow – order " + H.customerRef;
+var PDF = H.customerRef + "_packing-list.pdf";
+var RC_PHONE = CG.phone;
+var BR = { KDK: "Kadıköy", UMR: "Ümraniye", ATS: "Ataşehir", BSK: "Beşiktaş", SSL: "Şişli" };
+var BRC = { KDK: "KADIKOY", UMR: "UMRANIYE", ATS: "ATASEHIR", BSK: "BESIKTAS", SSL: "SISLI" };
+
+/* customer accounts (code, name, domain) */
+var ACC = {
+  moda:  { code: SH.customerCode, name: SH.name, dom: "modatekstil.com.tr" },
+  mrt:   { code: "CUST_MARMARATEKSTIL", name: "Marmara Tekstil Ltd.", dom: "marmaratekstil.com.tr" },
+  ege:   { code: "CUST_EGEKOZMETIK", name: "Ege Kozmetik Ltd. Şti.", dom: "egekozmetik.com.tr" },
+  anm:   { code: "CUST_ANADOLUMEDIKAL", name: "Anadolu Medikal A.Ş.", dom: "anadolumedikal.com.tr" },
+  bop:   { code: "CUST_BOSPHORUSOPTIK", name: "Bosphorus Optik", dom: "bosphorusoptik.com" },
+  kkb:   { code: "CUST_KADIKOYKITABEVI", name: "Kadıköy Kitabevi Ltd.", dom: "kadikoykitabevi.com" },
+  atl:   { code: "CUST_ATLASYEDEKPARCA", name: "Atlas Yedek Parça A.Ş.", dom: "atlasyp.com.tr" },
+  lal:   { code: "CUST_LALECICEK", name: "Lale Çiçekçilik", dom: "lalecicek.com" },
+  none:  { code: "", name: "No account", dom: "" }
+};
+
+/* ---------------- mailbox: today's emails (newest first; 15 of 46 on page 1) ---------------- */
+/* st: booked | review | not | dup */
+var EMAILS = [
+  { id: HERO_ID, t: "16:39", who: ELIF.name, from: ELIF.addr, acc: "moda", subj: SUBJ, br: "KDK", st: "review", why: "Receiver mobile not in email", att: true, hero: true },
+  { id: "EM-0111-045", t: "16:31", who: "Ozan Kaplan", from: "siparis@marmaratekstil.com.tr", acc: "mrt", subj: "Gönderi talebi – 3 koli, Şişli mağaza", br: "SSL", st: "booked", cn: "GLSTR10437", cnN: 1, auto: true, att: true },
+  { id: "EM-0111-044", t: "16:22", who: "Nur Demirel", from: "lojistik@egekozmetik.com.tr", acc: "ege", subj: "Re: Pickup tomorrow – EK-2291", br: "ATS", st: "dup", why: "Same ref EK-2291 as GLSTR10429" },
+  { id: "EM-0111-043", t: "16:15", who: "Muhasebe", from: "muhasebe@atlasyp.com.tr", acc: "atl", subj: "Fatura itirazı – Aralık", br: "", st: "not", why: "Invoice query → CS-88412" },
+  { id: "EM-0111-042", t: "16:02", who: "Selim Yurt", from: "selim@bosphorusoptik.com", acc: "bop", subj: "Kargo – 1 paket, Nispetiye Cad.", br: "BSK", st: "booked", cn: "GLSTR10438", cnN: 1, auto: true },
+  { id: "EM-0111-041", t: "15:48", who: "Hande Er", from: "hande.er@anadolumedikal.com.tr", acc: "anm", subj: "Acil: 2 koli Ümraniye depo", br: "UMR", st: "review", why: "Pickup address “Depo 3” not found" },
+  { id: "EM-0111-040", t: "15:30", who: "Kerem Tunç", from: "kerem.tunc@modatekstil.com.tr", acc: "moda", subj: "Return pickup, Bağdat Cad. store", br: "KDK", st: "booked", cn: "GLSTR10439", cnN: 1, auto: false, by: OPS.name },
+  { id: "EM-0111-039", t: "15:12", who: "Lale Çiçekçilik", from: "info@lalecicek.com", acc: "lal", subj: "Teşekkürler!", br: "", st: "not", why: "Thank-you note · no action" },
+  { id: "EM-0111-038", t: "14:55", who: "Ozan Kaplan", from: "siparis@marmaratekstil.com.tr", acc: "mrt", subj: "2 koli – Halaskargazi Cad. şube", br: "SSL", st: "booked", cn: "GLSTR10440", cnN: 2, auto: true, att: true },
+  { id: "EM-0111-037", t: "14:40", who: "ahmet.k1984", from: "ahmet.k1984@gmail.com", acc: "none", subj: "kargom nerede?", br: "", st: "not", why: "Tracking question → CS-88409" },
+  { id: "EM-0111-036", t: "14:21", who: "Defne Uslu", from: "defne@kadikoykitabevi.com", acc: "kkb", subj: "Kitap siparişi – 4 paket", br: "KDK", st: "booked", cn: "GLSTR10442", cnN: 4, auto: true },
+  { id: "EM-0111-035", t: "13:58", who: "Nur Demirel", from: "lojistik@egekozmetik.com.tr", acc: "ege", subj: "Pickup – EK-2297, Ataşehir depo", br: "ATS", st: "review", why: "Weight missing for 1 of 3 boxes", att: true },
+  { id: "EM-0111-034", t: "13:40", who: "Selim Yurt", from: "selim@bosphorusoptik.com", acc: "bop", subj: "Gözlük çerçeveleri – 2 kutu", br: "BSK", st: "booked", cn: "GLSTR10446", cnN: 1, auto: true },
+  { id: "EM-0111-033", t: "13:12", who: "Hande Er", from: "hande.er@anadolumedikal.com.tr", acc: "anm", subj: "Numune gönderimi – 1 koli", br: "UMR", st: "booked", cn: "GLSTR10447", cnN: 1, auto: true },
+  { id: "EM-0111-032", t: "11:02", who: ELIF.name, from: ELIF.addr, acc: "moda", subj: "2 parcels to Ataşehir – MT-ORD-58790", br: "KDK", st: "booked", cn: "GLSTR10448", cnN: 2, auto: true, att: true }
+];
+
+/* KPI numbers (today / this week). Consistent: received = booked + review + not + dup. */
+var KPI = {
+  today: { recv: 46, booked: 34, cns: 41, review: 3, not: 7, dup: 2, avg: "1m 52s", avgSub: "auto 34 s · with review 6m 05s", recvSub: "+6 in the last hour" },
+  week:  { recv: 214, booked: 162, cns: 197, review: 3, not: 38, dup: 11, avg: "1m 48s", avgSub: "auto 31 s · with review 5m 40s", recvSub: "Mon 11 Jan → today" }
+};
+/* by customer account (today): [acc, emails, booked, review, not, dup] */
+var BY_ACC = [["mrt", 9, 9, 0, 0, 0], ["ege", 7, 4, 1, 0, 2], ["moda", 6, 5, 1, 0, 0], ["anm", 6, 5, 1, 0, 0], ["bop", 5, 5, 0, 0, 0], ["kkb", 4, 4, 0, 0, 0], ["atl", 3, 2, 0, 1, 0], ["lal", 1, 0, 0, 1, 0], ["none", 5, 0, 0, 5, 0]];
+/* by pickup branch (today, booking emails only): [branch, booked, review] */
+var BY_BR = [["KDK", 10, 1], ["SSL", 9, 0], ["ATS", 5, 1], ["UMR", 5, 1], ["BSK", 5, 0]];
+
+/* ---------------- agent log (per email thread) ---------------- */
+/* [time, type, event, detail, by, result] ; type keys: recv cls acct ext chk rev ops cn reply cs dup */
+function heroThread(booked) {
+  var e = [
+    ["16:39:12", "recv", "Email received", "“" + SUBJ + "” · 1 attachment (" + PDF + ", 84 KB)", "Agent", "info"],
+    ["16:39:14", "cls", "Classified", "Booking request · 1 shipment · confidence 98%", "Agent", "info"],
+    ["16:39:15", "acct", "Account matched", "Sender domain @" + ACC.moda.dom + " → " + ACC.moda.code + " (" + ACC.moda.name + ")", "Agent", "ok"],
+    ["16:39:48", "ext", "Fields extracted", "15 fields from email + packing list · 1 below threshold (receiver mobile)", "Agent", "info"],
+    ["16:39:51", "chk", "Checks passed", "Serviceable 34710 → 34353 " + H.service + " · next day, before 18:00 cut-off · addresses validated · no duplicate for " + H.customerRef, "Agent", "ok"],
+    ["16:40:02", "rev", "Waiting for review", "Receiver mobile not in email · address book " + RC_PHONE + " · routed to Kadıköy branch", "Agent", "review"]
+  ];
+  if (booked) e = e.concat([
+    ["16:41:30", "ops", "Field confirmed", "Receiver mobile " + RC_PHONE + " (address book)", OPS.name, "ok"],
+    ["16:41:36", "ops", "Approved", "Create booking", OPS.name, "ok"],
+    ["16:42:05", "cn", "CN created", H.cn + " · 2 labels " + H.pieceIds.join(" / ") + " · pickup " + H.pickupTask + " (Tue 12 Jan)", "Agent", "booked"],
+    ["16:42:07", "reply", "Reply sent", "To " + ELIF.addr + " · tracking " + H.cn + " + " + H.cn + "_labels.pdf", "Agent", "ok"]
+  ]);
+  return e;
+}
+var OTHER_THREADS = {
+  "EM-0111-045": [
+    ["16:31:04", "recv", "Email received", "“Gönderi talebi – 3 koli, Şişli mağaza” · 1 attachment", "Agent", "info"],
+    ["16:31:06", "cls", "Classified", "Booking request · 1 shipment · confidence 97%", "Agent", "info"],
+    ["16:31:06", "acct", "Account matched", "@marmaratekstil.com.tr → CUST_MARMARATEKSTIL", "Agent", "ok"],
+    ["16:31:31", "ext", "Fields extracted", "14 fields · all above threshold", "Agent", "info"],
+    ["16:31:33", "chk", "Checks passed", "Serviceable 34360 → 34394 EXPRESS · next day · no duplicate", "Agent", "ok"],
+    ["16:31:36", "cn", "CN created (auto)", "GLSTR10437 · 3 pieces · pickup PU-SSL-000204", "Agent", "booked"],
+    ["16:31:38", "reply", "Reply sent", "To siparis@marmaratekstil.com.tr · tracking GLSTR10437", "Agent", "ok"]
+  ],
+  "EM-0111-044": [
+    ["16:22:40", "recv", "Email received", "“Re: Pickup tomorrow – EK-2291”", "Agent", "info"],
+    ["16:22:42", "cls", "Classified", "Booking request (reply in thread) · confidence 91%", "Agent", "info"],
+    ["16:22:42", "acct", "Account matched", "@egekozmetik.com.tr → CUST_EGEKOZMETIK", "Agent", "ok"],
+    ["16:22:58", "dup", "Duplicate blocked", "Ref EK-2291 already booked as GLSTR10429 (10:47) · no new CN", "Agent", "dup"],
+    ["16:23:00", "reply", "Reply sent", "To lojistik@egekozmetik.com.tr · “already booked, tracking GLSTR10429”", "Agent", "ok"]
+  ],
+  "EM-0111-043": [
+    ["16:15:20", "recv", "Email received", "“Fatura itirazı – Aralık”", "Agent", "info"],
+    ["16:15:22", "cls", "Classified", "Not a booking · invoice query · confidence 99%", "Agent", "info"],
+    ["16:15:22", "acct", "Account matched", "@atlasyp.com.tr → CUST_ATLASYEDEKPARCA", "Agent", "ok"],
+    ["16:15:24", "cs", "Routed to CS", "Customer service queue · ticket CS-88412", "Agent", "not"]
+  ],
+  "EM-0111-042": [
+    ["16:02:11", "recv", "Email received", "“Kargo – 1 paket, Nispetiye Cad.”", "Agent", "info"],
+    ["16:02:13", "cls", "Classified", "Booking request · 1 shipment · confidence 98%", "Agent", "info"],
+    ["16:02:13", "acct", "Account matched", "@bosphorusoptik.com → CUST_BOSPHORUSOPTIK", "Agent", "ok"],
+    ["16:02:29", "ext", "Fields extracted", "13 fields · all above threshold", "Agent", "info"],
+    ["16:02:30", "chk", "Checks passed", "Serviceable 34337 → 34337 EXPRESS · next day · no duplicate", "Agent", "ok"],
+    ["16:02:33", "cn", "CN created (auto)", "GLSTR10438 · 1 piece · pickup PU-BSK-000112", "Agent", "booked"],
+    ["16:02:35", "reply", "Reply sent", "To selim@bosphorusoptik.com · tracking GLSTR10438", "Agent", "ok"]
+  ],
+  "EM-0111-041": [
+    ["15:48:02", "recv", "Email received", "“Acil: 2 koli Ümraniye depo”", "Agent", "info"],
+    ["15:48:04", "cls", "Classified", "Booking request · 1 shipment · confidence 95%", "Agent", "info"],
+    ["15:48:04", "acct", "Account matched", "@anadolumedikal.com.tr → CUST_ANADOLUMEDIKAL", "Agent", "ok"],
+    ["15:48:22", "ext", "Fields extracted", "12 fields · 1 below threshold (pickup address)", "Agent", "info"],
+    ["15:48:25", "rev", "Waiting for review", "Pickup address “Depo 3” not in saved addresses · routed to Ümraniye branch", "Agent", "review"]
+  ],
+  "EM-0111-040": [
+    ["15:30:10", "recv", "Email received", "“Return pickup, Bağdat Cad. store”", "Agent", "info"],
+    ["15:30:12", "acct", "Account matched", "@modatekstil.com.tr → " + SH.customerCode, "Agent", "ok"],
+    ["15:30:31", "rev", "Waiting for review", "Return pickup · receiver = sender address, confirm", "Agent", "review"],
+    ["15:33:02", "ops", "Approved", "Create booking", OPS.name, "ok"],
+    ["15:33:05", "cn", "CN created", "GLSTR10439 · 1 piece · pickup PU-KDK-000316", "Agent", "booked"],
+    ["15:33:07", "reply", "Reply sent", "To kerem.tunc@modatekstil.com.tr · tracking GLSTR10439", "Agent", "ok"]
+  ],
+  "EM-0111-039": [
+    ["15:12:44", "recv", "Email received", "“Teşekkürler!”", "Agent", "info"],
+    ["15:12:45", "cls", "Classified", "Not a booking · thank-you note · confidence 99%", "Agent", "info"],
+    ["15:12:46", "cs", "Routed to CS", "Archived · no action needed", "Agent", "not"]
+  ],
+  "EM-0111-037": [
+    ["14:40:03", "recv", "Email received", "“kargom nerede?”", "Agent", "info"],
+    ["14:40:05", "cls", "Classified", "Not a booking · tracking question · confidence 97%", "Agent", "info"],
+    ["14:40:05", "acct", "No account", "Sender gmail.com not linked to a customer account", "Agent", "warn"],
+    ["14:40:06", "cs", "Routed to CS", "Customer service queue · ticket CS-88409", "Agent", "not"]
+  ]
+};
+var EV_TYPES = [["all", "All events"], ["recv", "Received"], ["cls", "Classified"], ["ext", "Extracted"], ["chk", "Checks"], ["rev", "Review"], ["ops", "Ops actions"], ["cn", "CN created"], ["reply", "Reply sent"], ["cs", "Routed / blocked"]];
+
+/* ---------------- state ---------------- */
+var VALID = ["overview", "email", "booked", "logs"];
+var S = { s: null, booked: false, phoneOk: false, period: "today", tab: "all", q: "", br: "", lq: "", ltype: "all", lactor: "all", lthread: "", just: false };
+function hashState() { var s = new URLSearchParams((location.hash || "").replace(/^#/, "")).get("s") || ""; return VALID.indexOf(s) >= 0 ? s : "overview"; }
+function nav(s) { S.s = s; if (hashState() !== s || !/[#&]s=/.test(location.hash)) location.hash = "s=" + s; render(); }
+function emit(name, extra) { if (parent === window) return; try { parent.postMessage(Object.assign({ gls: "event", name: name }, extra || {}), "*"); } catch (e) {} }
+
+function emails() {
+  return EMAILS.map(function (e) {
+    if (e.hero && S.booked) return Object.assign({}, e, { st: "booked", cn: H.cn, cnN: 1, auto: false, by: OPS.name, why: "" });
+    return e;
+  });
+}
+function kpi() {
+  var k = Object.assign({}, KPI[S.period]);
+  if (S.booked) { k.booked += 1; k.review -= 1; k.cns += 1; }
+  return k;
+}
+
+/* ---------------- shared bits ---------------- */
+function topbar(title) {
+  return '<header class="topbar"><span class="gls-chip">GLS</span><button class="hamb" aria-label="Menu">' + IC.menu + '</button><div class="tb-title">' + title + '</div>' +
+    '<div class="tb-grp"><button class="tb-sel" id="mbBtn"><span class="k">Mailbox</span><span class="v">' + MB + '</span>' + IC.down + '</button></div>' +
+    '<div class="tb-grp"><button class="tb-sel" id="hubBtn"><span class="k">Hub</span><span class="v">' + (S.br ? esc(BR[S.br] + ", " + BRC[S.br]) : "All hubs &amp; branches") + '</span>' + IC.down + '</button></div>' +
+    '<div class="tb-grp"><button class="tb-dd dtype">Received At ' + IC.down + '</button><div class="tb-date"><u style="text-decoration:none">11/01/2027</u><span>→</span><u style="text-decoration:none">11/01/2027</u>' + IC.cal + '</div></div>' +
+    '<div class="tb-ic"><span>' + IC.help + '</span><span class="bell">' + IC.bell + '<b>' + kpi().review + '</b></span><span class="ava" title="' + esc(OPS.name + " · " + OPS.role) + '">' + OPS.name.charAt(0) + '</span></div></header>';
+}
+function pageTabs(on) {
+  return '<nav class="ptabs"><button class="ptab' + (on === "overview" ? " on" : "") + '" data-nav="overview">Overview</button>' +
+    '<button class="ptab" data-nav="review">Review queue <span class="pill">' + (KPI.today.review - (S.booked ? 1 : 0)) + '</span></button>' +
+    '<button class="ptab' + (on === "logs" ? " on" : "") + '" data-nav="logs">Agent logs</button>' +
+    '<button class="ptab" data-msg="Agent settings: accepted sender domains per account, auto-book threshold, reply templates (admin)">Agent settings</button>' +
+    '<div class="mbx">' + IC.mail + '<span class="mono" style="color:var(--ink-2)">' + MB + '</span><span>· one mailbox for every business customer</span><span class="live"><i></i>Email booking agent · running</span></div></nav>';
+}
+function chip(st, e) {
+  if (st === "booked") return '<span class="chip booked"><i></i>Booked</span>';
+  if (st === "review") return '<span class="chip review"><i></i>Needs review</span>';
+  if (st === "not") return '<span class="chip not"><i></i>Not a booking</span>';
+  return '<span class="chip dup"><i></i>Duplicate</span>';
+}
+function msg(t, kind) {
+  $$(".msg").forEach(function (m) { m.remove(); });
+  var m = document.createElement("div"); m.className = "msg"; m.innerHTML = (kind === "ok" ? IC.ok : kind === "warn" ? IC.warn : IC.info) + "<span>" + t + "</span>";
+  document.body.appendChild(m); setTimeout(function () { m.remove(); }, 2600);
+}
+function closeOv() { $("#ovl").innerHTML = ""; $$(".dd-menu").forEach(function (m) { m.remove(); }); }
+function ddMenu(btn, items, onPick) {
+  closeOv();
+  var b = btn.getBoundingClientRect();
+  var m = document.createElement("div"); m.className = "dd-menu"; m.style.left = b.left + "px";
+  m.innerHTML = items.map(function (x) { return '<button data-v="' + x[0] + '" class="' + (x[3] ? "on" : "") + '">' + x[1] + (x[2] ? "<small>" + x[2] + "</small>" : "") + "</button>"; }).join("");
+  document.body.appendChild(m);
+  $$("button", m).forEach(function (x) { x.onclick = function (ev) { ev.stopPropagation(); m.remove(); onPick(x.getAttribute("data-v")); }; });
+  setTimeout(function () { document.addEventListener("click", function f() { m.remove(); document.removeEventListener("click", f); }); }, 0);
+}
+function wireCommon() {
+  $$("[data-nav]").forEach(function (b) { b.onclick = function () {
+    var v = b.getAttribute("data-nav");
+    if (v === "review") { S.tab = "review"; nav("overview"); return; }
+    if (v === "overview") S.tab = S.tab === "review" && S.s !== "overview" ? "all" : S.tab;
+    nav(v); }; });
+  $$("[data-msg]").forEach(function (b) { b.onclick = function () { msg(b.getAttribute("data-msg"), "info"); }; });
+  var mb = $("#mbBtn"); if (mb) mb.onclick = function (e) { e.stopPropagation(); ddMenu(mb, [[MB, MB, "booking agent", true], ["cs", "cs@gls-tr.com", "customer service (no agent)"]], function (v) { if (v !== MB) msg("cs@gls-tr.com is handled by customer service, not the booking agent", "info"); }); };
+  var hb = $("#hubBtn"); if (hb) hb.onclick = function (e) { e.stopPropagation();
+    var items = [["", "All hubs &amp; branches", "", !S.br]].concat(Object.keys(BR).map(function (k) { return [k, BR[k] + ", " + BRC[k], k === "KDK" || k === "UMR" || k === "ATS" ? "Asia" : "Europe", S.br === k]; }));
+    ddMenu(hb, items, function (v) { S.br = v; render(); }); };
+}
+
+/* ---------------- overview ---------------- */
+function renderOverview() {
+  var k = kpi(), list = emails();
+  var cnt = { all: KPI.today.recv, booked: KPI.today.booked + (S.booked ? 1 : 0), review: KPI.today.review - (S.booked ? 1 : 0), not: KPI.today.not, dup: KPI.today.dup };
+  var TABS = [["all", "All emails"], ["booked", "Booked"], ["review", "Needs review"], ["not", "Not a booking"], ["dup", "Duplicate"]];
+  var vis = list.filter(function (e) {
+    if (S.tab !== "all" && e.st !== S.tab) return false;
+    if (S.br && e.br !== S.br) return false;
+    if (S.q) { var q = S.q.toLowerCase(); var a = ACC[e.acc]; if ((e.who + " " + e.from + " " + a.name + " " + a.code + " " + e.subj + " " + (e.cn || "") + " " + e.id).toLowerCase().indexOf(q) < 0) return false; }
+    return true;
+  });
+  var per = S.period === "today" ? "Today" : "This week";
+  var tiles = [
+    ["blue", "Emails received", k.recv, "", k.recvSub, ""],
+    ["green", "Bookings created by email", k.booked, k.cns + " CNs", S.period === "today" ? (29 + "") + " auto · " + (k.booked - 29) + " after review" : "131 auto · 31 after review", "booked"],
+    ["amber", "Needs review (human in the loop)", k.review, "", k.review ? "Oldest waiting 52 min · routed to pickup branch" : "Queue clear", "review"],
+    ["grey", "Not a booking (routed to CS)", k.not, "", "Invoices, tracking questions, thank-yous", "not"],
+    ["red", "Duplicates blocked", k.dup, "", "Same customer ref already booked", "dup"],
+    ["ai", "Avg time to book", k.avg, "", k.avgSub, ""]
+  ];
+  var html = topbar("Email Bookings") + pageTabs("overview") +
+    '<div class="wrap">' +
+    '<div style="display:flex;align-items:center;gap:10px;margin:0 2px 8px"><b style="font-size:13.5px">Booking mailbox · ' + per + '</b><span style="font-size:12px;color:var(--ink-3)">Mon 11 Jan 2027 · last email 16:39</span><span style="flex:1"></span>' +
+      '<div class="seg" id="perSeg"><button data-p="today" class="' + (S.period === "today" ? "on" : "") + '">Today</button><button data-p="week" class="' + (S.period === "week" ? "on" : "") + '">This week</button></div></div>' +
+    '<div class="kpis">' + tiles.map(function (t) {
+      return '<div class="kt ' + t[0] + '"' + (t[5] ? ' data-tab="' + t[5] + '"' : "") + '><small>' + t[1] + '</small><b>' + t[2] + (t[3] ? "<em>" + t[3] + "</em>" : "") + '</b><span>' + t[4] + '</span></div>';
+    }).join("") + '</div>' +
+    '<div class="grid"><div class="card">' +
+      '<nav class="stabs">' + TABS.map(function (t) { return '<button class="stab' + (t[0] === "review" ? " rv" : "") + (S.tab === t[0] ? " on" : "") + '" data-tab="' + t[0] + '">' + t[1] + ' <span class="pill">' + cnt[t[0]] + "</span></button>"; }).join("") + '</nav>' +
+      '<div class="acts"><input class="fin" id="fq" placeholder="Sender, customer, subject or CN" value="' + esc(S.q) + '"><button class="fdd">Customer account ' + IC.down + '</button><button class="fdd">Pickup branch ' + IC.down + '</button><button class="freset" id="reset">Reset All</button>' +
+        '<div class="pager"><span>|&lt;</span><span>&lt;</span><span class="cur">1</span><span class="pg">2</span><span class="pg">3</span><span class="pg">4</span><span>&gt;</span><span style="margin-left:6px;color:var(--ink-3)">15 / page</span></div>' +
+        '<button class="sq" id="refresh" title="Refresh">' + IC.refresh + '</button><button class="ob" data-msg="Export started: email bookings, today (Excel)">' + IC.dl + ' Export</button></div>' +
+      '<table><colgroup><col style="width:78px"><col style="width:19%"><col style="width:17%"><col class="col-subj"><col style="width:96px"><col style="width:128px"><col style="width:134px"><col style="width:84px"></colgroup>' +
+      '<thead><tr><th>Received</th><th>From</th><th>Customer account</th><th class="col-subj">Subject</th><th>Pickup branch</th><th>CN created</th><th>Status</th><th></th></tr></thead><tbody>' +
+      (vis.length ? vis.map(function (e) {
+        var a = ACC[e.acc];
+        return '<tr class="r' + (e.hero ? " hero" : "") + (e.hero && S.just ? " just" : "") + '" data-id="' + e.id + '">' +
+          '<td class="tl">' + e.t + '</td>' +
+          '<td class="tl"><div class="two"><span>' + esc(e.who) + '</span><span class="sub">' + esc(e.from) + '</span></div></td>' +
+          '<td class="tl"><div class="two"><span>' + esc(a.name) + '</span><span class="sub mono">' + (a.code || "—") + '</span></div></td>' +
+          '<td class="tl col-subj"><div class="two"><span>' + (e.att ? IC.clip : "") + esc(e.subj) + '</span><span class="sub">' + (e.why ? esc(e.why) : e.st === "booked" ? (e.auto ? "Auto-booked by agent" : "Approved by " + esc(e.by)) : "") + '</span></div></td>' +
+          '<td class="tl">' + (e.br ? BR[e.br] : '<span style="color:var(--ink-4)">—</span>') + '</td>' +
+          '<td class="tl">' + (e.cn ? '<span class="cn-link mono">' + e.cn + '</span>' + (e.cnN > 1 ? ' <span class="sub">+' + (e.cnN - 1) + '</span>' : "") : '<span style="color:var(--ink-4)">—</span>') + '</td>' +
+          '<td class="tl">' + chip(e.st, e) + '</td>' +
+          '<td class="tl">' + (e.st === "review" ? '<button class="ob amber sm" data-open="' + e.id + '">Review</button>' : '<button class="ob sm" data-open="' + e.id + '">Open</button>') + '</td></tr>';
+      }).join("") : '<tr><td colspan="8" style="text-align:center;color:var(--ink-4);height:80px">No emails match</td></tr>') +
+      '</tbody></table></div>' +
+      '<div class="side">' +
+        '<div class="card"><div class="card-h">By customer account<span class="sp"></span><small>emails · today</small></div>' +
+          '<div class="legend"><span><i style="background:var(--green)"></i>Booked</span><span><i style="background:var(--orange)"></i>Review</span><span><i style="background:#b5b9c2"></i>Not a booking</span><span><i style="background:var(--red)"></i>Duplicate</span></div>' +
+          '<div class="bars">' + BY_ACC.map(function (r) {
+            var a = ACC[r[0]], b = r[2], v = r[3];
+            if (r[0] === "moda" && S.booked) { b += 1; v -= 1; }
+            var max = 9, w = function (n) { return (n / max * 100) + "%"; };
+            return '<div class="bar-r' + (r[0] === "moda" ? " hero" : "") + '"><span class="nm">' + esc(a.name) + '</span><span class="n">' + b + '<small> / ' + r[1] + '</small></span>' +
+              '<div class="bar-t"><i class="b" style="width:' + w(b) + '"></i><i class="v" style="width:' + w(v) + '"></i><i class="x" style="width:' + w(r[4]) + '"></i><i class="d" style="width:' + w(r[5]) + '"></i></div></div>';
+          }).join("") + '</div></div>' +
+        '<div class="card"><div class="card-h">By pickup branch<span class="sp"></span><small>booking emails · today</small></div><div class="bars">' + BY_BR.map(function (r) {
+            var b = r[1], v = r[2]; if (r[0] === "KDK" && S.booked) { b += 1; v -= 1; }
+            var w = function (n) { return (n / 11 * 100) + "%"; };
+            return '<div class="bar-r' + (r[0] === "KDK" ? " hero" : "") + '"><span class="nm">' + BR[r[0]] + '<small>' + BRC[r[0]] + '</small></span><span class="n">' + (b + v) + (v ? ' <small>· ' + v + ' review</small>' : "") + '</span>' +
+              '<div class="bar-t"><i class="b" style="width:' + w(b) + '"></i><i class="v" style="width:' + w(v) + '"></i></div></div>';
+          }).join("") + '</div></div>' +
+      '</div></div></div>';
+  $("#app").innerHTML = html;
+  S.just = false;
+  wireCommon();
+  $$("#perSeg button").forEach(function (b) { b.onclick = function () { S.period = b.getAttribute("data-p"); render(); }; });
+  $$(".stab").forEach(function (b) { b.onclick = function () { S.tab = b.getAttribute("data-tab"); render(); }; });
+  $$(".kt[data-tab]").forEach(function (b) { b.onclick = function () { S.tab = b.getAttribute("data-tab"); render(); }; });
+  var fq = $("#fq"); fq.oninput = function () { var pos = fq.selectionStart; S.q = fq.value; render(); var n = $("#fq"); n.focus(); n.setSelectionRange(pos, pos); };
+  $("#reset").onclick = function () { S.q = ""; S.tab = "all"; S.br = ""; render(); };
+  $("#refresh").onclick = function () { msg("Mailbox refreshed · no new emails", "ok"); };
+  $$("tr.r").forEach(function (tr) { tr.onclick = function () { openEmail(tr.getAttribute("data-id")); }; });
+}
+function openEmail(id) {
+  if (id === HERO_ID) { nav(S.booked ? "booked" : "email"); return; }
+  var e = EMAILS.filter(function (x) { return x.id === id; })[0];
+  S.lthread = id; S.ltype = "all"; S.lq = ""; nav("logs");
+  msg("Agent log for " + id + " · " + esc(e.subj), "info");
+}
+
+/* ---------------- email (human in the loop) ---------------- */
+var mk = function (n, s) { return '<mark class="hl" data-k="' + n + '">' + s + '<sup>' + n + '</sup></mark>'; };
+function mailBody(hl) {
+  var m = hl ? mk : function (n, s) { return s; };
+  return "Hello GLS team,\n\nCould you please collect " + m(1, "2 boxes") + " from our " + m(2, "Moda store tomorrow") + " (" + m(3, "Moda Cad. 112, Caferağa, Kadıköy") + ")? They are " + m(4, "textile samples") + " for our customer:\n\n" +
+    m(5, CG.name) + "\n" + m(6, "Ihlamurdere Cad. 38, Daire 5, Sinanpaşa – Beşiktaş") + "\n\n" +
+    "Total weight is " + m(7, "about 6.4 kg") + ", box sizes are in the attached packing list. Our order ref is " + m(8, H.customerRef) + ". " + m(9, "Express please") + ", he needs them on Wednesday.\n\n" +
+    "Thank you,\n" + ELIF.name + "\n" + SH.name + " · Operations";
+}
+function emailHeaderCard(st) {
+  return '<div class="hcard">' +
+    '<div class="hf"><small>Email ID</small><b class="mono">' + HERO_ID + '</b></div>' +
+    '<div class="hf"><small>Received</small><b>11 Jan 2027, 04:39 PM</b></div>' +
+    '<div class="hf"><small>From</small><b>' + esc(ELIF.name) + ' <span class="sub">' + ELIF.addr + '</span></b></div>' +
+    '<div class="hf"><small>Customer account (by sender domain)</small><b>' + esc(SH.name) + ' <span class="sub mono">' + SH.customerCode + '</span></b></div>' +
+    '<div class="hf"><small>Pickup branch</small><b>Kadıköy, KADIKOY</b></div>' +
+    '<div class="hf"><small>' + (st === "booked" ? "Approved by" : "Assigned to") + '</small><b>' + esc(OPS.name) + '</b></div>' +
+    '<div class="hf"><small>Status</small><b>' + chip(st) + '</b></div></div>';
+}
+function renderEmail() {
+  var ok = S.phoneOk;
+  var row = function (k, lb, v, src, cf, cls, id) { return '<div class="xf' + (cls ? " " + cls : "") + '" data-xk="' + (k || "") + '"' + (id ? ' id="' + id + '"' : "") + '><span class="k' + (k ? "" : " none") + '">' + (k || "–") + '</span><span class="lb">' + lb + '</span><span class="v">' + v + '</span><span class="src">' + src + '</span><span class="cf">' + cf + '</span></div>'; };
+  var grp = function (s) { return '<div class="xg">' + s + '</div>'; };
+  var phone = ok ? row("", "Receiver mobile", '<span class="mono">' + esc(RC_PHONE) + '</span>', "Address book · confirmed by " + esc(OPS.name.split(" ")[0]), "✓", "ok2")
+                 : row("", "Receiver mobile", '<span class="mono">' + esc(RC_PHONE) + '</span> <button type="button" class="ob sm" id="okPhone" style="margin-left:6px">Confirm</button>', "Not in email · address book", "check", "flag", "flagRow");
+  var ck = function (good, s) { return '<span class="ck' + (good ? "" : " w") + '"><i>' + (good ? "✓" : "!") + '</i>' + s + '</span>'; };
+  var html = topbar("Email Bookings") + pageTabs("") +
+    '<div class="dv-h"><button class="back" id="back" aria-label="Back">' + IC.back + '</button><h2>' + esc(SUBJ) + '</h2><span class="chip ai">' + IC.spark + ' Read by agent 16:39</span><span class="sp"></span>' +
+      '<button class="sb" data-msg="Marked as not a booking · routed to customer service">Not a booking</button><button class="sb" data-msg="Opens the extracted booking in the Add Consignment form">Open in booking form</button></div>' +
+    emailHeaderCard("review") +
+    '<div class="cks"><h4>' + IC.spark + ' Agent checks</h4>' +
+      ck(1, "Account matched by sender domain @" + ACC.moda.dom) + ck(1, "Serviceable · 34710 → 34353 · " + H.service) + ck(1, "Next day · Istanbul · before 18:00 cut-off") +
+      ck(1, "Addresses validated") + ck(1, "2 pieces, 6.4 kg · within limits") + ck(1, "No duplicate for " + H.customerRef) + (ok ? ck(1, "Receiver mobile confirmed") : ck(0, "Receiver mobile: confirm")) + '</div>' +
+    '<div class="xp"><section class="card"><div class="card-h">Source email<span class="sp"></span><small class="mono">' + MB + '</small></div><div class="mail">' +
+      '<div class="mail-h"><span class="av">EA</span><div><h3>' + esc(SUBJ) + '</h3><div class="mail-meta"><b>' + esc(ELIF.name) + '</b> &lt;' + ELIF.addr + '&gt; · to ' + MB + '<br>Mon 11 Jan 2027, 16:39</div></div></div>' +
+      '<div class="mail-body">' + mailBody(true) + '</div>' +
+      '<span class="att"><span class="pdf">PDF</span><span><b>' + PDF + '</b><br><small>1 page · 84 KB · read by agent</small></span></span>' +
+      '<table class="pl"><thead><tr><th>Packing list</th><th>Size (cm)</th><th>Weight</th></tr></thead><tbody>' +
+        '<tr><td>Box 1 · textile samples</td><td>40×30×12.5</td><td>3.8 kg</td></tr><tr><td>Box 2 · textile samples</td><td>30×25×16</td><td>2.6 kg</td></tr></tbody></table>' +
+    '</div></section>' +
+    '<section class="card" style="overflow:hidden"><div class="card-h">' + IC.spark + ' Extracted booking<span class="chip ai" style="margin-left:4px">15 fields</span><span class="sp"></span><small>source · confidence</small></div>' +
+      grp("SHIPMENT") + row(9, "Service", "Express", "“Express please” · TAT rule", "96%") + row(8, "Customer ref", '<span class="mono">' + esc(H.customerRef) + '</span>', "Email · exact", "99%") +
+        row(4, "Description", esc(H.description), "Email + packing list", "97%") + row("", "Customer account", esc(SH.name) + ' <small>· ' + SH.customerCode + '</small>', "Sender domain @" + ACC.moda.dom, "100%") +
+      grp("SENDER AND RECEIVER") + row(3, "Pickup from", 'Moda mağaza <small>· Caferağa Mah., Moda Cad. No:112, Kadıköy 34710</small>', "Matched saved address", "98%") +
+        row(5, "Receiver", esc(CG.name), "Email · address book match", "99%") + row(6, "Address", 'Sinanpaşa Mah., Ihlamurdere Cad. No:38 D:5 <small>· Beşiktaş 34353</small>', "Normalised · postcode added", "97%") + phone +
+      grp("PARCELS") + row(1, "Pieces", '2 <small>· non-document, box</small>', "Email + packing list", "99%") + row(7, "Weight", '6.4 kg <small>· 3.8 + 2.6</small>', "Packing list · matches email", "99%") +
+        row("", "Volume", '9.00 desi <small>· 40×30×12.5 · 30×25×16</small>', "Packing list", "97%") +
+      grp("PICKUP") + row(2, "Pickup date", 'Tue 12 Jan <small>· full day · standing slot</small>', "“tomorrow” · customer slot", "95%") + row("", "Courier from", "Kadıköy branch", "Serviceability", "✓") +
+    '</section></div>' +
+    '<div class="actbar"><div class="s"><small>Chargeable</small><b>9 desi</b></div><div class="s"><small>Promise</small><b>Wed 13 Jan · next day</b></div><div class="s"><small>Service</small><b>Express · Kadıköy → Beşiktaş</b></div><div class="s"><small>Reply to sender</small><b>Automatic, with tracking + labels</b></div><span class="sp"></span>' +
+      (ok ? '<span class="hint" style="color:var(--green-ink)">All fields checked</span>' : '<span class="hint" style="color:var(--amber-ink)">1 field to confirm</span>') +
+      '<button class="pb" id="create">Create booking</button></div>';
+  $("#app").innerHTML = html;
+  document.body.classList.add("has-bar");
+  wireCommon();
+  $("#back").onclick = function () { nav("overview"); };
+  var okb = $("#okPhone"); if (okb) okb.onclick = function () { S.phoneOk = true; renderEmail(); msg("Receiver mobile confirmed", "ok"); };
+  $$(".xf[data-xk]").forEach(function (r) { var k = r.getAttribute("data-xk"); if (!k) return;
+    r.onmouseenter = function () { $$('mark[data-k="' + k + '"]').forEach(function (m) { m.classList.add("on"); }); };
+    r.onmouseleave = function () { $$("mark.on").forEach(function (m) { m.classList.remove("on"); }); }; });
+  $("#create").onclick = function () { if (!S.phoneOk) { confirmModal(); return; } doCreate(); };
+}
+function confirmModal() {
+  var f = $("#flagRow"); if (f) { f.classList.remove("flash"); void f.offsetWidth; f.classList.add("flash"); }
+  $("#ovl").innerHTML = '<div class="modal-bg" id="mbg"><div class="modal"><div class="modal-h">1 field to confirm<button id="mx" aria-label="Close">×</button></div>' +
+    '<div class="modal-b">The receiver mobile is not in Elif’s email. The agent took it from ' + esc(SH.name) + '’s address book for <b>' + esc(CG.name) + '</b>:<br><br>' +
+    '<span class="mono" style="font-size:14px;font-weight:600">' + esc(RC_PHONE) + '</span><br><br>It is used for the delivery OTP.</div>' +
+    '<div class="modal-f"><button class="sb" id="mc">Cancel</button><button class="pb" id="mok">Confirm and create booking</button></div></div></div>';
+  $("#mx").onclick = $("#mc").onclick = closeOv;
+  $("#mbg").onclick = function (e) { if (e.target.id === "mbg") closeOv(); };
+  $("#mok").onclick = function () { closeOv(); S.phoneOk = true; renderEmail(); doCreate(); };
+}
+function doCreate() {
+  var b = $("#create"); b.disabled = true; b.innerHTML = '<span class="spin"></span>Creating booking…';
+  setTimeout(function () { S.booked = true; S.phoneOk = true; emit("booking.created", { via: "email" }); nav("booked"); msg(H.cn + " created · reply sent to " + ELIF.name, "ok"); }, 700);
+}
+
+/* ---------------- booked ---------------- */
+function renderBooked() {
+  var reply = "Dear Elif,\n\nYour pickup is booked. Tracking number: <b class=\"mono\">" + H.cn + "</b> (2 pieces, 6.4 kg, Express).\n\n" +
+    "Pickup: Tue 12 Jan, full day · Moda mağaza, Moda Cad. No:112\nExpected delivery: Wed 13 Jan · " + esc(CG.name) + ", Beşiktaş\nYour ref: " + esc(H.customerRef) + "\n\n" +
+    "Labels for both boxes are attached; please stick one on each box before the courier arrives.\n\nGLS Türkiye · Booking";
+  var log = heroThread(true);
+  var label = function (i) { return '<div class="lbl"><div class="t"><span class="gls-chip">GLS</span><span class="sub">EXPRESS · ' + (i + 1) + '/2</span></div><div class="bc"></div><div class="id">' + H.pieceIds[i] + '</div>' +
+    '<div class="sub" style="margin-top:4px">' + esc(CG.name) + ' · Beşiktaş 34353</div></div>'; };
+  var list = emails().slice(0, 5);
+  var html = topbar("Email Bookings") + pageTabs("") +
+    '<div class="dv-h"><button class="back" id="back" aria-label="Back">' + IC.back + '</button><h2>' + esc(SUBJ) + '</h2><span class="sp"></span>' +
+      '<button class="sb" data-logs="1">View agent log</button><button class="sb" data-msg="Labels sent to printer · ' + H.pieceIds.join(", ") + '">Print labels</button><button class="pb" data-msg="' + H.cn + ' opens in Consignment Details">Open ' + H.cn + '</button></div>' +
+    emailHeaderCard("booked") +
+    '<div class="okbar">' + IC.ok + '<span><b class="mono">' + H.cn + '</b> created · Pickup Awaited · labels <b class="mono">' + H.pieceIds.join(" / ") + '</b> · pickup request <b class="mono">' + H.pickupTask + '</b> (Tue 12 Jan) · approved by ' + esc(OPS.name) + ' 16:41</span><span class="sp"></span><span>Reply sent 16:42</span></div>' +
+    '<div class="bk"><div style="display:flex;flex-direction:column;gap:10px;min-width:0">' +
+      '<section class="card"><div class="card-h">' + IC.mail + ' Auto-reply to ' + esc(ELIF.name) + '<span class="chip booked" style="margin-left:6px"><i></i>Sent 16:42</span><span class="sp"></span><small class="mono">from ' + MB + '</small></div><div class="mail" style="padding-top:10px">' +
+        '<div class="mail-meta">To <b>' + ELIF.addr + '</b> · Re: ' + esc(SUBJ) + '</div><div class="mail-body" style="margin-top:8px">' + reply + '</div>' +
+        '<span class="att"><span class="pdf">PDF</span><span><b>' + H.cn + '_labels.pdf</b><br><small>2 labels · ShipIT</small></span></span></div></section>' +
+      '<section class="card"><div class="card-h">Booking mailbox · latest<span class="sp"></span><button class="ob sm" data-nav="overview">Back to mailbox</button></div>' +
+        '<table><colgroup><col style="width:76px"><col><col style="width:26%"><col style="width:104px"><col style="width:126px"></colgroup><thead><tr><th>Received</th><th>From</th><th>Customer account</th><th>CN created</th><th>Status</th></tr></thead><tbody>' +
+        list.map(function (e) { return '<tr class="r' + (e.hero ? " hero just" : "") + '" data-id="' + e.id + '"><td>' + e.t + '</td><td>' + esc(e.who) + ' <span class="sub">· ' + esc(e.subj) + '</span></td><td>' + esc(ACC[e.acc].name) + '</td><td>' + (e.cn ? '<span class="cn-link mono">' + e.cn + '</span>' : '—') + '</td><td>' + chip(e.st) + '</td></tr>'; }).join("") +
+        '</tbody></table></section>' +
+    '</div><div style="display:flex;flex-direction:column;gap:10px">' +
+      '<section class="card"><div class="card-h">Consignment</div><div class="fgrid">' +
+        [["CN", '<span class="mono">' + H.cn + '</span>'], ["Status", "Pickup Awaited"], ["Customer", esc(SH.name)], ["Customer ref", '<span class="mono">' + H.customerRef + '</span>'],
+         ["Pieces · weight", "2 · 6.4 kg · 9 desi"], ["Service", "EXPRESS · next day"], ["Pickup", "Kadıköy · Tue 12 Jan"], ["Promise", "Wed 13 Jan · Beşiktaş"],
+         ["Pickup request", '<span class="mono">' + H.pickupTask + '</span>'], ["Booked via", "Email agent · " + MB]].map(function (f) { return '<div class="fv"><small>' + f[0] + '</small><b>' + f[1] + '</b></div>'; }).join("") +
+      '</div><div class="labels">' + label(0) + label(1) + '</div></section>' +
+      '<section class="card"><div class="card-h">' + IC.spark + ' Agent log · this email<span class="sp"></span><button class="ob sm" data-logs="1">All logs</button></div><div class="tlog">' +
+        log.map(function (x) { return '<div><span>' + x[0] + '</span><span style="font:inherit;color:inherit"><b>' + x[2] + '</b>' + (x[4] !== "Agent" ? ' · <span class="who">' + esc(x[4]) + '</span>' : "") + '</span></div>'; }).join("") +
+      '</div></section></div></div><div style="height:16px"></div>';
+  $("#app").innerHTML = html;
+  wireCommon();
+  $("#back").onclick = function () { S.just = true; nav("overview"); };
+  $$("[data-logs]").forEach(function (b) { b.onclick = function () { S.lthread = HERO_ID; nav("logs"); }; });
+  $$("tr.r").forEach(function (tr) { tr.onclick = function () { var id = tr.getAttribute("data-id"); if (id !== HERO_ID) openEmail(id); }; });
+}
+
+/* ---------------- logs ---------------- */
+function allLogs() {
+  var out = [];
+  var add = function (id, rows) { var e = EMAILS.filter(function (x) { return x.id === id; })[0]; rows.forEach(function (r) { out.push({ id: id, e: e, t: r[0], type: r[1], ev: r[2], det: r[3], by: r[4], res: r[5] }); }); };
+  add(HERO_ID, heroThread(S.booked));
+  Object.keys(OTHER_THREADS).forEach(function (id) { add(id, OTHER_THREADS[id]); });
+  out.sort(function (a, b) { return a.t < b.t ? 1 : a.t > b.t ? -1 : 0; });
+  return out;
+}
+function resChip(r) {
+  return { ok: '<span class="chip booked res">OK</span>', booked: '<span class="chip booked res"><i></i>Booked</span>', review: '<span class="chip review res"><i></i>Needs review</span>',
+    not: '<span class="chip not res">Not a booking</span>', dup: '<span class="chip dup res">Duplicate</span>', warn: '<span class="chip review res">Check</span>', info: '<span class="chip info res">Done</span>' }[r] || "";
+}
+function renderLogs() {
+  var logs = allLogs();
+  var tcount = {}; EV_TYPES.forEach(function (t) { tcount[t[0]] = 0; });
+  var matchType = function (l, t) { return t === "all" || l.type === t || (t === "cs" && l.type === "dup") || (t === "cls" && l.type === "acct"); };
+  logs.forEach(function (l) { EV_TYPES.forEach(function (t) { if (matchType(l, t[0])) tcount[t[0]]++; }); });
+  var vis = logs.filter(function (l) {
+    if (!matchType(l, S.ltype)) return false;
+    if (S.lthread && l.id !== S.lthread) return false;
+    if (S.lactor === "ops" && l.by === "Agent") return false;
+    if (S.lactor === "agent" && l.by !== "Agent") return false;
+    if (S.lq) { var q = S.lq.toLowerCase(); if ((l.id + " " + l.e.who + " " + l.e.from + " " + ACC[l.e.acc].name + " " + l.ev + " " + l.det).toLowerCase().indexOf(q) < 0) return false; }
+    return true;
+  });
+  var th = S.lthread ? EMAILS.filter(function (x) { return x.id === S.lthread; })[0] : null;
+  var html = topbar("Email Bookings") + pageTabs("logs") +
+    '<div class="wrap"><div class="card">' +
+    '<div class="lfil"><input class="fin" id="lq" placeholder="Email ID, sender, customer or CN" value="' + esc(S.lq) + '">' +
+      EV_TYPES.map(function (t) { return '<button class="fchip' + (S.ltype === t[0] ? " on" : "") + '" data-lt="' + t[0] + '">' + t[1] + ' <small>' + tcount[t[0]] + '</small></button>'; }).join("") + '</div>' +
+    '<div class="lfil"><span style="font-size:12px;color:var(--ink-3)">By</span>' +
+      [["all", "Everyone"], ["agent", "Agent"], ["ops", "Ops users"]].map(function (a) { return '<button class="fchip' + (S.lactor === a[0] ? " on" : "") + '" data-la="' + a[0] + '">' + a[1] + '</button>'; }).join("") +
+      '<span class="lsep"></span><span style="font-size:12px;color:var(--ink-3)">Email</span>' +
+      (th ? '<button class="fchip on" id="clrTh">' + th.id + ' · ' + esc(ACC[th.acc].name) + ' <span class="x">×</span></button>' : '<button class="fchip" id="heroTh">' + HERO_ID + ' · ' + esc(SH.name) + ' · ' + H.customerRef + '</button>') +
+      '<span style="flex:1"></span><span style="font-size:12px;color:var(--ink-3)">' + vis.length + ' of ' + logs.length + ' entries shown · today 412 entries · kept 90 days</span>' +
+      '<button class="ob" data-msg="Export started: agent log, today (CSV)">' + IC.dl + ' Export</button></div>' +
+    '<div class="tscroll"><table><colgroup><col style="width:86px"><col style="width:112px"><col style="width:17%"><col style="width:170px"><col><col style="width:110px"><col style="width:132px"></colgroup>' +
+    '<thead><tr><th>Time</th><th>Email</th><th>Sender · customer</th><th>Event</th><th>Details</th><th>By</th><th>Result</th></tr></thead><tbody>' +
+    (vis.length ? vis.map(function (l) {
+      return '<tr class="' + (l.id === HERO_ID ? "hero" : "") + '"><td class="mono">' + l.t + '</td><td><span class="th-link mono" data-th="' + l.id + '">' + l.id + '</span></td>' +
+        '<td><div class="two"><span>' + esc(l.e.who) + '</span><span class="sub">' + esc(ACC[l.e.acc].name) + '</span></div></td>' +
+        '<td><span class="ev ' + l.type + '"><i></i>' + esc(l.ev) + '</span></td><td title="' + esc(l.det) + '">' + esc(l.det) + '</td>' +
+        '<td>' + (l.by === "Agent" ? '<span style="display:inline-flex;align-items:center;gap:5px">' + IC.spark + 'Agent</span>' : '<span class="byop">' + esc(l.by) + '</span>') + '</td><td>' + resChip(l.res) + '</td></tr>';
+    }).join("") : '<tr><td colspan="7" style="text-align:center;color:var(--ink-4);height:80px">No log entries match</td></tr>') +
+    '</tbody></table></div></div></div>';
+  $("#app").innerHTML = html;
+  $$("td").forEach(function (td) { if (td.querySelector(".two")) td.className = "tl"; });
+  wireCommon();
+  var lq = $("#lq"); lq.oninput = function () { var pos = lq.selectionStart; S.lq = lq.value; render(); var n = $("#lq"); n.focus(); n.setSelectionRange(pos, pos); };
+  $$("[data-lt]").forEach(function (b) { b.onclick = function () { S.ltype = b.getAttribute("data-lt"); render(); }; });
+  $$("[data-la]").forEach(function (b) { b.onclick = function () { S.lactor = b.getAttribute("data-la"); render(); }; });
+  $$("[data-th]").forEach(function (b) { b.onclick = function () { S.lthread = b.getAttribute("data-th"); render(); }; });
+  var c = $("#clrTh"); if (c) c.onclick = function () { S.lthread = ""; render(); };
+  var h = $("#heroTh"); if (h) h.onclick = function () { S.lthread = HERO_ID; render(); };
+}
+
+/* ---------------- router ---------------- */
+function render() {
+  closeOv(); document.body.classList.remove("has-bar");
+  var s = S.s || hashState(); S.s = s;
+  if (s === "email" && S.booked) { S.s = "booked"; s = "booked"; }
+  if (s === "overview") renderOverview();
+  else if (s === "email") renderEmail();
+  else if (s === "booked") renderBooked();
+  else renderLogs();
+  window.scrollTo(0, 0);
+}
+/* Hash set from outside (shell, address bar): reset the story to that moment. In-page navigation keeps its state. */
+function fromHash() {
+  var s = hashState(); if (s === S.s) return;
+  S.s = s; S.booked = s === "booked" || s === "logs"; S.phoneOk = S.booked; S.tab = "all"; S.q = ""; S.br = ""; S.lthread = ""; S.ltype = "all"; S.lactor = "all"; S.lq = "";
+  render();
+}
+window.addEventListener("hashchange", fromHash);
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") { closeOv(); return; }
+  if (parent === window || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (["ArrowRight", "ArrowLeft", "PageUp", "PageDown"].indexOf(e.key) >= 0) { try { parent.postMessage({ gls: "key", key: e.key }, "*"); } catch (x) {} }
+});
+fromHash();
+})();
+</script>
+</body>
+</html>

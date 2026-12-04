@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLS Türkiye × Shipsy · End-to-end demo</title>
+<link rel="stylesheet" href="shared/frame.css">
+<link rel="stylesheet" href="story/story.css">
+<!--
+  Presenter shell. Chrome only: no script, no narration.
+  Keys: ← / → (also PageUp / PageDown), Home, End, F (hide rail). URL keeps #step=<n> (demo steps; the optional email-agent steps 4–5 (web/emailagent.html, GLS ops dashboard) and retail-counter step 6 shifted later steps by +3)
+  or #step=s1…s4 (chapter 0 · story slides, story/story.js). No hash opens the story.
+  ?stubs=1 loads _stubs/stub.html instead of every screen; ?stubs=driver,hubops stubs only those (testing only).
+  Screens talk to the shell with parent.postMessage({gls:'event', name}, '*').
+  Screens may also forward keys: parent.postMessage({gls:'key', key: e.key}, '*').
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111317; color: #e7e9ee; font: 13px/1.35 var(--font-ui); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  .app { display: flex; height: 100vh; width: 100vw; }
+
+  /* ---------- rail ---------- */
+  .rail { width: 268px; flex: 0 0 auto; background: #0d0f13; border-right: 1px solid rgba(255,255,255,.06); overflow: hidden; transition: width .28s ease, border-color .28s; }
+  .app.rail-hidden .rail { width: 0; border-color: transparent; }
+  .rail-inner { width: 268px; height: 100%; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 8px; padding: 18px 18px 14px; }
+  .gls-chip { background: var(--gls-yellow); color: var(--gls-navy); font-weight: 900; font-size: 15px; letter-spacing: .02em; padding: 3px 8px 2px; border-radius: 4px; line-height: 1.1; }
+  .brand .x { color: #5d6470; font-size: 12px; }
+  .brand .shipsy { font-weight: 700; font-size: 16px; letter-spacing: -.01em; color: #f2f4f8; }
+  .brand .tag { margin-left: auto; font-size: 10.5px; color: #6d7480; letter-spacing: .06em; text-transform: uppercase; }
+
+  .hero { margin: 0 14px; padding: 12px 13px 11px; border-radius: 10px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); }
+  .hero .k { font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: #6d7480; display: flex; justify-content: space-between; }
+  .hero .cn { font: 600 17px var(--font-mono); color: #fff; margin: 4px 0 2px; letter-spacing: .01em; }
+  .hero .route { font-size: 11.5px; color: #8a919d; margin-bottom: 9px; }
+  .status { display: inline-flex; align-items: center; gap: 7px; padding: 3px 9px 3px 8px; border-radius: 999px; font-weight: 600; font-size: 12px; background: rgba(120,140,255,.14); color: #c9d2ff; transition: background .3s, color .3s; }
+  .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .status.amber { background: rgba(255,190,40,.14); color: #ffcf5c; }
+  .status.blue { background: rgba(70,150,255,.15); color: #8cc0ff; }
+  .status.green { background: rgba(40,200,110,.15); color: #6fe0a0; }
+  .status.grey { background: rgba(255,255,255,.07); color: #a3a9b4; }
+  .status.bump { animation: bump .8s ease; }
+  @keyframes bump { 0% { box-shadow: 0 0 0 0 rgba(255,209,0,.55); } 100% { box-shadow: 0 0 0 10px rgba(255,209,0,0); } }
+  .hero .sub { margin-top: 8px; font-size: 11.5px; color: #8a919d; display: flex; justify-content: space-between; gap: 8px; }
+  .hero .sub b { color: #b9bfca; font-weight: 500; }
+
+  .progress { padding: 14px 18px 10px; }
+  .progress .row { display: flex; justify-content: space-between; font-size: 11px; color: #6d7480; margin-bottom: 6px; }
+  .progress .row b { color: #c6cbd4; font-weight: 600; }
+  .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--gls-yellow); border-radius: 2px; transition: width .35s ease; }
+
+  .steps { flex: 1; overflow-y: auto; padding: 4px 8px 18px; scrollbar-width: thin; scrollbar-color: #2a2e36 transparent; }
+  .steps::-webkit-scrollbar { width: 6px; } .steps::-webkit-scrollbar-thumb { background: #2a2e36; border-radius: 3px; }
+  .ch { margin-top: 8px; }
+  .ch-h { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px 4px; font-weight: 600; font-size: 12px; color: #9aa1ad; cursor: pointer; border-radius: 6px; }
+  .ch-h:hover { color: #dfe3ea; }
+  .ch-h .no { font: 600 10.5px var(--font-mono); color: #545b67; width: 18px; }
+  .ch.on .ch-h { color: #fff; } .ch.on .ch-h .no { color: var(--gls-yellow); }
+  .ch.ch-story .st .n { font-family: var(--font-ui); }
+  .ch.appendix { margin-top: 18px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.06); }
+  .st { display: flex; width: 100%; align-items: center; gap: 8px; text-align: left; background: none; border: 0; padding: 4px 10px 4px 36px; border-radius: 6px; cursor: pointer; color: #7b828e; font-size: 12.5px; position: relative; line-height: 1.3; }
+  .st:hover { background: rgba(255,255,255,.04); color: #d5d9e0; }
+  .st.done { color: #a4aab5; }
+  .st .n { position: absolute; left: 10px; font: 10px var(--font-mono); color: #4a505b; width: 20px; }
+  .st .opt { font-size: 10px; color: #6d7480; border: 1px solid #343944; border-radius: 4px; padding: 0 4px; margin-left: auto; white-space: nowrap; }
+  .st .ico { margin-left: auto; display: inline-flex; gap: 3px; opacity: .45; }
+  .st .ico svg { width: 11px; height: 11px; }
+  .st.cur { background: rgba(255,209,0,.09); color: #fff; font-weight: 600; }
+  .st.cur::before { content: ""; position: absolute; left: 0; top: 5px; bottom: 5px; width: 3px; border-radius: 2px; background: var(--gls-yellow); }
+  .st.cur .n { color: var(--gls-yellow); }
+  .st.cur .ico { opacity: .8; }
+
+  /* ---------- main ---------- */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: radial-gradient(120% 90% at 50% 45%, #2a2d34 0%, #1b1d22 55%, #141519 100%); }
+  .strip { height: 64px; flex: 0 0 auto; display: flex; align-items: center; gap: 14px; padding: 0 16px 0 12px; border-bottom: 1px solid rgba(255,255,255,.05); background: rgba(10,11,14,.35); }
+  .icon-btn { width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.03); cursor: pointer; color: #b7bdc8; }
+  .icon-btn:hover { background: rgba(255,255,255,.08); color: #fff; }
+  .icon-btn:disabled { opacity: .3; cursor: default; }
+  .icon-btn svg { width: 16px; height: 16px; }
+  .strip-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .say { font-size: 13px; color: #ffe27a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 1px; display: flex; align-items: center; gap: 8px; }
+  .say::before { content: ""; width: 14px; height: 2px; border-radius: 1px; background: var(--gls-yellow); flex: 0 0 auto; opacity: .8; }
+  .say:empty { display: none; }
+  .crumbs { min-width: 0; display: flex; align-items: center; gap: 12px; white-space: nowrap; overflow: hidden; font-size: 13px; color: #aeb4bf; }
+  .crumbs .chap { color: #fff; font-weight: 600; }
+  .crumbs .chap .no { font: 600 11.5px var(--font-mono); color: var(--gls-yellow); margin-right: 7px; }
+  .crumbs .dot { width: 3px; height: 3px; border-radius: 50%; background: #4c525d; flex: 0 0 auto; }
+  .who { display: inline-flex; align-items: center; gap: 8px; }
+  .avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--gls-navy); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; letter-spacing: .02em; flex: 0 0 auto; }
+  .who .name { color: #e8ebf0; font-weight: 500; }
+  .where { display: inline-flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; }
+  .where svg { width: 13px; height: 13px; flex: 0 0 auto; color: #6d7480; }
+  .where .time { color: #e8ebf0; font-variant-numeric: tabular-nums; }
+  .opt-badge { font-size: 11px; color: #ffd76a; border: 1px solid rgba(255,209,0,.35); border-radius: 999px; padding: 2px 8px; display: none; }
+  .opt-badge.on { display: inline-block; }
+  .nav { display: flex; align-items: center; gap: 8px; }
+  .nav .count { font: 12px var(--font-mono); color: #8a919d; margin-right: 4px; font-variant-numeric: tabular-nums; }
+  .nav .count b { color: #e8ebf0; font-weight: 600; }
+
+  /* ---------- stage ---------- */
+  .stage { flex: 1; position: relative; overflow: hidden; }
+  .dev { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform .5s cubic-bezier(.2,.7,.2,1), opacity .35s ease; will-change: transform; }
+  .stage.no-anim .dev, .stage.no-anim .sync { transition: none !important; }
+  .dev.off { opacity: 0; pointer-events: none; }
+  .dev.flash { animation: flash 1.1s ease; }
+  .device-web.flash { animation: flashWeb 1.1s ease; }
+  @keyframes flash { 0% { filter: none; } 15% { filter: drop-shadow(0 0 0 rgba(255,209,0,0)) brightness(1.03); } 30% { filter: drop-shadow(0 0 18px rgba(255,209,0,.55)); } 100% { filter: none; } }
+  @keyframes flashWeb { 0%,100% { box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 80px rgba(0,0,0,.55); } 30% { box-shadow: 0 0 0 4px rgba(255,209,0,.75), 0 30px 80px rgba(0,0,0,.55); } }
+
+  .ph { position: absolute; inset: 0; display: none; place-items: center; background:
+        linear-gradient(rgba(13,27,62,.035) 1px, transparent 1px) 0 0/32px 32px,
+        linear-gradient(90deg, rgba(13,27,62,.035) 1px, transparent 1px) 0 0/32px 32px, #f4f4f2; }
+  .ph.on { display: grid; }
+  .ph-card { width: 560px; padding: 40px 44px; background: #fff; border-radius: 14px; border: 1px solid #e3e5ea; box-shadow: 0 12px 40px rgba(13,27,62,.08); text-align: center; color: #1d2433; }
+  .ph-card .ic { width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 16px; background: #eef3ff; color: var(--shipsy-blue); display: grid; place-items: center; }
+  .ph-card .ic svg { width: 34px; height: 34px; }
+  .ph-card h2 { margin: 0 0 6px; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+  .ph-card .sub { color: #6b7280; font-size: 15px; margin-bottom: 22px; }
+  .ph-card .state { display: inline-block; font: 600 18px var(--font-mono); color: var(--gls-navy); background: #f1f3fb; border: 1px solid #dfe4f5; padding: 8px 16px; border-radius: 8px; }
+  .ph-card .params { margin-top: 12px; font: 13px var(--font-mono); color: #8a919d; min-height: 1em; }
+
+  .sync { position: absolute; left: 0; top: 0; height: 30px; pointer-events: none; opacity: 0; transition: opacity .3s ease; }
+  .sync.on { opacity: 1; }
+  .sync .line { position: absolute; left: 6px; right: 6px; top: 14px; height: 2px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.22) 0 6px, transparent 6px 11px); }
+  .sync .end { position: absolute; top: 11px; width: 8px; height: 8px; border-radius: 50%; background: #3a3f49; box-shadow: 0 0 0 2px #1b1d22; }
+  .sync .end.l { left: 2px; } .sync .end.r { right: 2px; }
+  .sync .lbl { position: absolute; left: 50%; top: -12px; transform: translateX(-50%); font-size: 8.5px; letter-spacing: .1em; text-transform: uppercase; color: #6d7480; white-space: nowrap; }
+  .sync .ev { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); font: 9.5px var(--font-mono); color: var(--gls-yellow); white-space: nowrap; opacity: 0; }
+  .sync .pk { position: absolute; top: 9px; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--gls-yellow); box-shadow: 0 0 12px 3px rgba(255,209,0,.6); opacity: 0; }
+  .sync.go-r .pk { animation: goR .75s ease-in-out; }
+  .sync.go-l .pk { animation: goL .75s ease-in-out; }
+  .sync.go-r .ev, .sync.go-l .ev { animation: evShow 1.8s ease; }
+  .sync.go-r .end, .sync.go-l .end { animation: endOn 1s ease; }
+  @keyframes goR { 0% { left: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: calc(100% - 12px); opacity: 0; } }
+  @keyframes goL { 0% { left: calc(100% - 12px); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: 0; opacity: 0; } }
+  @keyframes evShow { 0% { opacity: 0; } 15%, 70% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes endOn { 0%, 100% { background: #3a3f49; } 40% { background: var(--gls-yellow); } }
+
+  @media (min-width: 1800px) {
+    .rail, .rail-inner { width: 296px; }
+    .st { font-size: 13.5px; padding-top: 5px; padding-bottom: 5px; }
+    .ch-h { font-size: 13px; }
+    .strip { height: 70px; } .crumbs { font-size: 14px; } .say { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="rail" id="rail" aria-label="Demo steps">
+    <div class="rail-inner">
+      <div class="brand"><span class="gls-chip">GLS</span><span class="x">×</span><span class="shipsy">shipsy</span><span class="tag">Türkiye</span></div>
+      <div class="hero" id="hero">
+        <div class="k"><span>Hero parcel</span><span id="heroPcs"></span></div>
+        <div class="cn" id="heroCn"></div>
+        <div class="route" id="heroRoute"></div>
+        <span class="status" id="heroStatus"></span>
+        <div class="sub"><span id="heroWhere"></span><b id="heroTime"></b></div>
+      </div>
+      <div class="progress">
+        <div class="row"><span id="progLabel"></span><b id="progCount"></b></div>
+        <div class="bar"><i id="progBar"></i></div>
+      </div>
+      <nav class="steps" id="steps"></nav>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="strip">
+      <button class="icon-btn" id="railBtn" title="Toggle rail (F)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M6 3v10"/></svg></button>
+      <div class="strip-main">
+      <div class="crumbs">
+        <span class="chap"><span class="no" id="chNo"></span><span id="chName"></span></span>
+        <span class="dot"></span>
+        <span class="who"><span class="avatar" id="avatar"></span><span><span class="name" id="pName"></span> <span id="pRole"></span></span></span>
+        <span class="dot"></span>
+        <span class="where"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 14.5s4.75-4.3 4.75-8A4.75 4.75 0 0 0 3.25 6.5c0 3.7 4.75 8 4.75 8Z"/><circle cx="8" cy="6.5" r="1.6"/></svg><span id="where"></span><span class="dot"></span><span class="time" id="time"></span></span>
+        <span class="opt-badge" id="optBadge">optional</span>
+      </div>
+      <div class="say" id="say"></div>
+      </div>
+      <div class="nav">
+        <span class="count" id="count"></span>
+        <button class="icon-btn" id="prevBtn" title="Previous (←)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
+        <button class="icon-btn" id="nextBtn" title="Next (→)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+      </div>
+    </header>
+
+    <section class="stage no-anim" id="stage">
+      <div class="dev device-web off" id="devWeb">
+        <div class="win-bar"><i></i><i></i><i></i><span class="win-title" id="winTitle"></span></div>
+        <div class="win-body">
+          <iframe id="webFrame" title="Web dashboard"></iframe>
+          <div class="ph" id="ph"><div class="ph-card">
+            <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4Z"/><path d="M9 4v14M15 6v14"/></svg></div>
+            <h2>Planner (custom for GLS)</h2>
+            <div class="sub" id="phSub"></div>
+            <div class="state" id="phState"></div>
+            <div class="params" id="phParams"></div>
+          </div></div>
+        </div>
+      </div>
+      <div class="sync" id="sync"><span class="lbl">live sync</span><div class="line"></div><span class="end l"></span><span class="end r"></span><span class="pk"></span><span class="ev" id="syncEv"></span></div>
+      <div class="story" id="story"><div class="story-canvas" id="storyCanvas"></div></div>
+      <div class="dev device-phone off" id="devPhone"><div class="phone-screen"><iframe id="phoneFrame" title="Mobile app"></iframe></div></div>
+    </section>
+  </main>
+</div>
+
+<script src="shared/data.js"></script>
+<script src="story/story.js"></script>
+<script>
+(function () {
+'use strict';
+
+/* Flip to true once web/planner.html (custom, built separately) is dropped in.
+   While false, planner steps show a placeholder card with the state name instead of the iframe. */
+var PLANNER_READY = true;
+
+var D = window.DEMO, P = D.people, H = D.hero;
+var STUBS = new URLSearchParams(location.search).get('stubs'); // '1' = all files, or a list: 'driver,hubops,middlemile'
+
+/* ===================== CHAPTERS + STEPS (the whole journey, one array) ===================== */
+var CHAPTERS = {
+  0: 'The story', 1: 'Booking', 2: 'Branch sees the order', 3: 'First-mile planning', 4: 'Courier pickup',
+  5: 'Asia hub & bagging', 6: 'Middle mile: load & depart', 7: 'Europe hub: receive & sort',
+  8: "Hub manager's view", 9: 'Last-mile planning', 10: 'Last-mile delivery', 11: 'Tracking history',
+  S: 'Setup'
+};
+
+var KDK = 'Kadıköy branch', ASH = D.hubs.AS.name, EUH = D.hubs.EU.name, BSK = 'Beşiktaş branch';
+var MON = 'Mon 11 Jan ', TUE = 'Tue 12 Jan ', WED = 'Wed 13 Jan ';
+
+/* Chapter 0 · story slides (full stage, rendered by story/story.js). Hash: #step=s1…s4. Demo steps keep #step=1…N. */
+var STORY = [
+  { chapter: 0, story: 'overview', label: "What we'll show today", persona: 'story', where: 'Istanbul · Asia → Europe', time: 'Mon 11 Jan → Wed 13 Jan',
+    say: 'One parcel, 11 chapters: who is on screen, which app, and what is custom for GLS' },
+  { chapter: 0, story: 'people', label: 'Who does what', persona: 'story', where: 'Roles from the FSD (§4.3, §4.4)', time: '',
+    say: 'Ten personas, their responsibilities and their app; planner vs dispatcher' },
+  { chapter: 0, story: 'words', label: 'Words we use', persona: 'story', where: 'Glossary in GLS terms', time: '',
+    say: 'The terms you will hear in the demo, each with the value shown on screen' },
+  { chapter: 0, story: 'clock', label: '24 hours of GLSTR10421', persona: 'story', where: 'Kadıköy → Sancaktepe → İkitelli → Beşiktaş', time: 'Tue 09:00 → Wed 11:05',
+    say: 'The swimlane: click a moment for the story, then jump into the demo' }
+];
+
+/* upto = index into DEMO.heroTimeline (what has happened to GLSTR10421 at this moment); -1 = not booked yet.
+   say = one line: what the persona is doing on this screen (shown in the strip, not on the screen). */
+var STEPS = STORY.concat([
+  // 1 · Booking
+  { chapter: 1, label: 'Customer books a pickup', persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: MON + '16:38', web: 'web/portal.html#s=form', upto: -1,
+    say: 'Elif Aydın books 2 boxes of textile samples for Can Yılmaz on the business portal' },
+  { chapter: 1, label: 'Review the booking',      persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: MON + '16:41', web: 'web/portal.html#s=review', upto: -1,
+    say: 'Elif checks pieces, addresses and the next-day promise before she submits' },
+  { chapter: 1, label: 'Booked, label ready',     persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: MON + '16:42', web: 'web/portal.html#s=booked', upto: 1,
+    say: 'GLSTR10421 is created with 2 labels; it waits for pickup as softdata' },
+  { chapter: 1, label: 'Or: booking by email agent', optional: true, persona: 'plannerKDK', where: 'GLS ops dashboard · booking mailbox', time: MON + '16:40', web: 'web/emailagent.html#s=overview', upto: -1,
+    say: 'One GLS booking mailbox for every customer: the agent reads each email, books it, and ops sees counts and logs' },
+  { chapter: 1, label: 'Email agent: activity log', optional: true, persona: 'plannerKDK', where: 'GLS ops dashboard · booking mailbox', time: MON + '16:43', web: 'web/emailagent.html#s=logs', upto: 1,
+    say: 'Every step the agent took on each email, with who approved what: Elif’s email shows approved by Burak Demir, CN created, reply sent' },
+  { chapter: 1, label: 'Or: at the retail counter', optional: true, persona: 'counterKDK', where: 'Kadıköy branch · Counter 1', time: MON + '14:30', web: 'web/portal.html#s=counter', upto: -1, winTitle: 'GLS · Branch counter',
+    say: 'A walk-in customer books a parcel at the Kadıköy counter: weigh, pay, print the label' },
+  // 2 · Branch sees the order
+  { chapter: 2, label: 'New order at branch',     persona: 'plannerKDK', where: KDK, time: TUE + '08:50', web: 'web/consignments.html#s=list-kdk', upto: 1,
+    say: 'Burak Demir opens Kadıköy’s consignments: the hero sits in Pickup Awaited' },
+  { chapter: 2, label: 'Open parcel details',     persona: 'plannerKDK', where: KDK, time: TUE + '08:52', web: 'web/consignments.html#s=detail&upto=1', upto: 1,
+    say: 'Burak checks the 2 pieces, the sender and the Beşiktaş consignee' },
+  // 3 · First-mile planning (custom planner)
+  { chapter: 3, label: 'Unplanned pickups',       persona: 'plannerKDK', where: KDK, time: TUE + '09:00', web: 'web/planner.html#s=fm-unplanned', upto: 1,
+    say: 'Burak, as planner, sees the new Moda Tekstil pickup PU-KDK-000318 in Unplanned, with the suggested trip on the map' },
+  { chapter: 3, label: 'Create pickup route',     persona: 'plannerKDK', where: KDK, time: TUE + '09:05', web: 'web/planner.html#s=fm-planned', upto: 2,
+    say: 'Burak adds the pickup to Emre Şahin’s trip KADIKOY000041 and applies; Emre’s app updates' },
+  { chapter: 3, label: 'Dispatch to courier',     persona: 'plannerKDK', where: KDK, time: TUE + '09:10', web: 'web/planner.html#s=fm-dispatch', upto: 2,
+    say: 'Burak, now as dispatcher, releases KADIKOY000041 to Emre in Dispatch before the 09:30 start' },
+  // 4 · Courier pickup
+  { chapter: 4, label: 'Courier goes on duty',    persona: 'courierFM', where: 'Kadıköy', time: TUE + '09:30', phone: 'phone/driver.html#s=home', upto: 2,
+    say: 'Emre Şahin goes On Duty in the Driver app; his trip is waiting' },
+  { chapter: 4, label: 'Pickup tasks',            persona: 'courierFM', where: 'Kadıköy', time: TUE + '09:41', phone: 'phone/driver.html#s=pu-tasks', web: 'web/planner.html#s=fm-live&upto=3', upto: 3,
+    say: 'Emre starts the trip; the planner’s live map follows his van' },
+  { chapter: 4, label: 'Arrive at shipper',       persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:12', phone: 'phone/driver.html#s=pu-arrive', web: 'web/planner.html#s=fm-live&upto=3', upto: 3,
+    say: 'Emre checks in at Moda Tekstil, inside the geofence' },
+  { chapter: 4, label: 'Scan both pieces',        persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:16', phone: 'phone/driver.html#s=pu-scan', web: 'web/planner.html#s=fm-live&upto=3', upto: 3,
+    say: 'Emre scans each piece: -001 and -002, 2 / 2' },
+  { chapter: 4, label: 'Pickup completed',        persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:18', phone: 'phone/driver.html#s=pu-done', web: 'web/planner.html#s=fm-live&upto=4', upto: 4,
+    say: 'Pickup Completed; the live map ticks the stop and Emre moves to the next task' },
+  // 5 · Asia hub & bagging
+  { chapter: 5, label: 'Inscanned at Asia hub',   persona: 'hubOpAS', where: ASH, time: TUE + '19:14', web: 'web/consignments.html#s=list-ashub', upto: 6,
+    say: 'Murat Ertaş sees the hero Inscan at Hub, off the 18:45 run from Kadıköy' },
+  { chapter: 5, label: 'Create bag to Europe',    persona: 'hubOpAS', where: ASH, time: TUE + '19:30', phone: 'phone/hubops.html#s=bag-create', web: 'web/bags.html#s=create', upto: 6,
+    say: 'Murat scans bag GLSBAG045 and picks IST_EU_HUB in the Hub Ops app; the web Bags module creates bags the same way' },
+  { chapter: 5, label: 'Scan parcels into bag',   persona: 'hubOpAS', where: ASH, time: TUE + '19:36', phone: 'phone/hubops.html#s=bag-scan', web: 'web/bags.html#s=scan', upto: 6,
+    say: 'Murat scans 14 Beşiktaş parcels into GLSBAG045, both hero pieces; a Kadıköy parcel is rejected' },
+  { chapter: 5, label: 'Bag sealed',              persona: 'hubOpAS', where: ASH, time: TUE + '19:50', phone: 'phone/hubops.html#s=bag-created', web: 'web/bags.html#s=sealed', upto: 7,
+    say: 'Sealed at 19:50: 14 parcels, 38.6 kg; the web shows the bag record and its own tracking' },
+  { chapter: 5, label: 'Find the bag',            persona: 'hubOpAS', where: ASH, time: TUE + '19:52', phone: 'phone/hubops.html#s=bag-search', web: 'web/bags.html#s=sealed', upto: 7,
+    say: 'Search Bag on the phone: GLSBAG045 is sealed, 14 waybills, IST_AS_HUB → IST_EU_HUB' },
+  // 6 · Middle mile (origin): load → freeze → depart → dock out → gate out
+  { chapter: 6, label: 'Hub ops at Asia hub',     persona: 'hubOpAS', where: ASH, time: TUE + '21:10', phone: 'phone/hubops.html#s=dash-as', web: 'web/middlemile.html#s=trips-as-loading', upto: 7,
+    say: 'Murat opens the Hub Ops app; the 22:00 line-haul is in Loading on the web' },
+  { chapter: 6, label: 'Scan bags onto truck',    persona: 'hubOpAS', where: ASH + ' · Dock 2', time: TUE + '21:15', phone: 'phone/hubops.html#s=mm-load', web: 'web/middlemile.html#s=trips-as-loading', upto: 7,
+    say: 'Murat scans the bags onto 34 GLS 712; the trip shows live capacity' },
+  { chapter: 6, label: 'Freeze the trip',         persona: 'hubOpAS', where: ASH + ' · Dock 2', time: TUE + '21:46', phone: 'phone/hubops.html#s=mm-frozen', web: 'web/middlemile.html#s=trips-as-loaded', upto: 8,
+    say: 'Murat freezes the trip: nothing more is added; the web moves it to Loaded' },
+  { chapter: 6, label: 'Seal & depart',           persona: 'hubOpAS', where: ASH + ' · Dock 2', time: TUE + '21:58', phone: 'phone/hubops.html#s=depart', web: 'web/middlemile.html#s=trips-as-loaded', upto: 8,
+    say: 'Murat enters seal 9100457 and the odometer reading' },
+  { chapter: 6, label: 'Departed: seal, odometer', persona: 'hubOpAS', where: ASH + ' · Dock 2', time: TUE + '22:00', phone: 'phone/hubops.html#s=departed', web: 'web/middlemile.html#s=trips-as-departed', upto: 9,
+    say: 'IST_AS_HUB000312 departs at 22:00; the web moves it to Departed' },
+  { chapter: 6, label: 'Dock out',                persona: 'hubOpAS', where: ASH + ' · Dock 2', time: TUE + '22:01', phone: 'phone/hubops.html#s=dock-out', web: 'web/middlemile.html#s=trips-as-departed', upto: 9,
+    say: 'Murat scans the truck out of Dock 2' },
+  { chapter: 6, label: 'Gate out',                persona: 'hubOpAS', where: ASH + ' · Gate 1', time: TUE + '22:03', phone: 'phone/hubops.html#s=gate-out', web: 'web/middlemile.html#s=trips-as-departed', upto: 9,
+    say: 'The truck is scanned out of Gate 1 and heads for the Bosphorus' },
+  { chapter: 6, label: 'Line-haul trip detail',   persona: 'hubOpAS', where: ASH, time: TUE + '22:05', web: 'web/middlemile.html#s=trip-detail', upto: 9,
+    say: 'Murat checks the trip record: bags, seal, odometer, every event' },
+  // 7 · Europe hub: dash → receive → unload → de-bag → sort
+  { chapter: 7, label: 'Truck expected at hub',   persona: 'hubOpEU', where: EUH, time: WED + '03:40', phone: 'phone/hubops.html#s=dash-eu', web: 'web/middlemile.html#s=inbound-eu-expected', upto: 9,
+    say: 'Levent Koç sees 34 GLS 712 as an expected vehicle at İkitelli' },
+  { chapter: 7, label: 'Receive: seal check',     persona: 'hubOpEU', where: EUH + ' · Gate 1', time: WED + '03:50', phone: 'phone/hubops.html#s=receive', web: 'web/middlemile.html#s=inbound-eu-expected', upto: 9,
+    say: 'Levent scans the seal and odometer before he can receive the trip' },
+  { chapter: 7, label: 'Seal mismatch', optional: true, persona: 'hubOpEU', where: EUH + ' · Gate 1', time: WED + '03:50', phone: 'phone/hubops.html#s=receive-mismatch', web: 'web/middlemile.html#s=inbound-eu-expected', upto: 9,
+    say: 'Side path: a wrong seal blocks the receive and alerts hub manager Serkan Aydoğan' },
+  { chapter: 7, label: 'Received at Europe hub',  persona: 'hubOpEU', where: EUH + ' · Gate 1', time: WED + '03:52', phone: 'phone/hubops.html#s=received', web: 'web/middlemile.html#s=inbound-eu-arrived', upto: 10,
+    say: 'The seal matches: received at 03:52; the web moves it to Arrived' },
+  { chapter: 7, label: 'Unload the truck',        persona: 'hubOpEU', where: EUH + ' · Dock 4', time: WED + '03:58', phone: 'phone/hubops.html#s=unload', web: 'web/middlemile.html#s=inbound-eu-unloading', upto: 10,
+    say: 'Levent scans each bag off the truck; a gap warns but does not block' },
+  { chapter: 7, label: 'Unloading complete',      persona: 'hubOpEU', where: EUH + ' · Dock 4', time: WED + '04:08', phone: 'phone/hubops.html#s=unloaded', web: 'web/middlemile.html#s=inbound-eu-completed', upto: 11,
+    say: 'Unloaded at 04:08; the inbound trip is completed on the web' },
+  { chapter: 7, label: 'Pick bag to de-bag',      persona: 'hubOpEU', where: EUH, time: WED + '04:12', phone: 'phone/hubops.html#s=debag-select', web: 'web/bags.html#s=debag', upto: 11,
+    say: 'Levent opens De-Bag and picks GLSBAG045 from the bags that came off the truck' },
+  { chapter: 7, label: 'De-bag GLSBAG045',        persona: 'hubOpEU', where: EUH, time: WED + '04:16', phone: 'phone/hubops.html#s=debag', web: 'web/bags.html#s=debag', upto: 11,
+    say: 'Levent scans GLSBAG045’s parcels out, both hero pieces first' },
+  { chapter: 7, label: 'Sort to Beşiktaş',        persona: 'hubOpEU', where: EUH, time: WED + '04:20', phone: 'phone/hubops.html#s=sort', upto: 12,
+    say: 'The sort scan sends GLSTR10421 to Beşiktaş for the 07:30 truck' },
+  // 8 · Hub manager's view
+  { chapter: 8, label: 'Europe hub overview',     persona: 'hubMgrEU', where: EUH, time: WED + '07:25', web: 'web/middlemile.html#s=overview-eu', upto: 12,
+    say: 'Serkan Aydoğan checks the night’s line-haul and the 07:30 trucks before they leave' },
+  { chapter: 8, label: 'All parcels at hub',      persona: 'hubMgrEU', where: EUH, time: WED + '07:28', web: 'web/consignments.html#s=list-euhub', upto: 12,
+    say: 'Serkan sees every parcel at İkitelli by status, the hero sorted to Beşiktaş' },
+  // 9 · Last-mile planning (custom planner)
+  { chapter: 9, label: 'Parcels at Beşiktaş',     persona: 'plannerBSK', where: BSK, time: WED + '08:30', web: 'web/consignments.html#s=list-bsk', upto: 13,
+    say: 'Selin Kaya sees the 07:30 truck’s parcels arrive at Beşiktaş' },
+  { chapter: 9, label: 'Unplanned deliveries',    persona: 'plannerBSK', where: BSK, time: WED + '08:40', web: 'web/planner.html#s=lm-unplanned', upto: 13,
+    say: 'Selin, as planner, reviews the 07:30 plan; Can Yılmaz’s parcel came on the 08:30 truck and is still unplanned' },
+  { chapter: 9, label: 'Create delivery route',   persona: 'plannerBSK', where: BSK, time: WED + '08:52', web: 'web/planner.html#s=lm-planned', upto: 14,
+    say: 'Selin adds GLSTR10421 to Ozan Çelik’s trip BESIKTAS000087 and applies: stop 4 of 8' },
+  { chapter: 9, label: 'Dispatch to courier',     persona: 'plannerBSK', where: BSK, time: WED + '08:55', web: 'web/planner.html#s=lm-dispatch', upto: 14,
+    say: 'Selin, as dispatcher, releases BESIKTAS000087 to Ozan in Dispatch before the 09:30 start' },
+  // 10 · Last-mile delivery
+  { chapter: 10, label: "Courier's day starts",   persona: 'courierLM', where: BSK, time: WED + '09:05', phone: 'phone/driver.html#s=lm-home', upto: 14,
+    say: 'Ozan Çelik is on duty with 8 deliveries on BESIKTAS000087' },
+  { chapter: 10, label: 'Load parcels by group',  persona: 'courierLM', where: BSK, time: WED + '09:10', phone: 'phone/driver.html#s=lm-load', upto: 14,
+    say: 'Ozan scans each parcel into its van group; the hero goes to group C' },
+  { chapter: 10, label: 'Load frozen',            persona: 'courierLM', where: BSK, time: WED + '09:25', phone: 'phone/driver.html#s=lm-frozen', upto: 14,
+    say: 'Ozan freezes the load; a scan-count gap would warn, not block. He swipes Start Trip' },
+  { chapter: 10, label: 'Sequence the stops',     persona: 'courierLM', where: BSK, time: WED + '09:28', phone: 'phone/driver.html#s=lm-sequence', upto: 14,
+    say: 'Ozan taps the delivery clusters in the order he will drive them' },
+  { chapter: 10, label: 'Route preview',          persona: 'courierLM', where: BSK, time: WED + '09:30', phone: 'phone/driver.html#s=lm-preview', upto: 14,
+    say: 'Ozan checks the ETAs for all 8 stops' },
+  { chapter: 10, label: 'Out for delivery',       persona: 'courierLM', where: 'Beşiktaş', time: WED + '09:34', phone: 'phone/driver.html#s=lm-tasks', web: 'web/planner.html#s=lm-live&upto=15', upto: 15,
+    say: 'Out For Delivery at 09:34; Selin follows Ozan on the live map' },
+  { chapter: 10, label: 'Customer gets the SMS: tracking link + OTP', persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '09:34', phone: 'phone/consignee.html#s=sms-ofd', web: 'web/planner.html#s=lm-live&upto=15', upto: 15,
+    say: 'Can Yılmaz gets the GLS SMS: delivery today 10:45–11:45, live tracking link and delivery code 4821' },
+  { chapter: 10, label: 'Geofence alert: arrived 412 m away', optional: true, persona: 'courierLM', where: 'Akmerkez Sok. 135 · Etiler', time: WED + '09:51', phone: 'phone/driver.html#s=lm-geofence', web: 'web/planner.html#s=lm-live&upto=15', upto: 15,
+    say: 'Ozan taps Arrived 412 m from stop 1: the app warns with a map; if he continues, the check-in is flagged as suspicious' },
+  { chapter: 10, label: 'Stop 3: not at home',    persona: 'courierLM', where: 'Nispetiye Cad. 57 · Etiler', time: WED + '10:37', phone: 'phone/driver.html#s=lm-failed', web: 'web/planner.html#s=lm-live&upto=15', upto: 15,
+    say: 'Deniz Aksoy does not answer the door or the phone: Ozan taps UNDELIVERED on GLSTR10433' },
+  { chapter: 10, label: 'Pick the failure reason', persona: 'courierLM', where: 'Nispetiye Cad. 57 · Etiler', time: WED + '10:38', phone: 'phone/driver.html#s=lm-reason', web: 'web/planner.html#s=lm-live&upto=15', upto: 15,
+    say: 'Ozan picks CUSTOMER NOT AVAILABLE from the GLS failure reasons' },
+  { chapter: 10, label: 'Confirm and capture proof', persona: 'courierLM', where: 'Nispetiye Cad. 57 · Etiler', time: WED + '10:39', phone: 'phone/driver.html#s=lm-fconfirm', web: 'web/planner.html#s=lm-live&upto=15', upto: 15,
+    say: 'Ozan confirms the failed delivery, photographs the door, then adds the piece attempt proof' },
+  { chapter: 10, label: 'Add a comment', persona: 'courierLM', where: 'Nispetiye Cad. 57 · Etiler', time: WED + '10:41', phone: 'phone/driver.html#s=lm-comment', web: 'web/planner.html#s=lm-live&upto=15', upto: 15,
+    say: 'Ozan adds a comment and submits: GLSTR10433 turns red on Selin’s live map; the parcel stays for the branch' },
+  { chapter: 10, label: 'Stop 4: arrive, geofence', persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:02', phone: 'phone/driver.html#s=lm-arrive', web: 'web/planner.html#s=lm-live&upto=16&failed=1', upto: 16,
+    say: 'Ozan arrives at Can Yılmaz’s door, 8 m inside the geofence' },
+  { chapter: 10, label: 'Scan both pieces',       persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:03', phone: 'phone/driver.html#s=lm-pod-scan', web: 'web/planner.html#s=lm-live&upto=16&failed=1', upto: 16,
+    say: 'Ozan scans both pieces at the door: 2 / 2' },
+  { chapter: 10, label: 'Customer OTP',           persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:03', phone: 'phone/driver.html#s=lm-otp', web: 'web/planner.html#s=lm-live&upto=16&failed=1', upto: 16,
+    say: 'Can reads out OTP 4821 from his SMS; Ozan enters it' },
+  { chapter: 10, label: 'Customer signature',     persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:04', phone: 'phone/driver.html#s=lm-signature', web: 'web/planner.html#s=lm-live&upto=16&failed=1', upto: 16,
+    say: 'Can signs on Ozan’s handheld' },
+  { chapter: 10, label: 'POD photo',              persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:05', phone: 'phone/driver.html#s=lm-photo', web: 'web/planner.html#s=lm-live&upto=16&failed=1', upto: 16,
+    say: 'Ozan takes the proof-of-delivery photo and submits' },
+  { chapter: 10, label: 'Delivered',              persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:05', phone: 'phone/driver.html#s=lm-delivered', web: 'web/planner.html#s=lm-live&upto=17&failed=1', upto: 17,
+    say: 'Delivered at 11:05, next day as promised; stop 5 unlocks' },
+  { chapter: 10, label: 'Delivered: SMS with feedback link', persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:06', phone: 'phone/consignee.html#s=sms-delivered', web: 'web/planner.html#s=lm-live&upto=17&failed=1', upto: 17,
+    say: 'Can gets the delivered SMS with a link to rate the delivery: stars and an optional comment' },
+  { chapter: 10, label: 'Same-day reattempt',     persona: 'courierLM', where: 'Nispetiye Cad. 57 · Beşiktaş', time: WED + '15:20', phone: 'phone/driver.html#s=lm-reattempt', web: 'web/planner.html#s=lm-live&upto=17&failed=1&reattempt=1', upto: 17,
+    say: 'Deniz called back: Ozan reattempts GLSTR10433 the same afternoon' },
+  // 11 · Tracking history
+  { chapter: 11, label: 'Parcel details',         persona: 'plannerKDK', where: KDK, time: WED + '15:30', web: 'web/consignments.html#s=detail&upto=17', upto: 17,
+    say: 'Burak opens GLSTR10421 again: delivered, with OTP, signature and photo' },
+  { chapter: 11, label: 'Full tracking history',  persona: 'plannerKDK', where: KDK, time: WED + '15:31', web: 'web/consignments.html#s=tracking&upto=17', upto: 17,
+    say: 'Every scan from Mon 16:42 to Wed 11:05, with who, where and which app' },
+  // Setup appendix
+  { chapter: 'S', label: 'Route',                 persona: 'admin', where: 'Setup · Masters', web: 'web/middlemile.html#s=setup-route', say: 'The fixed line-haul and shuttle routes between hubs and branches' },
+  { chapter: 'S', label: 'Connection',            persona: 'admin', where: 'Setup · Masters', web: 'web/middlemile.html#s=setup-connection', say: 'Scheduled departures and arrivals: 18:45, 22:00 → 03:50, 07:30 → 08:30' },
+  { chapter: 'S', label: 'Vehicle make',          persona: 'admin', where: 'Setup · Masters', web: 'web/middlemile.html#s=setup-vehicle-make', say: 'Vehicle capacities that drive the live load gauge' },
+  { chapter: 'S', label: 'Bagging master',        persona: 'admin', where: 'Setup · Masters', web: 'web/middlemile.html#s=setup-bagging', say: 'Bag types and rules: 0–25 kg, one destination per bag' },
+  { chapter: 'S', label: 'TAT',                   persona: 'admin', where: 'Setup · Masters', web: 'web/middlemile.html#s=setup-tat', say: 'Standard TAT master: Istanbul next day, 18:00 cut-off' },
+  { chapter: 'S', label: 'Serviceability',        persona: 'admin', where: 'Setup · Masters', web: 'web/middlemile.html#s=setup-serviceability', say: 'Standard serviceability master: which postcodes, which days' }
+]);
+var NS = STORY.length;
+
+/* ===================== EVENT MAP =====================
+   advance: [[from, to], ...]  if the current step shows `from`, jump to the next step (same chapter, ≤3 ahead) that shows `to`.
+   sync:    [url, ...]         move the OTHER visible frame to url, if that frame currently holds the same file.
+   upto:    heroTimeline index reached by this event (updates the hero status live).
+   Keys are "file:state" (file name without .html). */
+var EVENTS = {
+  // via:'email' = booked by the email booking agent on the GLS ops dashboard (web/emailagent.html, optional steps).
+  // On those steps the screen moves itself (email → booked) and the shell stays; from another chapter-1 step it jumps to the
+  // first one (step[0]), showing the `show` url.
+  'booking.created':      { upto: 1,  advance: [['portal:form', 'portal:booked'], ['portal:review', 'portal:booked']],
+                            via: { email: { step: ['emailagent:overview', 'emailagent:logs'], show: 'web/emailagent.html#s=booked' } } },
+  'planner.routeCreated': { upto: null, advance: [['planner:fm-unplanned', 'planner:fm-planned'], ['planner:lm-unplanned', 'planner:lm-planned']] },
+  'planner.dispatched':   { advance: [['planner:fm-planned', 'planner:fm-dispatch'], ['planner:lm-planned', 'planner:lm-dispatch']] },
+  'driver.onDuty':        { advance: [['driver:home', 'driver:pu-tasks'], ['driver:lm-home', 'driver:lm-load']] },
+  'driver.pickedUp':      { upto: 4,  sync: ['web/planner.html#s=fm-live&upto=4'], advance: [['driver:pu-scan', 'driver:pu-done']] },
+  // bag.created / bag.sealed come from either the web Bags page or the Hub Ops app (Create Bag); sync only touches the other frame if it holds bags.html.
+  'bag.created':          { sync: ['web/bags.html#s=scan'], advance: [['bags:create', 'bags:scan'], ['hubops:bag-create', 'hubops:bag-scan']] },
+  'bag.sealed':           { upto: 7,  sync: ['web/bags.html#s=sealed'], advance: [['bags:scan', 'bags:sealed'], ['hubops:bag-scan', 'hubops:bag-created']] },
+  'hub.bagSelected':      { advance: [['hubops:debag-select', 'hubops:debag']] },
+  'hub.frozen':           { upto: 8,  sync: ['web/middlemile.html#s=trips-as-loaded'], advance: [['hubops:mm-load', 'hubops:mm-frozen']] },
+  'hub.departed':         { upto: 9,  sync: ['web/middlemile.html#s=trips-as-departed'] },
+  'hub.gatedOut':         { upto: 9,  sync: ['web/middlemile.html#s=trips-as-departed'] },
+  'hub.received':         { upto: 10, sync: ['web/middlemile.html#s=inbound-eu-arrived'] },
+  'hub.unloaded':         { upto: 11, sync: ['web/middlemile.html#s=inbound-eu-completed'] },
+  'hub.debagged':         { upto: 12, sync: ['web/bags.html#s=debag'] },
+  'bag.debagged':         { upto: 12 },
+  'hub.sorted':           { upto: 12 },
+  'driver.loaded':        { advance: [['driver:lm-load', 'driver:lm-frozen']] },
+  // The Driver app fires tripStarted from lm-frozen (START TRIP swipe); the courier then sequences the stops.
+  'driver.tripStarted':   { upto: 15, sync: ['web/planner.html#s=lm-live&upto=15'], advance: [['driver:lm-frozen', 'driver:lm-sequence'], ['driver:lm-preview', 'driver:lm-tasks']] },
+  'driver.failed':        { upto: 15, sync: ['web/planner.html#s=lm-live&upto=15&failed=1', 'web/consignments.html#s=tracking&upto=15'] },
+  'driver.delivered':     { upto: 17, sync: ['web/planner.html#s=lm-live&upto=17&failed=1', 'web/consignments.html#s=tracking&upto=17'],
+                            advance: [['driver:lm-photo', 'driver:lm-delivered'], ['driver:lm-signature', 'driver:lm-delivered']] }
+};
+
+/* ===================== helpers ===================== */
+var $ = function (id) { return document.getElementById(id); };
+function fileOf(url) { return url.split('#')[0]; }
+function stateOf(url) { var h = url.split('#')[1] || ''; return new URLSearchParams(h).get('s') || ''; }
+function keyOf(url) { if (!url) return ''; var f = fileOf(url).split('/').pop().replace('.html', ''); return f + ':' + stateOf(url); }
+function isPlaceholder(url) { return !PLANNER_READY && fileOf(url) === 'web/planner.html'; }
+function resolve(url) {
+  var parts = url.split('#'), name = parts[0].split('/').pop().replace('.html', '');
+  if (!STUBS || (STUBS !== '1' && STUBS.split(',').indexOf(name) < 0)) return url;
+  return '_stubs/stub.html?f=' + encodeURIComponent(parts[0]) + '#' + (parts[1] || '');
+}
+function persona(key) {
+  var v = P[key];
+  if (key === 'shipper') return { name: P.shipper.contact, role: P.shipper.name };
+  if (key === 'courierFM') return { name: v.name, role: 'Kadıköy courier · ' + v.vehicle };
+  if (key === 'courierLM') return { name: v.name, role: 'Beşiktaş courier · ' + v.vehicle };
+  if (key === 'admin') return { name: 'GLS admin', role: 'Shipsy setup' };
+  if (key === 'consignee') return { name: v.name, role: 'Consignee · Beşiktaş' };
+  if (key === 'counterKDK') return { name: 'Kerem Doğan', role: 'Counter agent · Kadıköy branch' };
+  if (key === 'story') return { name: 'GLS × Shipsy', role: 'The story' };
+  var m = /^(.*?)\s*\((.*)\)$/.exec(v || '');
+  return m ? { name: m[1], role: m[2].charAt(0).toUpperCase() + m[2].slice(1) } : { name: String(v || ''), role: '' };
+}
+function initials(n) { return n.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase(); }
+function statusClass(s) {
+  if (/Delivered$/.test(s)) return 'green';
+  if (/Awaited|Softdata/.test(s)) return 'amber';
+  if (/Scheduled|Out For/.test(s)) return 'blue';
+  if (s === 'Draft' || s === '—') return 'grey';
+  return '';
+}
+var WIN_TITLES = { emailagent: 'Shipsy · Email Bookings', portal: 'Shipsy · Business Portal', booking: 'Shipsy · Business Portal', consignments: 'Shipsy · Consignments', bags: 'Shipsy · Bags', planner: 'Shipsy · Planner', middlemile: 'Shipsy · Middle Mile' };
+
+var JOURNEY = STEPS.filter(function (s) { return s.chapter !== 'S'; }).length;
+
+/* ===================== frames ===================== */
+var frames = {
+  web:   { key: 'web',   dev: $('devWeb'),   el: $('webFrame'),   file: null, url: null, logical: null, dirty: false, ph: false, visible: false },
+  phone: { key: 'phone', dev: $('devPhone'), el: $('phoneFrame'), file: null, url: null, logical: null, dirty: false, ph: false, visible: false }
+};
+
+function showPlaceholder(f, url) {
+  var s = stateOf(url), params = new URLSearchParams(url.split('#')[1] || ''); params.delete('s');
+  $('phState').textContent = s;
+  $('phSub').textContent = (s.indexOf('fm') === 0 ? 'First mile · ' + D.branches.KDK.name : 'Last mile · ' + D.branches.BSK.name);
+  $('phParams').textContent = params.toString().replace(/&/g, '  ·  ');
+  $('ph').classList.add('on'); f.el.style.visibility = 'hidden'; f.ph = true; f.logical = url;
+}
+
+/* Point a frame at a logical url. New file → load; same file → hash only (no reload). */
+function setFrame(f, url, force) {
+  if (isPlaceholder(url)) { showPlaceholder(f, url); return; }
+  if (f === frames.web) { $('ph').classList.remove('on'); f.el.style.visibility = ''; f.ph = false; }
+  var real = resolve(url), file = fileOf(real);
+  f.logical = url;
+  var hash = real.split('#')[1] || '';
+  if (f.file !== file) { f.el.src = real; f.file = file; f.path = file; f.url = real; f.dirty = false; return; }
+  if (f.url === real && !(force && f.dirty)) return;
+  if (f.url === real) { // hard reset: the screen moved itself and the presenter re-clicked the step
+    f.path = file + (file.indexOf('?') < 0 ? '?' : '&') + 'r=' + Date.now();
+    f.el.src = f.path + '#' + hash; f.url = real; f.dirty = false; return;
+  }
+  var abs = new URL(f.path + '#' + hash, location.href).href; // same document, new fragment → hashchange, no reload
+  try { f.el.contentWindow.location.replace(abs); } catch (e) { f.el.src = abs; }
+  f.url = real; f.dirty = false;
+}
+
+/* ===================== layout ===================== */
+var WN = { w: 1440, h: 894 }, PN = { w: 404, h: 824 };
+var mode = 'web';
+function place(dev, x, y, s) { dev.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + s.toFixed(4) + ')'; }
+function layout(animate) {
+  var stage = $('stage'), sync = $('sync');
+  stage.classList.toggle('no-anim', !animate);
+  var W = stage.clientWidth, Ht = stage.clientHeight, pad = Math.max(20, Math.min(36, W * 0.022));
+  var w = W - pad * 2, h = Ht - pad * 2, s, x0;
+  if (mode === 'story') {
+    // Slides are 1280 wide; height follows the stage aspect (780…940) so they fill the stage.
+    var sp0 = 12, ch = Math.round(Math.max(780, Math.min(940, 1280 * (Ht - sp0 * 2) / Math.max(1, W - sp0 * 2))));
+    var ss = Math.min((W - sp0 * 2) / 1280, (Ht - sp0 * 2) / ch), cv = $('storyCanvas');
+    cv.style.height = ch + 'px';
+    cv.style.transform = 'translate(' + ((W - 1280 * ss) / 2).toFixed(1) + 'px,' + ((Ht - ch * ss) / 2).toFixed(1) + 'px) scale(' + ss.toFixed(4) + ')';
+    if (cv.__h !== ch) { cv.__h = ch; if (window.GLS_STORY && STEPS[cur - 1].story) GLS_STORY.relayout(cv); }
+  } else if (mode === 'web') {
+    s = Math.min(w / WN.w, h / WN.h);
+    place(frames.web.dev, pad + (w - WN.w * s) / 2, pad + (h - WN.h * s) / 2, s);
+    place(frames.phone.dev, pad + (w - PN.w * s) / 2 + w * 0.15, pad + (h - PN.h * s) / 2, Math.min(h / PN.h, 1) * 0.92);
+  } else if (mode === 'phone') {
+    s = Math.min(h / PN.h, w / PN.w, 1.2);
+    place(frames.phone.dev, pad + (w - PN.w * s) / 2, pad + (h - PN.h * s) / 2, s);
+    var sw0 = Math.min(w / WN.w, h / WN.h) * 0.9;
+    place(frames.web.dev, pad + (w - WN.w * sw0) / 2, pad + (h - WN.h * sw0) / 2, sw0);
+  } else {
+    var gap = Math.max(76, Math.min(120, w * 0.06));
+    var sp = Math.min(h / PN.h, 1.1);
+    var sw = Math.min((w - PN.w * sp - gap) / WN.w, h / WN.h);
+    if (sw < 0.56) { sp = Math.max(0.8, sp * 0.88); sw = Math.min((w - PN.w * sp - gap) / WN.w, h / WN.h); }
+    var total = PN.w * sp + gap + WN.w * sw; x0 = pad + (w - total) / 2;
+    place(frames.phone.dev, x0, pad + (h - PN.h * sp) / 2, sp);
+    place(frames.web.dev, x0 + PN.w * sp + gap, pad + (h - WN.h * sw) / 2, sw);
+    sync.style.left = (x0 + PN.w * sp + 6) + 'px';
+    sync.style.width = (gap - 12) + 'px';
+    sync.style.top = (pad + h / 2 - 15) + 'px';
+  }
+  sync.classList.toggle('on', mode === 'both');
+}
+new ResizeObserver(function () { layout(false); }).observe($('stage'));
+
+/* ===================== numbering =====================
+   cur is an index into STEPS (1-based, story slides first). Demo steps keep their old numbers: n = cur - NS. */
+function numLabel(i) { return i <= NS ? 'abcdefgh'.charAt(i - 1) : String(i - NS); }
+function hashFor(i) { return i <= NS ? 's' + i : String(i - NS); }
+function findKey(key) {
+  for (var i = NS; i < STEPS.length; i++) { if (keyOf(STEPS[i].web) === key || keyOf(STEPS[i].phone) === key) return i + 1; }
+  return 0;
+}
+var storyApi = {
+  goKey: function (key) { var i = findKey(key); if (i) go(i); },
+  goChapter: function (ch) { var i = STEPS.findIndex(function (x) { return x.chapter === ch; }); if (i >= 0) go(i + 1); },
+  find: function (key) { var i = findKey(key); return i ? { label: STEPS[i - 1].label, num: i - NS } : null; }
+};
+
+/* ===================== rail ===================== */
+function buildRail() {
+  var nav = $('steps'), html = '', lastCh = null;
+  var icoWeb = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1" y="2" width="10" height="7.5" rx="1"/></svg>';
+  var icoPh = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3.5" y="1" width="5" height="10" rx="1.2"/></svg>';
+  STEPS.forEach(function (st, i) {
+    if (st.chapter !== lastCh) {
+      if (lastCh !== null) html += '</div>';
+      var first = STEPS.findIndex(function (x) { return x.chapter === st.chapter; }) + 1;
+      html += '<div class="ch' + (st.chapter === 'S' ? ' appendix' : st.chapter === 0 ? ' ch-story' : '') + '" data-ch="' + st.chapter + '"><div class="ch-h" data-n="' + first + '"><span class="no">' +
+        (st.chapter === 'S' ? '··' : String(st.chapter).padStart(2, '0')) + '</span>' + CHAPTERS[st.chapter] + '</div>';
+      lastCh = st.chapter;
+    }
+    html += '<button class="st" data-n="' + (i + 1) + '"><span class="n">' + numLabel(i + 1) + '</span><span class="lb">' + st.label + '</span>' +
+      (st.story ? '' : st.optional ? '<span class="opt">optional</span>' : '<span class="ico">' + (st.phone ? icoPh : '') + (st.web ? icoWeb : '') + '</span>') + '</button>';
+  });
+  nav.innerHTML = html + '</div>';
+  nav.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-n]'); if (!b) return;
+    var n = +b.getAttribute('data-n'); go(n, { force: n === cur });
+  });
+}
+
+/* ===================== render ===================== */
+var cur = 1, liveUpto = null;
+
+function heroRender(bump) {
+  var st = STEPS[cur - 1], u = st.upto;
+  if (liveUpto != null && u != null) u = Math.max(u, liveUpto);
+  var status, where = '', time = '';
+  if (st.story) { status = 'Next day · Istanbul'; where = 'Kadıköy → Beşiktaş'; time = 'Mon 16:42 → Wed 11:05'; }
+  else if (u == null) { status = '—'; where = 'Setup'; }
+  else if (u < 0) { status = 'Draft'; where = /emailagent/.test(st.web || '') ? 'Booking mailbox' : 'Business portal'; time = 'booking…'; }
+  else { var e = D.heroTimeline[u]; status = e.status; where = e.hub; time = e.t; }
+  var el = $('heroStatus');
+  var changed = el.textContent !== status;
+  el.textContent = status; el.className = 'status ' + statusClass(status);
+  if (bump && changed) { void el.offsetWidth; el.classList.add('bump'); }
+  $('heroWhere').textContent = where; $('heroTime').textContent = time;
+}
+
+function render(force, animate) {
+  var st = STEPS[cur - 1];
+  var m = st.story ? 'story' : st.web && st.phone ? 'both' : st.web ? 'web' : 'phone';
+  ['web', 'phone'].forEach(function (k) {
+    var f = frames[k], url = st[k];
+    if (url) setFrame(f, url, force);
+    f.visible = !!url;
+    f.dev.classList.toggle('off', !url);
+  });
+  mode = m;
+  $('story').classList.toggle('on', m === 'story');
+  if (m === 'story' && window.GLS_STORY) GLS_STORY.render($('storyCanvas'), st.story, storyApi);
+  layout(animate !== false);
+
+  // strip
+  var p = persona(st.persona);
+  $('chNo').textContent = st.chapter === 'S' ? 'Setup' : String(st.chapter).padStart(2, '0');
+  $('say').textContent = st.say || '';
+  $('chName').textContent = st.chapter === 'S' ? st.label : CHAPTERS[st.chapter];
+  $('avatar').textContent = initials(p.name);
+  $('pName').textContent = p.name; $('pRole').textContent = p.role ? '· ' + p.role : '';
+  $('where').textContent = st.where; $('time').textContent = st.time || '';
+  $('time').previousElementSibling.style.display = st.time ? '' : 'none';
+  $('optBadge').classList.toggle('on', !!st.optional);
+  if (st.web) $('winTitle').textContent = st.winTitle || WIN_TITLES[fileOf(st.web).split('/').pop().replace('.html', '')] || '';
+
+  // counts + progress
+  var inJourney = cur <= JOURNEY, isStory = cur <= NS, dn = cur - NS, DN = JOURNEY - NS;
+  $('count').innerHTML = isStory ? 'Story <b>' + cur + '</b> / ' + NS : inJourney ? '<b>' + dn + '</b> / ' + DN : 'Setup';
+  $('progLabel').textContent = inJourney ? CHAPTERS[st.chapter] : 'Setup appendix';
+  $('progCount').textContent = isStory ? 'story ' + cur + ' / ' + NS : inJourney ? dn + ' / ' + DN : '';
+  $('progBar').style.width = (isStory ? 0 : inJourney ? ((dn - 1) / (DN - 1)) * 100 : 100) + '%';
+  $('prevBtn').disabled = cur <= 1; $('nextBtn').disabled = cur >= STEPS.length;
+
+  // rail highlight
+  var nav = $('steps');
+  nav.querySelectorAll('.st').forEach(function (b) {
+    var n = +b.getAttribute('data-n');
+    b.classList.toggle('cur', n === cur); b.classList.toggle('done', n < cur && cur <= JOURNEY);
+  });
+  nav.querySelectorAll('.ch').forEach(function (c) { c.classList.toggle('on', c.getAttribute('data-ch') === String(st.chapter)); });
+  var curEl = nav.querySelector('.st.cur');
+  if (curEl) {
+    var r = curEl.getBoundingClientRect(), nr = nav.getBoundingClientRect();
+    if (r.top < nr.top + 40 || r.bottom > nr.bottom - 40) nav.scrollTop += (r.top - nr.top) - nr.height * 0.4;
+  }
+  heroRender(false);
+}
+
+function go(n, opts) {
+  opts = opts || {};
+  n = Math.max(1, Math.min(STEPS.length, n | 0));
+  var changed = n !== cur;
+  cur = n; liveUpto = null;
+  render(!!opts.force, opts.animate);
+  if (changed || opts.force) history.replaceState(null, '', location.pathname + location.search + '#step=' + hashFor(n));
+}
+function next() { var n = cur + 1; while (n <= JOURNEY && STEPS[n - 1].optional) n++; if (n <= STEPS.length) go(n); }
+function prev() { var n = cur - 1; while (n > 1 && STEPS[n - 1].optional) n--; if (n >= 1) go(n); }
+
+/* ===================== sync ===================== */
+var syncTimer = null;
+function pulse(fromKey, name) {
+  var other = frames[fromKey === 'web' ? 'phone' : 'web'];
+  if (mode === 'both') {
+    var s = $('sync');
+    s.classList.remove('go-r', 'go-l'); void s.offsetWidth;
+    $('syncEv').textContent = name;
+    s.classList.add(fromKey === 'phone' ? 'go-r' : 'go-l');
+    clearTimeout(syncTimer); syncTimer = setTimeout(function () { s.classList.remove('go-r', 'go-l'); }, 1900);
+    setTimeout(function () { other.dev.classList.remove('flash'); void other.dev.offsetWidth; other.dev.classList.add('flash'); }, 520);
+    setTimeout(function () { other.dev.classList.remove('flash'); }, 1700);
+  }
+}
+
+function onEvent(fromKey, name, via) {
+  var ev = EVENTS[name];
+  frames[fromKey].dirty = true;
+  if (!ev) { console.info('[shell] unmapped event', name); return; }
+  var st = STEPS[cur - 1];
+  // (b) sync the other frame
+  (ev.sync || []).forEach(function (url) {
+    ['web', 'phone'].forEach(function (k) {
+      var f = frames[k];
+      if (k === fromKey || !f.visible || !f.logical) return;
+      if (fileOf(f.logical) !== fileOf(url)) return;
+      setFrame(f, url, false);
+    });
+  });
+  if (ev.upto != null && st.upto != null && ev.upto > (liveUpto != null ? liveUpto : st.upto)) { liveUpto = ev.upto; heroRender(true); }
+  pulse(fromKey, name);
+  var keys = [keyOf(st.web), keyOf(st.phone)];
+  // (a0) an alternate path (e.g. booking via the email agent): stay on its step, or jump to it keeping the screen's own state
+  var alt = via && ev.via && ev.via[via];
+  if (alt) {
+    var altSteps = [].concat(alt.step);
+    if (keys.some(function (k) { return altSteps.indexOf(k) >= 0; })) return;
+    for (var j = cur; j < Math.min(STEPS.length, cur + 4); j++) {
+      if (STEPS[j].chapter !== st.chapter) break;
+      if (keyOf(STEPS[j].web) === altSteps[0]) {
+        var keepA = liveUpto, tgt = j + 1;
+        setTimeout(function () { go(tgt); setFrame(frames.web, alt.show, false); frames.web.dirty = true; if (keepA != null) { liveUpto = keepA; heroRender(false); } }, 350);
+        return;
+      }
+    }
+    return;
+  }
+  // (a) auto-advance within the chapter
+  (ev.advance || []).some(function (rule) {
+    if (keys.indexOf(rule[0]) < 0) return false;
+    for (var i = cur; i < Math.min(STEPS.length, cur + 3); i++) {
+      var t = STEPS[i];
+      if (t.chapter !== st.chapter) break;
+      if (keyOf(t.web) === rule[1] || keyOf(t.phone) === rule[1]) {
+        var keep = liveUpto;
+        setTimeout(function () { go(i + 1); if (keep != null && keep > STEPS[i].upto) { liveUpto = keep; heroRender(false); } }, 350);
+        return true;
+      }
+    }
+    return false;
+  });
+}
+
+window.addEventListener('message', function (e) {
+  var d = e.data; if (!d || typeof d !== 'object') return;
+  var fromKey = e.source === frames.web.el.contentWindow ? 'web' : e.source === frames.phone.el.contentWindow ? 'phone' : null;
+  if (d.gls === 'key') { handleKey(d.key); return; }
+  if (d.gls !== 'event' || !d.name) return;
+  if (!fromKey || !frames[fromKey].visible || frames[fromKey].ph) return;
+  onEvent(fromKey, String(d.name), d.via ? String(d.via) : null);
+});
+
+/* ===================== keys + buttons ===================== */
+function toggleRail() { $('app').classList.toggle('rail-hidden'); }
+function handleKey(k) {
+  if (k === 'ArrowRight' || k === 'PageDown') next();
+  else if (k === 'ArrowLeft' || k === 'PageUp') prev();
+  else if (k === 'Home') go(1);
+  else if (k === 'End') go(JOURNEY);
+  else if (k === 'f' || k === 'F') toggleRail();
+  else return false;
+  return true;
+}
+document.addEventListener('keydown', function (e) {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (handleKey(e.key)) e.preventDefault();
+});
+$('prevBtn').onclick = prev; $('nextBtn').onclick = next; $('railBtn').onclick = toggleRail;
+$('rail').addEventListener('transitionend', function () { layout(false); });
+
+function readHash() {
+  var m = /step=s(\d+)/.exec(location.hash); if (m) return Math.max(1, Math.min(NS, +m[1]));
+  m = /step=(\d+)/.exec(location.hash); return m ? +m[1] + NS : 1;
+}
+window.addEventListener('hashchange', function () { var n = readHash(); if (n !== cur) go(n); });
+
+/* test hook (used by verification only) */
+window.__gls = { go: function (n) { go(n + NS); }, story: function (k) { go(k); }, fire: onEvent, steps: STEPS.slice(NS), events: EVENTS, state: function () { return { cur: cur - NS, story: cur <= NS ? cur : 0, mode: mode, liveUpto: liveUpto, web: frames.web.logical, phone: frames.phone.logical, webUrl: frames.web.url, phoneUrl: frames.phone.url }; } };
+
+$('heroCn').textContent = H.cn;
+$('heroPcs').textContent = H.pieces + ' pcs · ' + H.service;
+$('heroRoute').textContent = D.branches[H.origin].name + ' → ' + D.branches[H.destination].name;
+buildRail();
+cur = Math.max(1, Math.min(STEPS.length, readHash()));
+render(false, false);
+requestAnimationFrame(function () { requestAnimationFrame(function () { $('stage').classList.remove('no-anim'); }); });
+})();
+</script>
+</body>
+</html>

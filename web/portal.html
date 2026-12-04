@@ -1,0 +1,1322 @@
+<!doctype html>
+<!--
+  GLS Türkiye demo · web/portal.html  (chapter 1: booking)
+  A faithful copy of the user's prototype "GLS_Turkiye_Booking_portals_prototype_v11.html" (Business portal + Branch counter).
+  Changes vs v11: data only (hero order from shared/data.js), offline fonts, the portal switch is hidden
+  (counter reachable by hash only), and demo hooks below. The email booking agent is not here: it lives on the GLS ops
+  dashboard (web/emailagent.html), one shared booking mailbox for all customers.
+
+  STATES (#s=<key>; other params are ignored; unknown/empty -> form)
+    form             Business portal · New shipment prefilled with the hero: Moda Tekstil A.Ş. (Moda mağaza, Kadıköy 34710)
+                     -> Can Yılmaz (Ihlamurdere Cad. 38, Beşiktaş 34353), 2 pieces, 6.4 kg, desi 9, Express, ref MT-ORD-58812.
+    review           Same form, delivery date fetched (Wed 13 Jan), scrolled to Parcels + Pickup; all checks green. Pre-submit view.
+    booked           "Shipment booked" with GLSTR10421, 2 ShipIT labels (GLSTR10421-001 / -002), pickup request PU-KDK-000318 (Tue 12 Jan).
+    counter          Branch counter (Kadıköy, Counter 1 · Kerem Doğan, 14:30): walk-in Mert Yıldız (Kadıköy) -> Zeynep Kaya (Beşiktaş), 1 parcel.
+    counter-paid     Charges and payment page, cash collected (GLSTR10436).
+    counter-label    Booking complete: label printed for GLSTR10436, scan-to-confirm.
+    overview | shipments | pickups | bulk   the other Business portal pages (extra).
+
+  EVENTS (parent.postMessage({gls:'event', name}, '*'))
+    booking.created  "Book and print labels" on the business form (the screen moves itself to #s=booked).
+-->
+<html lang="tr">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLS Türkiye – Booking portals</title>
+<style>
+/* GLS Türkiye booking portals, v6. Single-page forms in both portals.
+   Business: Forward/Reverse; sender and receiver picked from saved addresses (no type shown; a new address is set as business or individual, ID numbers stored, not shown); Full day or Evening pickup from the Ops dashboard.
+   Counter: Forward/Reverse; per party, Retail customer (default: province, then phone/name lookup) or Business account (customer code, address on file fills in);
+   booking page -> "Compute charges" -> payment page -> "Print label". */
+:root{
+  color-scheme:light;
+  --ink:#0E1430; --ink-2:#3A4266; --mute:#596080; --faint:#858CA6;
+  --line:#E2E5EE; --line-2:#CBD0DE; --wash:#F4F5F9; --wash-2:#EBEEF5;
+  --navy:#0A1C86; --navy-2:#13289F; --navy-3:#E8EBF8; --navy-ink:#071463;
+  --sun:#FFC400; --sun-2:#FFF4CC; --sun-ink:#5E4800;
+  --ok:#0F7A46; --ok-bg:#E3F3EA; --warn:#9A5200; --warn-bg:#FFF1DE; --bad:#B42318; --bad-bg:#FDE8E6; --info:#1D5FBF; --info-bg:#E6EFFC;
+  --f:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; --m:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --r:3px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--wash);color:var(--ink);font-family:var(--f);font-size:13.5px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--navy-2);outline-offset:1px}
+.mono{font-family:var(--m)}
+.tnum{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:30;background:var(--navy-ink);color:#fff;display:flex;align-items:stretch;height:52px;padding:0 20px;gap:22px}
+.brand{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.brand .wm{font-weight:700;font-size:19px;letter-spacing:.02em}
+.brand .wm i{font-style:normal;color:var(--sun)}
+.brand .sub{font-size:12px;color:#AEB6E0;border-left:1px solid #2B3A9A;padding-left:10px}
+.switch{display:flex;align-items:stretch}
+.switch button{background:none;border:0;color:#B9C0E6;padding:0 14px;cursor:pointer;font-weight:500;border-bottom:3px solid transparent;border-top:3px solid transparent;white-space:nowrap}
+.switch button[aria-pressed="true"]{color:#fff;border-bottom-color:var(--sun)}
+.bar .sp{flex:1}
+.bar .right{display:flex;align-items:center;gap:12px}
+.lang{display:flex;border:1px solid #33429F;border-radius:var(--r);overflow:hidden}
+.lang button{background:none;border:0;color:#B9C0E6;padding:5px 11px;cursor:pointer;font-weight:600;font-size:12px;letter-spacing:.04em}
+.lang button[aria-pressed="true"]{background:#fff;color:var(--navy-ink)}
+.who{display:flex;align-items:center;gap:8px;font-size:12px;color:#C9CFEE}
+.who .av{width:28px;height:28px;border-radius:50%;background:#26379F;display:grid;place-items:center;color:#fff;font-weight:600;font-size:11px}
+.env{font-family:var(--m);font-size:10.5px;color:var(--sun);border:1px solid #5A4A00;padding:2px 6px;border-radius:2px}
+
+/* common */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border:1px solid var(--line-2);background:#fff;border-radius:var(--r);cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--faint)}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navy-2)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{border-color:transparent;background:none;color:var(--navy-2)}
+.btn.ghost:hover{background:var(--navy-3)}
+.btn.sm{height:30px;padding:0 11px;font-size:12.5px}
+.btn.lg{height:42px;padding:0 20px;font-size:14px;font-weight:600}
+.btn.danger{color:var(--bad);border-color:#EDB7B1}
+.btn.ghost.danger{border-color:transparent}
+.btn.ghost.danger:hover{background:var(--bad-bg)}
+.btn.light{background:#fff;border-color:#fff;color:var(--navy-ink)}
+.btn.light:hover{background:var(--navy-3)}
+.btn.dash{border-style:dashed;color:var(--navy-2);background:#FCFCFE}
+label.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+label.f>span{font-size:12px;font-weight:500;color:var(--ink-2)}
+label.f>span em{font-style:normal;color:var(--bad)}
+.in,select.in{height:38px;border:1px solid var(--line-2);border-radius:var(--r);padding:0 12px;background:#fff;width:100%;min-width:0}
+.in.ro{display:flex;align-items:center;background:var(--wash);color:var(--ink-2)}
+.in.big{height:44px;font-size:15px;padding:0 14px}
+.in:focus{border-color:var(--navy-2);outline:none;box-shadow:0 0 0 2px var(--navy-2)}
+.in.err{border-color:var(--bad);background:#FFFBFA}
+.in:disabled{background:var(--wash);color:var(--ink-2)}
+.in::placeholder{color:#A3A9BE}
+.hint{font-size:12px;color:var(--mute)}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:var(--r);overflow:hidden;background:#fff}
+.seg button{border:0;background:none;padding:0 16px;height:36px;cursor:pointer;color:var(--ink-2);border-right:1px solid var(--line);white-space:nowrap}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+.seg.sm button{height:30px;padding:0 12px;font-size:12.5px}
+label.f>.seg{display:flex}
+label.f>.seg button{flex:1;padding:0 10px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:2px 7px;border-radius:2px;white-space:nowrap}
+.tag.ok{background:var(--ok-bg);color:var(--ok)} .tag.warn{background:var(--warn-bg);color:var(--warn)} .tag.bad{background:var(--bad-bg);color:var(--bad)} .tag.info{background:var(--info-bg);color:var(--info)} .tag.mute{background:var(--wash-2);color:var(--ink-2)} .tag.sun{background:var(--sun-2);color:var(--sun-ink)} .tag.navy{background:var(--navy);color:#fff}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--r)}
+.sec{padding:22px 24px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec h3{margin:0 0 18px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:10px;color:var(--ink)}
+.sec h3 .n{font-family:var(--m);font-size:11px;color:#fff;background:var(--navy);width:22px;height:22px;display:grid;place-items:center;border-radius:2px}
+.sp{flex:1}
+.g{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.note{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:var(--r);font-size:13px;border:1px solid}
+.note.info{background:var(--info-bg);border-color:#C9DBF6;color:#123E7E}
+.note.warn{background:var(--warn-bg);border-color:#F4D3A6;color:#6A3B00}
+.note.bad{background:var(--bad-bg);border-color:#F3C3BD;color:#7A1A12}
+.note.ok{background:var(--ok-bg);border-color:#BFE3CE;color:#0B5232}
+.note.sun{background:var(--sun-2);border-color:#F2DC8A;color:var(--sun-ink)}
+.note svg{width:15px;height:15px;flex:0 0 auto;margin-top:2px}
+.note .acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+table.t{width:100%;border-collapse:collapse}
+table.t th{text-align:left;font-size:12px;font-weight:600;color:var(--mute);padding:10px 12px;border-bottom:1px solid var(--line);background:var(--wash);white-space:nowrap}
+table.t td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.t tr:last-child td{border-bottom:0}
+table.t tbody tr:hover td{background:#F6F7FB}
+.num{text-align:right}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:13px;margin:0}
+.kv dt{color:var(--mute)} .kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.drawer-bg{position:fixed;inset:0;background:rgba(14,20,48,.36);z-index:40}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(500px,100%);background:#fff;z-index:41;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(14,20,48,.18)}
+.drawer header{display:flex;align-items:center;gap:10px;padding:16px 22px;border-bottom:1px solid var(--line)}
+.drawer header h2{margin:0;font-size:16px;flex:1}
+.drawer .body{flex:1;overflow:auto;overscroll-behavior:contain}
+.modal-bg{position:fixed;inset:0;background:rgba(14,20,48,.45);z-index:50;display:grid;place-items:center;padding:16px}
+.modal{background:#fff;border-radius:var(--r);width:min(820px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(14,20,48,.25)}
+.modal.sm{width:min(480px,100%)}
+.modal header{padding:16px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.modal header h2{margin:0;font-size:17px;flex:1}
+.modal .mb{padding:22px 24px;overflow:auto}
+.modal footer{padding:14px 24px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.x{background:none;border:0;cursor:pointer;width:30px;height:30px;display:grid;place-items:center;border-radius:var(--r);color:var(--mute)}
+.x:hover{background:var(--wash)}
+.toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:var(--r);z-index:60;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:90vw}
+.spin{width:18px;height:18px;border:2px solid var(--line-2);border-top-color:var(--navy);border-radius:50%;animation:spin .8s linear infinite;flex:0 0 auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+.shipit{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid #BCC5EE;background:var(--navy-3);border-radius:var(--r)}
+.shipit b{display:block;font-size:13px}
+.actbar{position:sticky;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 16px rgba(14,20,48,.07);display:flex;align-items:center;gap:12px;padding:12px 28px;min-height:66px;flex-wrap:wrap}
+.bar-sum{display:flex;gap:28px;flex-wrap:wrap}
+.bar-sum small,.bar-total small{display:block;font-size:11px;color:var(--mute)}
+.bar-sum b{font-size:14px;font-variant-numeric:tabular-nums}
+.bar-total{text-align:right;margin-right:4px}
+.bar-total b{font-size:20px;font-variant-numeric:tabular-nums}
+/* info button + popover */
+.ib{width:19px;height:19px;border-radius:50%;border:1px solid var(--line-2);background:#fff;color:var(--navy-2);font:600 11px/1 var(--m);cursor:pointer;display:inline-grid;place-items:center;padding:0;flex:0 0 auto}
+.ib:hover,.ib[aria-expanded="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.pop{position:absolute;z-index:45;width:380px;max-width:calc(100vw - 24px);background:#fff;border:1px solid var(--line-2);border-radius:var(--r);box-shadow:0 14px 34px rgba(14,20,48,.2);padding:16px 18px;font-size:12.5px;color:var(--ink-2)}
+.pop h5{margin:0 0 6px;font-size:12px;color:var(--ink);font-weight:600}
+.pop p{margin:0 0 12px}
+.pop ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.pop code{font-family:var(--m);font-size:11.5px;background:var(--wash-2);padding:0 4px;border-radius:2px;color:var(--ink)}
+
+/* right pane pieces */
+.promise{background:var(--navy-ink);color:#fff;padding:18px 20px}
+.promise small{font-size:12px;color:#AEB6E0}
+.promise b{display:block;font-size:19px;margin-top:4px}
+.promise span{display:block;font-size:12px;color:#C9CFEE;margin-top:2px}
+.promise .btn{margin-top:12px}
+.sum{padding:18px 20px}
+.sum+.sum{border-top:1px solid var(--line)}
+.sum h4{margin:0 0 10px;font-size:12px;color:var(--mute);font-weight:600;display:flex;align-items:center;gap:8px}
+.check{display:flex;gap:9px;align-items:flex-start;font-size:13px;padding:4px 0}
+.check i{width:16px;height:16px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-style:normal;font-size:10px;margin-top:1px}
+.check i.y{background:var(--ok);color:#fff} .check i.n{border:1.5px solid var(--line-2)} .check i.b{background:var(--bad);color:#fff}
+.price-total{display:flex;align-items:baseline;justify-content:space-between;border-top:1.5px solid var(--ink);margin-top:10px;padding-top:10px}
+.price-total b{font-size:22px;font-variant-numeric:tabular-nums}
+.lines td{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.lines tr:last-child td{border-bottom:0}
+
+/* business portal */
+.biz{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:calc(100vh - 52px)}
+.biz.collapsed{grid-template-columns:60px minmax(0,1fr)}
+.side{background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:52px;height:calc(100vh - 52px);overflow:auto}
+.side-top{display:flex;justify-content:flex-end;padding:10px 10px 0}
+.biz.collapsed .side-top{justify-content:center}
+.tgl{width:32px;height:32px;border:1px solid var(--line);background:#fff;border-radius:var(--r);cursor:pointer;display:grid;place-items:center;color:var(--ink-2)}
+.tgl:hover{background:var(--wash)}
+.tgl svg{width:16px;height:16px}
+.acct{padding:6px 16px 14px;border-bottom:1px solid var(--line)}
+.acct small{display:block;font-size:11px;color:var(--mute);margin-bottom:3px}
+.acct b{display:block;font-size:13.5px}
+.acct select{margin-top:8px}
+.acct-mini{display:none;margin:10px auto 8px;width:36px;height:36px;border-radius:var(--r);background:var(--navy-3);color:var(--navy);font-weight:700;font-size:12px;border:0;cursor:pointer;place-items:center}
+.nav{padding:10px;display:flex;flex-direction:column;gap:2px}
+.nav button{display:flex;align-items:center;gap:10px;text-align:left;background:none;border:0;padding:10px 10px;border-radius:var(--r);cursor:pointer;color:var(--ink-2);font-weight:500;white-space:nowrap}
+.nav button svg{width:17px;height:17px;color:var(--mute);flex:0 0 auto}
+.nav button:hover{background:var(--wash)}
+.nav button[aria-current="page"]{background:var(--navy-3);color:var(--navy)}
+.nav button[aria-current="page"] svg{color:var(--navy)}
+.nav .cnt{margin-left:auto;font-size:11px;font-family:var(--m);color:var(--mute)}
+.side .foot{margin-top:auto;padding:14px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
+.side .foot b{color:var(--ink)}
+.biz.collapsed .acct,.biz.collapsed .foot,.biz.collapsed .nav .lbl,.biz.collapsed .nav .cnt{display:none}
+.biz.collapsed .acct-mini{display:grid}
+.biz.collapsed .nav button{justify-content:center;padding:11px 0}
+.view{padding:24px 28px 0;min-width:0}
+.view.pad{padding-bottom:40px}
+.vh{display:flex;align-items:flex-end;gap:16px;margin-bottom:20px;flex-wrap:wrap}
+.vh h1{margin:0;font-size:21px;font-weight:600;letter-spacing:-.01em}
+.vh p{margin:4px 0 0;color:var(--mute)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#fff;border:1px solid var(--line);border-radius:var(--r);margin-bottom:20px}
+.kpi{padding:16px 18px;border:0;border-right:1px solid var(--line);cursor:pointer;text-align:left;background:none}
+.kpi:last-child{border-right:0}
+.kpi:hover{background:#F6F7FB}
+.kpi small{display:block;font-size:12px;color:var(--mute)}
+.kpi b{display:block;font-size:24px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi i{font-style:normal;font-size:12px;color:var(--mute)}
+.kpi.alert b{color:var(--bad)}
+.ov{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px}
+.tabs{display:flex;border-bottom:1px solid var(--line);background:#fff;padding:0 8px;flex-wrap:wrap}
+.tabs button{background:none;border:0;padding:12px 14px;cursor:pointer;color:var(--mute);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button[aria-pressed="true"]{color:var(--navy);border-bottom-color:var(--navy)}
+.tabs button .c{font-family:var(--m);font-size:11px;margin-left:5px;color:var(--mute)}
+.toolbar{display:flex;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center;background:#fff}
+.toolbar .in{height:34px;width:auto}
+.cn{font-family:var(--m);font-weight:500;color:var(--navy-2);cursor:pointer;background:none;border:0;padding:0;text-align:left}
+.cn:hover{text-decoration:underline}
+.ns{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:20px;align-items:start;padding-bottom:20px}
+.sticky{position:sticky;top:72px}
+.party+.party{margin-top:22px;padding-top:22px;border-top:1px dashed var(--line-2)}
+.party-h{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;min-height:30px}
+.party-h b{font-size:13px;color:var(--ink)}
+.sub-h{font-size:12px;color:var(--mute);margin:16px 0 8px;display:flex;align-items:center;gap:8px}
+.addr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.addr-card{border:1px solid var(--line-2);border-radius:var(--r);padding:12px 14px;display:grid;gap:3px;background:#fff;cursor:pointer;text-align:left;width:100%}
+.addr-card.static{cursor:default;background:var(--wash)}
+.addr-card[aria-pressed="true"]{border-color:var(--navy);box-shadow:inset 3px 0 0 var(--navy);background:#FBFCFF}
+.addr-card b{font-size:13px}
+.addr-card span{font-size:12px;color:var(--ink-2)}
+.addr-wrap{position:relative}
+.addr-wrap .addr-card{height:100%;padding-right:44px}
+.pen{position:absolute;top:8px;right:8px;width:28px;height:28px;border:1px solid transparent;background:none;border-radius:var(--r);cursor:pointer;color:var(--mute);display:grid;place-items:center}
+.pen:hover{background:var(--navy-3);color:var(--navy-2);border-color:#BCC5EE}
+.pen svg{width:14px;height:14px}
+.addr-add.plus{font-size:26px;font-weight:400;line-height:1}
+.addr-add{border:1px dashed var(--line-2);border-radius:var(--r);background:#FCFCFE;color:var(--navy-2);cursor:pointer;min-height:64px;font-weight:500}
+.addr-add:hover{border-color:var(--navy-2);background:var(--navy-3)}
+.results{display:grid;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:#fff}
+.res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:12px 14px;border:0;border-bottom:1px solid var(--line);cursor:pointer;background:#fff;text-align:left;width:100%}
+.res:last-child{border-bottom:0}
+.res:hover,.res:focus-visible{background:var(--navy-3)}
+.res b{font-size:14px}
+.res .meta{font-family:var(--m);font-size:12px;color:var(--mute);text-align:right}
+.selc{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--navy);border-radius:var(--r);background:#FBFCFF;box-shadow:inset 3px 0 0 var(--navy)}
+.selc>div{flex:1;display:grid;gap:2px}
+.selc b{font-size:14px}
+.newc{border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:grid;gap:14px;background:#FCFCFE;margin-top:12px}
+.newc .nh{display:flex;align-items:center;gap:8px}
+.newc .nh b{font-size:13px}
+details.more summary{cursor:pointer;color:var(--navy-2);font-size:12.5px;width:max-content}
+details.more[open] summary{margin-bottom:10px}
+.pieces td .in{height:34px;padding:0 8px}
+.pieces td{padding:6px 6px}
+.rm{background:none;border:0;color:var(--faint);cursor:pointer;width:28px;height:28px;border-radius:var(--r)}
+.rm:hover{color:var(--bad);background:var(--bad-bg)}
+.rm:disabled{visibility:hidden}
+.tot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--r);margin-top:12px}
+.tot div{padding:10px 12px;border-right:1px solid var(--line)}
+.tot div:last-child{border-right:0;background:var(--navy-3)}
+.tot small{display:block;font-size:12px;color:var(--mute)}
+.tot b{font-size:16px;font-variant-numeric:tabular-nums}
+.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.slot{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line-2);border-radius:var(--r);padding:14px 16px;background:#fff;cursor:pointer;text-align:left}
+.slot:hover{border-color:var(--faint)}
+.slot .dot{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line-2);flex:0 0 auto;margin-top:2px}
+.slot[aria-checked="true"]{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy);background:#FBFCFF}
+.slot[aria-checked="true"] .dot{border:5px solid var(--navy)}
+.slot b{display:block;font-size:14px}
+.slot .tm{font-family:var(--m);font-size:12.5px;color:var(--ink-2)}
+.slot .nx{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.mapped{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:12.5px;color:var(--ink-2)}
+.booked{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
+
+/* label */
+.label{width:300px;max-width:100%;aspect-ratio:2/3;border:1.5px solid var(--ink);background:#fff;font-family:var(--m);font-size:11px;color:#000;display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.label .lh{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1.5px solid #000}
+.label .lh b{font-family:var(--f);font-weight:700;font-size:16px}
+.label .lh .pc{font-size:15px}
+.label .route{display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1.5px solid #000;text-align:center}
+.label .route div{padding:6px 2px;border-right:1.5px solid #000}
+.label .route div:last-child{border-right:0;background:#000;color:#fff}
+.label .route small{display:block;font-size:8.5px;letter-spacing:.06em}
+.label .route b{font-size:22px;font-weight:600}
+.label .adr{padding:6px 8px;border-bottom:1.5px solid #000;line-height:1.35}
+.label .adr small{font-size:8.5px;letter-spacing:.06em}
+.label .bc{padding:8px;text-align:center;flex:1;display:flex;flex-direction:column;justify-content:center}
+.label .bars{height:56px;display:flex;justify-content:center;align-items:stretch}
+.label .bars i{display:block;background:#000}
+.label .meta{display:flex;justify-content:space-between;padding:4px 8px;border-top:1.5px solid #000;font-size:10px;gap:6px}
+.lpager{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px}
+
+/* bulk */
+.drop{border:1.5px dashed var(--line-2);border-radius:var(--r);padding:32px;text-align:center;background:#fff;cursor:pointer;width:100%}
+.drop:hover{border-color:var(--navy-2);background:#FBFCFF}
+.drop b{display:block;font-size:14px;margin-bottom:4px}
+.bar-p{height:6px;background:var(--wash-2);border-radius:3px;overflow:hidden}
+.bar-p i{display:block;height:100%;background:var(--navy);transition:width .1s}
+.stat3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--r);margin-top:12px}
+.stat3 div{padding:10px 14px;border-right:1px solid var(--line)} .stat3 div:last-child{border-right:0}
+.stat3 small{display:block;font-size:12px;color:var(--mute)} .stat3 b{font-size:18px;font-variant-numeric:tabular-nums}
+
+/* counter */
+.ctr{display:grid;grid-template-columns:minmax(0,1fr) 330px;min-height:calc(100vh - 52px)}
+.ctr-main{min-width:0;display:flex;flex-direction:column}
+.ctr-head{position:sticky;top:52px;z-index:25;background:#fff;border-bottom:1px solid var(--line);padding:0 28px;display:flex;align-items:center;gap:14px;height:60px}
+.ctr-head .br{min-width:0}
+.ctr-head .br b{display:block;font-size:13.5px;white-space:nowrap}
+.ctr-head .br span{font-size:12px;color:var(--mute);white-space:nowrap}
+.cutoff{display:flex;align-items:center;gap:8px;padding:5px 12px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--wash);white-space:nowrap}
+.cutoff .clk{font-family:var(--m);font-size:17px;font-weight:600}
+.cutoff b{font-size:12px}
+.cutoff.closed{background:var(--bad-bg);border-color:#F1C2BD} .cutoff.closed b{color:var(--bad)}
+.cutoff.soon{background:var(--sun-2);border-color:#F2DC8A}
+.sim{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mute);white-space:nowrap}
+.sim select{height:30px;font-size:12px;padding:0 8px;width:auto}
+.stage{padding:24px 28px;display:grid;gap:20px;max-width:1080px;width:100%;flex:1;align-content:start}
+.pay{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pay button{border:1px solid var(--line-2);background:#fff;border-radius:var(--r);padding:14px 16px;text-align:left;cursor:pointer;display:grid;gap:3px}
+.pay button b{font-size:14px}
+.pay button span{font-size:12px;color:var(--mute)}
+.pay button[aria-pressed="true"]{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy);background:#FBFCFF}
+.till{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:end;margin-top:16px}
+.ctr-side{background:#fff;border-left:1px solid var(--line);min-width:0}
+.ctr-side .in-side{position:sticky;top:52px}
+.rcpt{padding:18px 20px;border-bottom:1px solid var(--line)}
+.rcpt h4{margin:0 0 12px;font-size:12px;color:var(--mute);font-weight:600;display:flex;align-items:center;gap:8px}
+.closed-wall{text-align:center;padding:40px 24px;border:1px solid #F1C2BD;background:var(--bad-bg);border-radius:var(--r)}
+.closed-wall b{font-size:18px;color:var(--bad);display:block;margin-bottom:6px}
+.pagehead{display:flex;align-items:center;gap:12px}
+.pagehead h2{margin:0;font-size:17px;font-weight:600}
+.lookup{display:grid;grid-template-columns:220px minmax(0,1fr);gap:12px;align-items:end}
+.lookup.m1{grid-template-columns:minmax(0,1fr)}
+
+@media (max-width:1100px){.slots{grid-template-columns:1fr}}
+@media (max-width:1000px){.ns{grid-template-columns:1fr}.sticky{position:static}.ctr{grid-template-columns:1fr}.ctr-side{border-left:0;border-top:1px solid var(--line)}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.booked{grid-template-columns:1fr}.tot{grid-template-columns:repeat(2,minmax(0,1fr))}.ctr-head{height:auto;flex-wrap:wrap;padding:10px 20px}}
+@media (max-width:760px){.g3,.addr-grid,.g2,.pay,.till,.lookup{grid-template-columns:1fr}.bar .sub,.who span,.env{display:none}}
+@media print{body *{visibility:hidden}.label,.label *{visibility:visible}}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand"><span class="wm">GLS<i>.</i></span><span class="sub" data-t="brandSub"></span></div>
+  <nav class="switch" aria-label="Portal" hidden>
+    <button type="button" id="swBiz" aria-pressed="true" data-t="portalBiz"></button>
+    <button type="button" id="swCtr" aria-pressed="false" data-t="portalCtr"></button>
+  </nav>
+  <div class="sp"></div>
+  <div class="right">
+    <span class="env" data-t="env"></span>
+    <div class="lang" role="group" aria-label="Language"><button type="button" id="lnTR">TR</button><button type="button" id="lnEN">EN</button></div>
+    <div class="who"><span id="whoName">Elif Aydın</span><div class="av" id="whoAv">EA</div></div>
+  </div>
+</header>
+
+<!-- ======================= BUSINESS PORTAL ======================= -->
+<div class="biz collapsed" id="biz">
+  <aside class="side">
+    <div class="side-top"><button type="button" class="tgl" id="sideTgl"></button></div>
+    <button type="button" class="acct-mini" id="acctMini" title="Moda Tekstil A.Ş.">MT</button>
+    <div class="acct">
+      <small data-t="acctLbl"></small>
+      <b>Moda Tekstil A.Ş.</b>
+      <select class="in" id="childAcct" aria-label="Account">
+        <option value="ops" data-t="childOps"></option>
+        <option value="proc" data-t="childProc"></option>
+        <option value="svc" data-t="childSvc"></option>
+      </select>
+    </div>
+    <nav class="nav" id="bizNav">
+      <button type="button" data-v="overview" aria-current="page"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 7.5 8 2.5l6 5V14H2z"/><path d="M6.5 14V10h3v4"/></svg><span class="lbl" data-t="navOverview"></span></button>
+      <button type="button" data-v="new"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3v10M3 8h10"/></svg><span class="lbl" data-t="navNew"></span></button>
+      <button type="button" data-v="shipments"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 5l6-3 6 3v6l-6 3-6-3z"/><path d="M2 5l6 3 6-3M8 8v6"/></svg><span class="lbl" data-t="navShip"></span><span class="cnt" id="cntShip"></span></button>
+      <button type="button" data-v="pickups"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1.5 4h8v7h-8zM9.5 6.5h3l2 2.3V11h-5"/><circle cx="4.5" cy="11.8" r="1.3"/><circle cx="12" cy="11.8" r="1.3"/></svg><span class="lbl" data-t="navPick"></span></button>
+      <button type="button" data-v="bulk"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 2h7l3 3v9H3z"/><path d="M5.5 8.5h5M5.5 11h5M10 2v3h3"/></svg><span class="lbl" data-t="navBulk"></span></button>
+    </nav>
+  </aside>
+
+  <main>
+    <!-- Overview -->
+    <section class="view pad" id="v-overview">
+      <div class="vh"><div><h1 data-t="ovTitle"></h1><p id="ovSub"></p></div><div class="sp"></div>
+        <button class="btn" type="button" data-go="bulk" data-t="btnUpload"></button>
+        <button class="btn pri" type="button" data-go="new" data-t="btnNew"></button></div>
+      <div id="ovCut" style="margin-bottom:20px"></div>
+      <div class="card"><div class="toolbar"><b data-t="recent" style="flex:1"></b><button class="btn ghost sm" type="button" data-go="shipments" data-t="seeAll"></button></div><div style="overflow-x:auto"><table class="t" id="recentT"></table></div></div>
+    </section>
+
+    <!-- New shipment -->
+    <section class="view" id="v-new" hidden>
+      <div class="vh"><div><h1 data-t="newTitle"></h1><p data-t="newSub"></p></div><div class="sp"></div>
+        <button class="btn ghost" type="button" id="btnReset" data-t="btnReset"></button></div>
+      <div class="ns">
+        <div class="card" id="nsForm">
+          <div class="sec">
+            <h3><span class="n">1</span><span data-t="s1"></span></h3>
+            <div class="g g3">
+              <label class="f"><span data-t="fType"></span><div class="seg" id="nsType"><button type="button" data-val="fwd" data-t="fwd"></button><button type="button" data-val="rev" data-t="rev"></button></div></label>
+              <label class="f"><span data-t="fService"></span><select class="in" id="nsSvc"><option value="std" data-t="svcStd"></option><option value="exp" data-t="svcExp"></option></select></label>
+              <label class="f"><span data-t="fRef"></span><input class="in" id="nsRef" data-tp="phRef"></label>
+            </div>
+            <div id="revNote" style="margin-top:16px" hidden></div>
+          </div>
+
+          <div class="sec">
+            <h3><span class="n">2</span><span data-t="s2"></span></h3>
+            <div class="party">
+              <div class="party-h"><b id="sndLbl"></b><button type="button" class="ib" data-info="sender" aria-label="Info">i</button></div>
+              <div id="senderBox"></div>
+            </div>
+            <div class="party">
+              <div class="party-h"><b id="rcvLbl"></b><button type="button" class="ib" data-info="receiver" aria-label="Info">i</button></div>
+              <div id="rcvBox"></div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <h3><span class="n">3</span><span data-t="s3"></span><span class="sp"></span><span class="hint mono" data-t="desiHint"></span></h3>
+            <div class="row" style="margin-bottom:16px">
+              <div class="seg" id="itemType"><button type="button" data-val="nondoc" data-t="nondoc"></button><button type="button" data-val="doc" data-t="doc"></button></div>
+              <select class="in" id="subType" aria-label="Sub-type" style="width:220px"></select>
+              <span class="hint" id="docHint" hidden data-t="docHint"></span>
+            </div>
+            <div id="pieceWrap">
+              <div style="overflow-x:auto"><table class="t pieces" id="pieceT"></table></div>
+              <div class="row" style="margin-top:10px"><button class="btn sm" type="button" id="addPiece"></button><button class="btn sm" type="button" id="copyPiece" data-t="copyPiece"></button><span class="hint" id="pieceCount"></span></div>
+              <div class="tot" id="tot"></div>
+              <div class="hint" style="margin-top:8px" data-t="chRule"></div>
+            </div>
+            <div class="g g2" style="margin-top:16px">
+              <label class="f"><span data-t="fDesc"></span><input class="in" id="nsDesc" data-tp="phDesc"></label>
+              <label class="f"><span data-t="fDg"></span><select class="in" id="nsDg"><option value="no" data-t="dgNo"></option><option value="li" data-t="dgLi"></option><option value="other" data-t="dgOther"></option></select></label>
+            </div>
+            <div id="dgNote" style="margin-top:12px"></div>
+          </div>
+
+          <div class="sec">
+            <h3><span class="n">4</span><span data-t="s4"></span><button type="button" class="ib" data-info="pickup" aria-label="Info">i</button></h3>
+            <div id="pickBox"></div>
+          </div>
+        </div>
+
+        <aside class="sticky">
+          <div class="card">
+            <div class="promise"><small data-t="promise"></small><b id="pmDate">—</b><span id="pmWhy"></span><button type="button" class="btn sm light" id="pmBtn" data-t="btnEta"></button></div>
+            <div class="sum"><h4 data-t="sumTitle"></h4><div id="checks"></div></div>
+            <div class="sum"><h4 data-t="sumCharge"></h4><dl class="kv" id="sumKv"></dl><p class="hint" style="margin:12px 0 0" data-t="biNote"></p></div>
+          </div>
+        </aside>
+      </div>
+      <div class="actbar" id="nsBar">
+        <div class="bar-sum"><span><small data-t="tCharge"></small><b id="barCh">—</b></span><span><small data-t="promise"></small><b id="barPm">—</b></span></div>
+        <span class="sp"></span><span class="hint" id="barMiss"></span>
+        <button class="btn" type="button" id="btnDraft" data-t="btnDraft"></button>
+        <button class="btn" type="button" id="btnEta" data-t="btnEta"></button>
+        <button class="btn pri lg" type="button" id="btnBook" data-t="btnBook"></button>
+      </div>
+    </section>
+
+    <!-- Shipments -->
+    <section class="view pad" id="v-shipments" hidden>
+      <div class="vh"><div><h1 data-t="shipTitle"></h1><p data-t="shipSub"></p></div><div class="sp"></div><button class="btn" type="button" id="btnExport" data-t="btnExport"></button><button class="btn pri" type="button" data-go="new" data-t="btnNew"></button></div>
+      <div class="card">
+        <div class="tabs" id="stTabs"></div>
+        <div class="toolbar">
+          <input class="in" id="shSearch" style="width:260px" data-tp="phShSearch">
+          <select class="in" id="shStatus"></select>
+          <select class="in" id="shDist"></select>
+          <span class="sp"></span><span class="hint" id="shCount"></span>
+        </div>
+        <div style="overflow-x:auto"><table class="t" id="shipT"></table></div>
+      </div>
+    </section>
+
+    <!-- Pickups -->
+    <section class="view pad" id="v-pickups" hidden>
+      <div class="vh"><div><h1 data-t="pickTitle"></h1><p data-t="pickSub"></p></div><div class="sp"></div><button class="btn pri" type="button" id="btnNewPick" data-t="btnNewPick"></button></div>
+      <div class="ov">
+        <div class="card"><div class="toolbar"><b style="flex:1" data-t="upcoming"></b></div><div style="overflow-x:auto"><table class="t" id="pickT"></table></div></div>
+        <div class="card"><div class="toolbar"><b style="flex:1" data-t="standing"></b></div><div id="schedL"></div></div>
+      </div>
+    </section>
+
+    <!-- Bulk -->
+    <section class="view pad" id="v-bulk" hidden>
+      <div class="vh"><div><h1 data-t="bulkTitle"></h1><p data-t="bulkSub"></p></div><div class="sp"></div><button class="btn" type="button" id="btnTpl" data-t="btnTpl"></button></div>
+      <div class="g" style="grid-template-columns:minmax(0,1fr) 310px;align-items:start;gap:20px">
+        <div class="g">
+          <button type="button" class="drop" id="drop"><b data-t="dropB"></b><span class="hint" data-t="dropS"></span></button>
+          <div class="card" id="bulkRes" hidden></div>
+        </div>
+        <div class="card"><div class="sec"><h3 data-t="bulkRules"></h3><div id="bulkRules" class="g" style="gap:4px"></div></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ======================= COUNTER ======================= -->
+<div class="ctr" id="ctr" hidden>
+  <div class="ctr-main">
+    <div class="ctr-head">
+      <div class="br"><b>H2-B2 · Kadıköy</b><span data-t="ctrDesk"></span></div>
+      <span class="sp"></span>
+      <button class="btn sm" type="button" id="btnReport" data-t="dayReport"></button>
+      <div class="sim"><span data-t="simLbl"></span><select class="in" id="simClock"><option value="live" data-t="simLive"></option><option value="1430">14:30</option><option value="1642">16:42</option><option value="1752">17:52</option><option value="1805">18:05</option></select></div>
+      <div class="cutoff" id="cutoff"><span class="clk" id="clk">--:--</span><b id="cutTxt"></b></div>
+    </div>
+    <div class="stage" id="stage"></div>
+    <div class="actbar" id="ctrBar"></div>
+  </div>
+  <aside class="ctr-side"><div class="in-side">
+    <div class="promise" id="cPm"></div>
+    <div class="rcpt" id="rcpt"></div>
+  </div></aside>
+</div>
+
+<div id="layer"></div>
+<div id="popLayer"></div>
+
+<script src="../shared/data.js"></script>
+<script>
+(function(){
+"use strict";
+/* ============================== TEXT [EN, TR] ============================== */
+const T={
+puReq:["Pickup request","Kurye alım talebi"],bookedAt:["Booked","Oluşturuldu"],
+brandSub:["Türkiye · Operations","Türkiye · Operasyon"],portalBiz:["Business portal","Kurumsal portal"],portalCtr:["Branch counter","Şube gişesi"],env:["PROTOTYPE","PROTOTİP"],
+acctLbl:["Signed in as","Giriş yapan hesap"],childOps:["CUST_MODATEKSTIL · Operations","CUST_MODATEKSTIL · Operasyon"],childProc:["MDT-ECOM · E-commerce","MDT-ECOM · E-ticaret"],childSvc:["MDT-RET · Stores","MDT-RET · Mağazalar"],
+navOverview:["Overview","Genel bakış"],navNew:["New shipment","Yeni gönderi"],navShip:["Shipments","Gönderiler"],navPick:["Pickups","Kurye alımları"],navBulk:["Excel upload","Excel ile yükleme"],
+sideTgl:["Collapse menu","Menüyü daralt"],sideExp:["Expand menu","Menüyü genişlet"],
+
+ovTitle:["Good afternoon, Elif","İyi günler, Elif"],btnUpload:["Upload Excel","Excel yükle"],btnNew:["New shipment","Yeni gönderi"],recent:["Latest shipments","Son gönderiler"],seeAll:["See all","Tümünü gör"],
+ovSub:["Moda Tekstil · {acct} · {d}","Moda Tekstil · {acct} · {d}"],asOf:["Figures updated {t} · refresh every 10 min","Rakamlar {t} itibarıyla · 10 dakikada bir yenilenir"],
+ovCutOpen:["<b>Booked before 18:00</b> leaves today. Later bookings are still accepted and leave the next working day. {left} left today.","<b>18:00'den önce oluşturulan gönderiler</b> bugün yola çıkar. Sonrası da kabul edilir, bir sonraki iş günü çıkar. Bugün için {left} kaldı."],
+ovCutClosed:["<b>It's after 18:00.</b> You can still book; new shipments leave on the next working day.","<b>Saat 18:00'i geçti.</b> Gönderi oluşturmaya devam edebilirsiniz; yeni gönderiler bir sonraki iş günü çıkar."],
+k1:["Booked today","Bugün oluşturulan"],k2:["Waiting for pickup","Alım bekleyen"],k3:["On the way","Yolda"],k4:["Out for delivery","Dağıtımda"],k5:["Delivered · 7 days","Teslim · 7 gün"],k6:["Not delivered","Teslim edilemeyen"],
+kd1:["{n} from Excel","{n} Excel'den"],kd2:["next pickup this evening","sıradaki alım bu akşam"],kd3:["in the GLS network","GLS ağında"],kd4:["receivers told by SMS","alıcılara SMS gitti"],kd5:["{p}% on the first try","%{p} ilk denemede"],kd6:["will be tried again","tekrar denenecek"],
+newTitle:["New shipment","Yeni gönderi"],newSub:["Shipment, sender and receiver, parcels and pickup.","Gönderi, gönderici ve alıcı, koliler ve kurye alımı."],btnReset:["Clear form","Formu temizle"],resetQ:["Clear everything on this form?","Formdaki tüm bilgiler silinsin mi?"],noKeep:["No, keep it","Hayır, kalsın"],
+s1:["Shipment","Gönderi"],fType:["Type","Tip"],fwd:["Forward","İleri"],rev:["Reverse","Tersine (iade)"],fService:["Service","Hizmet"],svcStd:["Standard","Standart"],svcExp:["Express","Ekspres"],fRef:["Your reference","Referansınız"],phRef:["Order or invoice no.","Sipariş veya fatura no."],
+revNote:["Reverse: collected from the receiver address below and brought back to the sender address.","Tersine gönderi: aşağıdaki alıcı adresinden alınır ve gönderici adresine getirilir."],
+s2:["Sender and receiver","Gönderici ve alıcı"],sender:["Sender","Gönderici"],senderRet:["Return to","İade adresi"],receiver:["Receiver","Alıcı"],receiverRet:["Collect from","Alınacak adres"],
+addrQph:["Search by name, address or phone number","Ad, adres veya telefon numarası ile arayın"],savedAddrs:["Saved addresses","Kayıtlı adresler"],showMore:["Showing {n} of {m}. Type to narrow the list.","{m} adresten {n} tanesi gösteriliyor. Daraltmak için yazın."],newAddrBtn:["+ New address","+ Yeni adres"],newAddrT:["New address","Yeni adres"],addrKind:["Business or individual","Kurumsal veya bireysel"],spoc:["Contact","Yetkili"],fSite:["Address name","Adres adı"],phSite:["e.g. Ümraniye depo (optional)","örn. Ümraniye depo (isteğe bağlı)"],saveAddr:["Save address","Adresi kaydet"],saveHint:["Saved to the Shipsy database and used for this shipment.","Shipsy veritabanına kaydedilir ve bu gönderide kullanılır."],cancel:["Cancel","Vazgeç"],addrSavedDb:["Address saved to the Shipsy database","Adres Shipsy veritabanına kaydedildi"],
+rBiz:["Business","Kurumsal"],rInd:["Individual","Bireysel"],noMatch:["No match in the Shipsy database.","Shipsy veritabanında eşleşme yok."],backSearch:["Back to search","Aramaya dön"],
+fCoName:["Company name","Firma adı"],fName:["Full name","Ad soyad"],fPhone:["Mobile","Cep telefonu"],fVkn:["Tax no. (VKN, 10 digits)","Vergi no. (VKN, 10 hane)"],fTaxOff:["Tax office","Vergi dairesi"],fTc:["T.C. ID no. (11 digits)","T.C. kimlik no. (11 hane)"],idMissingBiz:["Tax no. missing on this record. Add it to continue.","Bu kayıtta vergi no. yok. Devam etmek için ekleyin."],idMissingInd:["T.C. ID no. missing on this record. Add it to continue.","Bu kayıtta T.C. kimlik no. yok. Devam etmek için ekleyin."],
+fProv:["Province","İl"],fDist:["District","İlçe"],fNbh:["Neighbourhood","Mahalle"],phNbh:["e.g. Merkez Mah.","örn. Merkez Mah."],fStreet:["Street and building no.","Cadde/sokak ve bina no."],phStreet:["e.g. Atatürk Cad. No:12 D:4","örn. Atatürk Cad. No:12 D:4"],more:["More address details","Diğer adres bilgileri"],fUavt:["Address code (UAVT)","Adres kodu (UAVT)"],phOpt:["optional","isteğe bağlı"],saveBook:["Save to the Shipsy database","Shipsy veritabanına kaydet"],
+s3:["Parcels","Koliler"],desiHint:["desi = L × W × H ÷ 3000","desi = U × G × Y ÷ 3000"],doc:["Document","Evrak"],nondoc:["Parcel","Paket / Koli"],docHint:["Envelope. No weight or size needed.","Zarf. Ağırlık veya ölçü gerekmez."],addPiece:["Add piece","Parça ekle"],copyPiece:["Copy last piece","Son parçayı kopyala"],
+chRule:["Each piece is charged on the higher of its weight (kg) and its desi.","Her parça, ağırlığı (kg) ve desisinden yüksek olana göre ücretlendirilir."],
+fDesc:["Contents","İçerik"],phDesc:["e.g. textile samples","örn. kumaş numunesi"],fDg:["Dangerous goods","Tehlikeli madde"],dgNo:["None","Yok"],dgLi:["Lithium battery inside a device","Cihaz içinde lityum pil"],dgOther:["Other dangerous goods","Diğer tehlikeli madde"],
+s4:["Pickup","Kurye alımı"],pickNeedSender:["Choose the sender address first.","Önce gönderici adresini seçin."],mappedSch:["Mapped schedule","Tanımlı program"],noSch:["No schedule mapped for this address yet. Choose a slot.","Bu adres için henüz program tanımlı değil. Bir saat aralığı seçin."],
+slMor:["Morning","Sabah"],slEve:["Evening","Akşam"],slDay:["Full day","Tüm gün"],nextPk:["Next pickup: {d}","Sıradaki alım: {d}"],retPickNote:["For a reverse shipment, the courier collects from the receiver address in this slot.","Tersine gönderide kurye bu saat aralığında alıcı adresinden alır."],
+promise:["Expected delivery","Tahmini teslim"],btnEta:["Get delivery date","Teslim tarihini getir"],etaWait:["Calculating…","Hesaplanıyor…"],pmHint:["Click \"Get delivery date\" to calculate.","Hesaplamak için \"Teslim tarihini getir\"e tıklayın."],pmStale:["Details changed. Get the date again.","Bilgiler değişti. Tarihi tekrar alın."],pmWhy:["Istanbul → {dist} · leaves {d} · GLS delivery-time table","İstanbul → {dist} · çıkış {d} · GLS teslim süresi tablosu"],mEtaRcv:["Choose the receiver address first.","Önce alıcı adresini seçin."],
+sumTitle:["Before you book","Oluşturmadan önce kontrol edin"],sumCharge:["Chargeable","Ücretlendirilecek"],biNote:["Charges are shown in your BI report, based on the rates agreed in your contract.","Ücretler, sözleşmenizdeki tarifelere göre BI raporunuzda gösterilir."],
+btnBook:["Book and print labels","Oluştur ve etiket bas"],btnDraft:["Save draft","Taslak kaydet"],barMiss:["{n} still to complete","{n} eksik var"],
+ckSender:["Sender address","Gönderici adresi"],ckRcv:["Receiver address","Alıcı adresi"],ckRcvId:["Receiver tax no. / T.C. ID no.","Alıcı vergi no. / T.C. kimlik no."],ckContact:["Receiver name and mobile","Alıcı adı ve cep telefonu"],ckParcel:["Size and weight of every piece","Her parçanın ölçü ve ağırlığı"],ckLimits:["Up to 30 kg and 120 cm per piece","Parça başı en fazla 30 kg ve 120 cm"],ckDg:["No dangerous goods","Tehlikeli madde yok"],
+mSenderCo:["Choose the sender company.","Gönderici firmayı seçin."],mSenderAddr:["Choose or add the pickup address.","Alım adresini seçin veya ekleyin."],mRcv:["Choose a saved receiver address or add a new one.","Kayıtlı bir alıcı adresi seçin veya yeni adres ekleyin."],mSenderA:["Choose a saved sender address or add a new one.","Kayıtlı bir gönderici adresi seçin veya yeni adres ekleyin."],mSaveAddr:["Save the new address first.","Önce yeni adresi kaydedin."],mRcvAddr:["Choose or add the delivery address.","Teslimat adresini seçin veya ekleyin."],mVkn:["Enter a 10-digit tax no.","10 haneli vergi no. girin."],mTc:["Enter an 11-digit T.C. ID no.","11 haneli T.C. kimlik no. girin."],mName:["Enter the name.","Adı girin."],mPhone:["Enter a Turkish mobile number, e.g. 0532 123 45 67.","Geçerli bir cep numarası girin, örn. 0532 123 45 67."],mAddrReq:["Enter district and street.","İlçe ve sokağı girin."],mParcel:["Enter size and weight for every piece.","Her parça için ölçü ve ağırlık girin."],mLimit:["A piece is over the limit.","Bir parça sınırı aşıyor."],mDg:["Remove dangerous goods to continue.","Devam etmek için tehlikeli maddeyi çıkarın."],mReason:["Choose a reason.","Bir neden seçin."],mSite:["Give the address a name.","Adrese bir ad verin."],
+kvPcs:["Pieces","Parça"],kvAct:["Actual weight","Gerçek ağırlık"],kvVol:["Volume (desi)","Hacim (desi)"],kvCh:["Chargeable","Ücretlendirilen"],
+thL:["L cm","U cm"],thW:["W cm","G cm"],thH:["H cm","Y cm"],thKg:["Weight kg","Ağırlık kg"],thDesi:["desi","desi"],thCh:["Charged","Ücretli"],pieceCnt:["{n} of 15 pieces","{n} / 15 parça"],tPcs:["Pieces","Parça"],tActual:["Actual kg","Gerçek kg"],tVol:["Volume desi","Hacim desi"],tCharge:["Chargeable","Ücretlendirilen"],removePc:["Remove piece","Parçayı sil"],
+limitPiece:["Piece {i}: over 30 kg. Split it into two pieces or call your account manager.","Parça {i}: 30 kg üzerinde. İki parçaya bölün veya müşteri temsilcinizi arayın."],limitDim:["Piece {i}: longest side over 120 cm. Call your account manager.","Parça {i}: en uzun kenar 120 cm üzerinde. Müşteri temsilcinizi arayın."],
+dgLiNote:["Allowed when the battery is inside the device. The label gets the lithium mark.","Pil cihazın içindeyse kabul edilir. Etikete lityum işareti eklenir."],dgOtherNote:["Dangerous goods can't be sent with GLS. Remove them to continue.","Tehlikeli madde GLS ile gönderilemez. Devam etmek için çıkarın."],
+shipitT:["Creating labels","Etiketler oluşturuluyor"],shipitWait:["Requesting {n} label(s) from ShipIT…","ShipIT'ten {n} etiket isteniyor…"],shipitOk:["Labels generated by ShipIT","Etiketler ShipIT tarafından oluşturuldu"],
+bookedT:["Shipment booked","Gönderi oluşturuldu"],bookedS:["{n} label(s) sent to your printer. Stick one on each piece. Status: <b>Label printed, waiting for courier</b>.","{n} etiket yazıcınıza gönderildi. Her parçaya bir etiket yapıştırın. Durum: <b>Etiket basıldı, kurye bekleniyor</b>."],printAgain:["Print again","Tekrar yazdır"],newAnother:["Book another","Yeni gönderi"],viewShip:["View shipments","Gönderilere git"],close:["Close","Kapat"],draftSaved:["Draft saved","Taslak kaydedildi"],
+lblFrom:["FROM","GÖNDEREN"],lblTo:["TO","ALICI"],lblHub:["HUB","AKTARMA"],lblBr:["BRANCH","ŞUBE"],lblZone:["ZONE","BÖLGE"],lblOf:["Label {i} of {n}","Etiket {i} / {n}"],lblNote:["Preview of the ShipIT label. Printed on 10 × 15 cm thermal labels, one per piece.","ShipIT etiketinin önizlemesi. Her parça için bir adet 10 × 15 cm termal etiket basılır."],
+shipTitle:["Shipments","Gönderiler"],shipSub:["Everything booked under this account, newest first.","Bu hesapla oluşturulan tüm gönderiler, en yeniden eskiye."],btnExport:["Export to Excel","Excel'e aktar"],exported:["Export started. We'll email you the file when it's ready.","Dışa aktarma başladı. Dosya hazır olunca e-postayla göndereceğiz."],phShSearch:["Tracking no., reference or receiver","Takip no., referans veya alıcı"],allStatus:["All statuses","Tüm durumlar"],allDist:["All districts","Tüm ilçeler"],
+b_all:["All","Tümü"],b_wait:["Waiting for pickup","Alım bekleyen"],b_way:["On the way","Yolda"],b_ofd:["Out for delivery","Dağıtımda"],b_prob:["Problem","Sorunlu"],b_closed:["Closed","Kapanan"],
+thCn:["Tracking no.","Takip no."],thRef:["Reference","Referans"],thTo:["Receiver","Alıcı"],thDist:["District","İlçe"],thPcs:["Pieces","Parça"],thStatus:["Status","Durum"],thEta:["Expected","Tahmini teslim"],
+st_lc:["Label printed, waiting for courier","Etiket basıldı, kurye bekleniyor"],st_pa:["Waiting for pickup","Alım bekleniyor"],st_ps:["Pickup scheduled","Alım planlandı"],st_op:["Courier on the way to pick up","Kurye alıma çıktı"],st_np:["Not picked up","Alınamadı"],st_pc:["Picked up","Alındı"],st_tr:["In transit","Yolda"],st_rd:["At the delivery branch","Teslimat şubesinde"],st_od:["Out for delivery","Dağıtımda"],st_at:["Not delivered, will try again","Teslim edilemedi, tekrar denenecek"],st_dl:["Delivered","Teslim edildi"],st_rto:["Coming back to you","Size geri dönüyor"],st_cx:["Cancelled","İptal edildi"],
+detTitle:["Shipment","Gönderi"],detJourney:["History","Hareketler"],detActions:["Actions","İşlemler"],notHome:["Receiver not at address","Alıcı adreste değil"],
+aPrint:["Reprint labels","Etiketleri yeniden bas"],reprinted:["Labels sent to printer","Etiketler yazıcıya gönderildi"],aEditAddr:["Change delivery address","Teslimat adresini değiştir"],aRedirect:["Ask to redirect","Yönlendirme talep et"],editAddrNote:["Not picked up yet, so you can change the address directly.","Henüz alınmadı; adresi doğrudan değiştirebilirsiniz."],redirectNote:["Already picked up. Your request goes to the branch, which calls you to confirm.","Gönderi alındı. Talebiniz şubeye gider; şube onay için sizi arar."],save:["Save","Kaydet"],sendReq:["Send request","Talebi gönder"],addrSaved:["Address changed","Adres değiştirildi"],reqSent:["Redirect request sent to the branch","Yönlendirme talebi şubeye gönderildi"],
+aCancel:["Cancel shipment","Gönderiyi iptal et"],cancelAsk:["Cancel {cn}? This can't be undone.","{cn} iptal edilsin mi? Bu işlem geri alınamaz."],yesCancel:["Yes, cancel it","Evet, iptal et"],aCancelNo:["Can't be cancelled after pickup. Use redirect, or the parcel can be refused at delivery.","Alımdan sonra iptal edilemez. Yönlendirme kullanın veya koli teslimatta reddedilebilir."],cancelReason:["Reason","Neden"],choose:["Choose…","Seçin…"],cr1:["Wrong address","Yanlış adres"],cr2:["Order cancelled by buyer","Sipariş alıcı tarafından iptal edildi"],cr3:["Booked twice","Mükerrer kayıt"],cr4:["Other","Diğer"],cancelled:["Shipment cancelled","Gönderi iptal edildi"],
+pickTitle:["Pickups","Kurye alımları"],pickSub:["One-off pickups and the standing pickups GLS runs for you.","Tek seferlik alımlar ve GLS'nin sizin için düzenli yaptığı alımlar."],btnNewPick:["Request a pickup","Kurye çağır"],upcoming:["Upcoming","Yaklaşan"],standing:["Standing pickups","Düzenli alımlar"],standingNote:["Standing pickups are set up in the GLS Ops dashboard by your account manager.","Düzenli alımlar, müşteri temsilciniz tarafından GLS Operasyon panelinde tanımlanır."],
+pThDate:["Date","Tarih"],pThSlot:["Time","Saat"],pThAddr:["Address","Adres"],pThPcs:["Parcels","Koli"],pThSt:["Status","Durum"],pickDate:["Day","Gün"],fPcsCount:["Number of parcels","Koli sayısı"],fNote:["Note for the courier","Kurye için not"],pickReqd:["Pickup requested","Kurye talebi alındı"],today:["Today","Bugün"],
+bulkTitle:["Excel upload","Excel ile yükleme"],bulkSub:["Book up to 20,000 shipments from one Excel file. Every row is checked, and nothing is booked until you confirm.","Tek Excel dosyasıyla 20.000'e kadar gönderi oluşturun. Her satır kontrol edilir; onayınız olmadan hiçbir şey oluşturulmaz."],btnTpl:["Download template","Şablonu indir"],tplToast:["Template downloaded","Şablon indirildi"],dropB:["Drop your Excel file here, or click to choose","Excel dosyanızı buraya bırakın veya seçmek için tıklayın"],dropS:[".xlsx or .csv · one row per parcel · rows with the same reference become one shipment",".xlsx veya .csv · her satır bir koli · aynı referanslı satırlar tek gönderi olur"],bulkRules:["Checked on every row","Her satırda kontrol edilir"],
+rule1:["District and street given, inside Istanbul","İlçe ve sokak var, İstanbul içinde"],rule2:["Up to 30 kg and 120 cm per piece","Parça başı en fazla 30 kg ve 120 cm"],rule3:["Up to 15 pieces per shipment, to one address","Gönderi başına en fazla 15 parça, tek adrese"],rule4:["Receiver mobile and tax no. / T.C. no. valid","Alıcı cep numarası ve vergi no. / T.C. no. geçerli"],rule5:["No dangerous goods","Tehlikeli madde yok"],rule6:["Reference not already used today (warning only)","Referans bugün kullanılmamış (yalnızca uyarı)"],
+bProc:["Checking {f}…","{f} kontrol ediliyor…"],bDone:["{f} · {n} rows checked","{f} · {n} satır kontrol edildi"],bOk:["ready to book","oluşturulmaya hazır"],bErr:["need fixing","düzeltilmeli"],bWarn:["warning","uyarı"],bErrT:["Rows to fix","Düzeltilecek satırlar"],bRow:["Row","Satır"],bField:["Field","Alan"],bMsg:["What's wrong","Sorun"],bDl:["Download error file","Hata dosyasını indir"],bFixHow:["Fix these rows in Excel and upload only them again. The other rows aren't affected.","Bu satırları Excel'de düzeltip yalnızca onları tekrar yükleyin. Diğer satırlar etkilenmez."],bConfirm:["Book {n} shipments","{n} gönderiyi oluştur"],bDiscard:["Discard file","Dosyayı iptal et"],bRunning:["Booking in the background. Labels come from ShipIT in files of 500; you can leave this page.","Gönderiler arka planda oluşturuluyor. Etiketler ShipIT'ten 500'lük dosyalar halinde gelir; bu sayfadan çıkabilirsiniz."],bBooked:["{n} shipments booked · {f} ShipIT label files ready","{n} gönderi oluşturuldu · {f} ShipIT etiket dosyası hazır"],bLabels:["Download labels","Etiketleri indir"],
+be1:["Weight 42 kg is over the 30 kg limit","42 kg, 30 kg sınırını aşıyor"],be2:["District is missing","İlçe eksik"],be3:["Bursa: we currently deliver only within Istanbul","Bursa: şu an yalnızca İstanbul içine gönderi yapılabiliyor"],be4:["T.C. ID no. has 10 digits","T.C. kimlik no. 10 haneli"],be5:["Reference MT-ORD-58801 was already booked today","MT-ORD-58801 referansı bugün zaten kullanıldı"],
+/* counter */
+ctrDesk:["Counter 1 · Kerem Doğan","Gişe 1 · Kerem Doğan"],simLbl:["Demo clock","Demo saati"],simLive:["Live","Canlı"],dayReport:["Day report","Gün raporu"],
+cs1:["Shipment","Gönderi"],cs2:["Sender","Gönderici"],cs3:["Receiver","Alıcı"],cs4:["Parcels","Koliler"],
+cFwd:["Forward","İleri"],cRet:["Reverse","Tersine (iade)"],cRetRef:["Return code","İade kodu"],cRetNote:["Reverse is a marketplace return: it goes back to the seller on their contract. The customer doesn't pay.","Tersine gönderi bir pazaryeri iadesidir: satıcının sözleşmesiyle satıcıya döner. Müşteri ödeme yapmaz."],cRetTo:["Return to","İade edilecek firma"],
+cSearchIn:["Search in this province","Bu ilde ara"],cCustType:["Customer","Müşteri"],cModeRetail:["Retail customer","Bireysel müşteri"],cModeBiz:["Business account","Kurumsal hesap"],cCodeLbl:["Customer code","Müşteri kodu"],cCodePh:["Account customer code, e.g. CUST_MODATEKSTIL","Hesap müşteri kodu, örn. CUST_MODATEKSTIL"],cCodeSearch:["Searching by customer code","Müşteri koduyla aranıyor"],cCodeNone:["No business account with this code. Accounts are set up in Shipsy by the account team.","Bu kodla kurumsal hesap yok. Hesaplar müşteri ekibi tarafından Shipsy'de tanımlanır."],cCodeMin:["Type at least 2 characters of the code.","Kodun en az 2 karakterini yazın."],cOutArea:["GLS delivers only within İstanbul for now. {p} isn't served yet.","GLS şu an yalnızca İstanbul içine teslimat yapıyor. {p} henüz hizmet bölgesinde değil."],mOutArea:["Receiver is outside İstanbul. Choose an İstanbul receiver.","Alıcı İstanbul dışında. İstanbul'da bir alıcı seçin."],cFindPh:["Phone, name or customer no.","Telefon, ad veya müşteri no."],cRcvPh:["Receiver phone or name","Alıcı telefonu veya adı"],cDetPhone:["Searching by phone","Telefonla aranıyor"],cDetNo:["Searching by customer no.","Müşteri no. ile aranıyor"],cDetName:["Searching by name","Adla aranıyor"],cMin:["Type at least 3 characters.","En az 3 karakter yazın."],cFound:["{n} found","{n} kayıt bulundu"],cNone:["No match in this province.","Bu ilde eşleşme yok."],
+cAddNew:["+ New customer","+ Yeni müşteri"],cNewCust:["New customer","Yeni müşteri"],cBackSearch:["Back to search","Aramaya dön"],cSwap:["Change","Değiştir"],cTagRetail:["Walk-in · pays now","Bireysel · şimdi öder"],cTagBiz:["Contract · monthly invoice","Sözleşmeli · aylık fatura"],cPickAddr:["Address","Adres"],cOnFile:["Address on file","Kayıtlı adres"],cOrigin:["The sender's address is kept so an undelivered parcel can come back.","Teslim edilemeyen koli geri dönebilsin diye gönderici adresi saklanır."],cTc:["T.C. ID no.","T.C. kimlik no."],cAddAddrT:["Add address","Adres ekle"],cEditAddr:["Edit address","Adresi düzenle"],cSaveChg:["Save changes","Değişiklikleri kaydet"],cAddrUpd:["Address updated and sent to Salesforce","Adres güncellendi ve Salesforce'a gönderildi"],cAddrSaved:["Address added to this customer and sent to Salesforce","Adres bu müşteriye eklendi ve Salesforce'a gönderildi"],cSfNote:["Saved now and sent to Salesforce in the background.","Hemen kaydedilir, arka planda Salesforce'a gönderilir."],
+mSender:["Find the sender or add a new customer.","Göndericiyi bulun veya yeni müşteri ekleyin."],mRetRef:["Enter the return code.","İade kodunu girin."],mRcvC:["Find the receiver or add a new one.","Alıcıyı bulun veya yeni alıcı ekleyin."],mPay:["Collect the payment first.","Önce ödemeyi alın."],mAuth:["Type the transaction receipt number from the terminal slip.","Terminal fişindeki işlem fiş numarasını yazın."],mCash:["Cash received is less than the total.","Alınan nakit toplamdan az."],mScan:["Scan this booking's label to confirm.","Onaylamak için bu kaydın etiketini okutun."],
+cWeighHint:["Type the weight shown on the scale.","Terazide görünen ağırlığı yazın."],
+btnCompute:["Compute charges","Ücreti hesapla"],rateT:["Computing charges","Ücret hesaplanıyor"],rateWait:["Fetching prices from the retail rate contract…","Bireysel tarife sözleşmesinden fiyatlar alınıyor…"],
+payTitle:["Charges and payment","Ücret ve ödeme"],backBooking:["Back to booking","Kayda dön"],chargesT:["Charges","Ücretler"],rateSrc:["From the retail rate contract · demo rates","Bireysel tarife sözleşmesinden · demo tarife"],
+cPayQ:["Payment","Ödeme"],cPayFirst:["Collect the payment, then print the label.","Önce ödemeyi alın, sonra etiketi basın."],pCash:["Cash","Nakit"],pCashS:["Change shown on screen","Para üstü ekranda"],pCard:["Card or contactless","Kart veya temassız"],pCardS:["On the bank terminal","Banka terminalinde"],
+cRecv:["Cash received","Alınan nakit"],cChange:["Change to give","Verilecek para üstü"],cExact:["Exact","Tam tutar"],cConfirmCash:["Confirm {amt} cash","{amt} nakit alındı"],cCardStep:["Charge {amt} on the bank terminal, then type the transaction receipt number from the slip.","Banka terminalinden {amt} çekin, ardından fişteki işlem fiş numarasını yazın."],cAuth:["Transaction receipt number","İşlem fiş numarası"],cConfirmCard:["Confirm card payment","Kart ödemesini onayla"],cMarkDecl:["Card was declined","Kart reddedildi"],cDeclined:["Card declined. Nothing was charged.","Kart reddedildi. Ücret alınmadı."],cTryAgain:["Try again","Tekrar dene"],cPayCash:["Take cash instead","Nakit al"],
+cPaid:["Paid {amt} · {m}","Ödendi {amt} · {m}"],cPaidReady:["Payment collected. Print the label.","Ödeme alındı. Etiketi basın."],cVoid:["Void payment","Ödemeyi iptal et"],cVoided:["Payment voided: give back {amt}","Ödeme iptal edildi: {amt} iade edin"],printLocked:["Collect the payment to unlock the label.","Etiket için önce ödemeyi alın."],
+cBizNoPay:["Contract customer: billed on {acct}'s monthly invoice. No payment at the counter.","Sözleşmeli müşteri: {acct} aylık faturasına eklenir. Gişede ödeme alınmaz."],cRetNoPay:["Marketplace return: billed to {acct}. The customer doesn't pay.","Pazaryeri iadesi: {acct} hesabına faturalanır. Müşteri ödeme yapmaz."],
+cNet:["Subtotal","Ara toplam"],cVat:["KDV 20%","KDV %20"],cTotal:["Total","Toplam"],
+cPrintBtn:["Print label","Etiket bas"],cDoneT:["Booking complete","Kayıt tamamlandı"],cPrintedScan:["Stick one label on each piece, then scan one to confirm.","Her parçaya bir etiket yapıştırıp birini okutun."],cScanPh:["Scan or type the label barcode","Etiket barkodunu okutun veya yazın"],cScanned:["Scanned · parcel accepted at this branch","Okutuldu · koli bu şubede kabul edildi"],cScanBad:["That isn't this booking's label.","Bu, bu kaydın etiketi değil."],cReprint:["Reprint","Yeniden bas"],cReceipt:["Print receipt","Fiş yazdır"],cNewBooking:["Next customer","Sıradaki müşteri"],
+cCancel:["Cancel booking","Kaydı iptal et"],cCancelAfter:["Cancel this booking","Bu kaydı iptal et"],cCancelScan:["Scan the parcel label","Koli etiketini okutun"],ccr1:["Wrong address","Yanlış adres"],ccr2:["Wrong parcel","Yanlış koli"],ccr3:["Customer changed their mind","Müşteri vazgeçti"],cRefund:["Refund {amt} by {m}","{amt} iade · {m}"],cCancelled:["Booking cancelled. Parcel handed back to the customer.","Kayıt iptal edildi. Koli müşteriye geri verildi."],
+cDiscardQ:["Discard this booking? Nothing has been charged.","Bu kayıt silinsin mi? Henüz ödeme alınmadı."],cRefundQ:["Cancel this booking and give back {amt} by {m}?","Kayıt iptal edilip {amt} {m} ile iade edilsin mi?"],cDiscard:["Discard","Sil"],cRefundDo:["Cancel and refund","İptal et ve iade et"],cKeep:["Keep booking","Kayda dön"],
+cClosedT:["New bookings are closed for today","Bugün için yeni kayıt kapandı"],cClosedS:["It's after 18:00. Branches stop new bookings so every parcel booked today makes tonight's line-haul. You can still reprint labels.","Saat 18:00'i geçti. Bugün alınan her koli bu gece yola çıksın diye şubeler yeni kayıt açmaz. Etiketleri yeniden basabilirsiniz."],cReprintFind:["Reprint a label","Etiket yeniden bas"],cLate:["Started before 18:00: finish this booking. New bookings are closed.","18:00'den önce başlandı: bu kaydı tamamlayın. Yeni kayıtlar kapalı."],cSoon:["New bookings close in {left}.","Yeni kayıtlar {left} sonra kapanıyor."],
+cutLeft:["{left} until 18:00","18:00'e {left}"],cutClosed:["Closed · reprints only","Kapalı · yalnızca yeniden basım"],
+rcTitle:["This booking","Bu kayıt"],rcEmpty:["Search for the sender to start.","Başlamak için göndericiyi arayın."],rcCust:["Customer","Müşteri"],rcFrom:["From","Gönderen"],rcTo:["To","Alıcı"],rcParcel:["Parcels","Koliler"],rcPending:["pending payment","ödeme bekliyor"],rcPaid:["paid","ödendi"],rcRetail:["Walk-in","Bireysel"],rcReturn:["Reverse","Tersine"],
+repTitle:["Today at this counter","Bugün bu gişede"],repBack:["Back to counter","Gişeye dön"],
+lgTime:["Time","Saat"],lgNo:["Tracking no.","Takip no."],lgPay:["Paid","Ödeme"],lgAmt:["Amount","Tutar"],lgCash:["Cash","Nakit"],lgCard:["Card","Kart"],lgInv:["Invoice","Fatura"],lgRet:["Return","İade gön."],lgRefund:["Refund","Geri ödeme"],lgTotal:["Taken today","Bugün tahsil edilen"],dayEnd:["Day-end report","Gün sonu raporu"],
+dayEndToast:["Day-end report ready: {n} bookings · cash {c} · card {k}","Gün sonu raporu hazır: {n} kayıt · nakit {c} · kart {k}"],
+scanT:["Parcel {cn}","Koli {cn}"],unknownCode:["Barcode not recognised","Barkod tanınmadı"],retStarted:["Return started from the scanned code","Okutulan kodla iade başlatıldı"],
+weekday:["Mon,Tue,Wed,Thu,Fri,Sat,Sun","Pzt,Sal,Çar,Per,Cum,Cmt,Paz"],months:["Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec","Oca,Şub,Mar,Nis,May,Haz,Tem,Ağu,Eyl,Eki,Kas,Ara"],
+subPacket:["Small packet (up to 2 desi)","Küçük paket (2 desiye kadar)"],subLarge:["Large packet","Büyük paket"],subBox:["Box","Kutu"],subBulky:["Bulky item","Hacimli ürün"]
+};
+/* info popovers: data source + demo test cases */
+const INFO={
+sender:[`<h5>Where this comes from</h5><p>The list shows every <b>saved pickup address</b> on your account, from the <b>Shipsy customer database</b>. Search by name, address or phone number. Tax numbers are stored with each address but not shown here. A new address is saved to the same database.</p><h5>Test cases</h5><ul><li>Type <code>Moda</code>, <code>Bahariye</code> or <code>Kuşdili</code> → Moda Tekstil addresses, each with its own pickup schedule</li><li>Type <code>Lojistik</code> → 2 Moda Lojistik addresses</li><li>Type <code>0532 614</code> → search by phone</li><li>Type <code>Caferağa</code> → search by street</li><li><b>+ New address</b> → choose Business (tax no., tax office) or Individual (T.C. no.); a new address has no pickup schedule yet</li></ul>`,
+ `<h5>Veri kaynağı</h5><p>Liste, hesabınızdaki tüm <b>kayıtlı alım adreslerini</b> gösterir (<b>Shipsy müşteri veritabanı</b>). Ad, adres veya telefon numarası ile arayın. Vergi numaraları adresle birlikte saklanır ama burada gösterilmez. Eklediğiniz yeni adres aynı veritabanına kaydedilir.</p><h5>Test senaryoları</h5><ul><li><code>Moda</code>, <code>Bahariye</code> veya <code>Kuşdili</code> yazın → Moda Tekstil adresleri, her biri kendi alım programıyla</li><li><code>Lojistik</code> yazın → 2 Moda Lojistik adresi</li><li><code>0532 614</code> yazın → telefonla arama</li><li><code>Caferağa</code> yazın → sokakla arama</li><li><b>+ Yeni adres</b> → Kurumsal (vergi no., vergi dairesi) veya Bireysel (T.C. no.) seçin; yeni adresin henüz alım programı yoktur</li></ul>`],
+receiver:[`<h5>Where this comes from</h5><p>The list shows <b>saved delivery addresses</b> from the <b>Shipsy consignee database</b>. Search by name, address or phone number. The tax no. (business) or T.C. ID no. (individual) is stored with the address but not shown here.</p><h5>Test cases</h5><ul><li><code>Teknopark</code> → 2 business addresses in Pendik</li><li><code>Can</code> → Can Yılmaz, Beşiktaş</li><li><code>Mert</code> → 2 individual addresses in Kadıköy</li><li><code>Moda</code> or <code>Levent</code> → search by address</li><li><code>0533 902</code> → Burak Şahin, 2 addresses</li><li><b>+ New address</b> → Business asks for company name, 10-digit tax no. and tax office; Individual asks for full name and 11-digit T.C. ID no.</li></ul>`,
+ `<h5>Veri kaynağı</h5><p>Liste, <b>Shipsy alıcı veritabanındaki</b> <b>kayıtlı teslimat adreslerini</b> gösterir. Ad, adres veya telefon numarası ile arayın. Vergi no. (kurumsal) veya T.C. kimlik no. (bireysel) adresle birlikte saklanır ama burada gösterilmez.</p><h5>Test senaryoları</h5><ul><li><code>Teknopark</code> → Pendik'te 2 kurumsal adres</li><li><code>Can</code> → Can Yılmaz, Beşiktaş</li><li><code>Mert</code> → Kadıköy'de 2 bireysel adres</li><li><code>Moda</code> veya <code>Levent</code> → adresle arama</li><li><code>0533 902</code> → Burak Şahin, 2 adres</li><li><b>+ Yeni adres</b> → Kurumsal: firma adı, 10 haneli vergi no. ve vergi dairesi; Bireysel: ad soyad ve 11 haneli T.C. kimlik no.</li></ul>`],
+pickup:[`<h5>Where this comes from</h5><p>Pickup schedules are fetched from the <b>GLS Ops dashboard</b>. There, each saved pickup address is mapped to a schedule with days and a slot. Two slots are offered: <b>Full day</b> (09:00–18:00) or <b>Evening</b> (14:00–18:00). The mapped slot is preselected; you can switch it for this shipment.</p><h5>Test cases</h5><ul><li>Moda mağaza → Full day, Tue · Thu · Sat</li><li>Bahariye mağaza → Evening, Mon–Fri</li><li>Kuşdili depo → Full day, Mon–Sat</li><li>A new address → no schedule mapped, Mon–Fri assumed</li></ul>`,
+ `<h5>Veri kaynağı</h5><p>Alım programları <b>GLS Operasyon panelinden</b> alınır. Orada her kayıtlı alım adresi, gün ve saat aralığıyla bir programa eşlenir. İki aralık sunulur: <b>Tüm gün</b> (09:00–18:00) veya <b>Akşam</b> (14:00–18:00). Eşlenen aralık önceden seçili gelir; bu gönderi için değiştirebilirsiniz.</p><h5>Test senaryoları</h5><ul><li>Moda mağaza → Tüm gün, Sal · Per · Cmt</li><li>Bahariye mağaza → Akşam, Pzt–Cum</li><li>Kuşdili depo → Tüm gün, Pzt–Cmt</li><li>Yeni adres → program yok, Pzt–Cum varsayılır</li></ul>`],
+cSender:[`<h5>Where this comes from</h5><p>Choose who the customer is first. <b>Retail customer</b> is the default: walk-in customers from the <b>Salesforce customer list</b>. Pick the <b>province</b>, then search by phone, name or customer no.; the search only looks inside that province. <b>Business account</b> is for customers with an account in Shipsy: search by customer code and the address on file fills in. The account is billed monthly, so there's no payment at the counter.</p><h5>Test cases</h5><ul><li>Retail · İstanbul · <code>Yılmaz</code> → Ahmet and Ayşe Yılmaz</li><li>Retail · İstanbul · <code>0532 771</code> → search by phone</li><li>Retail · İstanbul · <code>SF-1004821</code> → Mert Yıldız (customer no.)</li><li>Retail · Ankara · <code>Ahmet</code> or <code>0532 771</code> → a different Ahmet Yılmaz</li><li>Retail · İzmir · <code>Elif</code> → Elif Demir · Kocaeli · <code>0542 310</code> → Can Arslan</li><li>Business account · <code>CUST_MODATEKSTIL</code> → Moda Tekstil, address filled in</li><li>Business account · <code>MRT</code> → Marmara Tekstil</li><li>No retail match → <b>+ New customer</b>, saved in the chosen province</li></ul>`,
+ `<h5>Veri kaynağı</h5><p>Önce müşterinin kim olduğunu seçin. Varsayılan <b>Bireysel müşteri</b>: <b>Salesforce müşteri listesindeki</b> gişe müşterileri. <b>İli</b> seçin, sonra telefon, ad veya müşteri no. ile arayın; arama yalnızca o ilde yapılır. <b>Kurumsal hesap</b>, Shipsy'de hesabı olan müşteriler içindir: müşteri koduyla arayın, kayıtlı adres otomatik gelir. Hesap aylık faturalanır, gişede ödeme alınmaz.</p><h5>Test senaryoları</h5><ul><li>Bireysel · İstanbul · <code>Yılmaz</code> → Ahmet ve Ayşe Yılmaz</li><li>Bireysel · İstanbul · <code>0532 771</code> → telefonla arama</li><li>Bireysel · İstanbul · <code>SF-1004821</code> → Mert Yıldız (müşteri no.)</li><li>Bireysel · Ankara · <code>Ahmet</code> veya <code>0532 771</code> → başka bir Ahmet Yılmaz</li><li>Bireysel · İzmir · <code>Elif</code> → Elif Demir · Kocaeli · <code>0542 310</code> → Can Arslan</li><li>Kurumsal hesap · <code>CUST_MODATEKSTIL</code> → Moda Tekstil, adres otomatik gelir</li><li>Kurumsal hesap · <code>MRT</code> → Marmara Tekstil</li><li>Bireysel eşleşme yoksa → <b>+ Yeni müşteri</b>, seçili ilde kaydedilir</li></ul>`],
+cReceiver:[`<h5>Where this comes from</h5><p>Same choice as the sender. <b>Retail customer</b> (default) searches the <b>Salesforce customer list</b> inside the province you pick. <b>Business account</b> searches Shipsy accounts by customer code and fills in the address on file. Delivery is İstanbul only for now, so a retail receiver in another province can be found but not booked.</p><h5>Test cases</h5><ul><li>Retail · İstanbul · <code>Mert</code> → Mert Yıldız, 2 addresses</li><li>Retail · İstanbul · <code>Zeynep</code> or <code>0545 230</code> → Zeynep Kaya</li><li>Retail · İstanbul · <code>0533 902</code> → Burak Şahin</li><li>Retail · Ankara · <code>Ahmet</code> → found, with the İstanbul-only message</li><li>Business account · <code>TKP-014</code> → Teknopark Bilişim · <code>BKY</code> → Boğaziçi Kitap</li><li>No retail match → <b>+ New customer</b></li></ul>`,
+ `<h5>Veri kaynağı</h5><p>Göndericiyle aynı seçim. <b>Bireysel müşteri</b> (varsayılan), <b>Salesforce müşteri listesinde</b> seçtiğiniz ilde arar. <b>Kurumsal hesap</b>, Shipsy hesaplarında müşteri koduyla arar ve kayıtlı adresi getirir. Teslimat şimdilik yalnızca İstanbul içinde; başka ildeki bireysel alıcı bulunur ama kayıt oluşturulamaz.</p><h5>Test senaryoları</h5><ul><li>Bireysel · İstanbul · <code>Mert</code> → Mert Yıldız, 2 adres</li><li>Bireysel · İstanbul · <code>Zeynep</code> veya <code>0545 230</code> → Zeynep Kaya</li><li>Bireysel · İstanbul · <code>0533 902</code> → Burak Şahin</li><li>Bireysel · Ankara · <code>Ahmet</code> → bulunur, "yalnızca İstanbul" uyarısıyla</li><li>Kurumsal hesap · <code>TKP-014</code> → Teknopark Bilişim · <code>BKY</code> → Boğaziçi Kitap</li><li>Bireysel eşleşme yoksa → <b>+ Yeni müşteri</b></li></ul>`]};
+let L=0;try{const s=localStorage.getItem("glsDemoLang");if(s!==null)L=+s;}catch(e){}
+const t=(k,v)=>{let s=(T[k]||[k,k])[L];if(v)for(const x in v)s=s.split("{"+x+"}").join(v[x]);return s;};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtTRY=n=>{const s=Number(n).toLocaleString(L?"tr-TR":"en-GB",{minimumFractionDigits:2,maximumFractionDigits:2});return L?s+" ₺":"₺"+s;};
+const num=(n,d)=>Number(n||0).toLocaleString(L?"tr-TR":"en-GB",{minimumFractionDigits:d||0,maximumFractionDigits:d||0});
+const fold=s=>String(s||"").toLocaleLowerCase("tr").replace(/ı/g,"i").replace(/ş/g,"s").replace(/ğ/g,"g").replace(/ü/g,"u").replace(/ö/g,"o").replace(/ç/g,"c").replace(/̇/g,"");
+const digits=s=>String(s||"").replace(/\D/g,"");
+const r2=x=>Math.round(x*100)/100;
+function validMobile(s){let d=digits(s);if(d.length===12&&d.startsWith("90"))d=d.slice(2);if(d.length===11&&d[0]==="0")d=d.slice(1);return d.length===10&&d[0]==="5";}
+const validVkn=s=>/^\d{10}$/.test(digits(s))&&digits(s).length===String(s).replace(/\s/g,"").length;
+const validTc=s=>/^[1-9]\d{10}$/.test(String(s).replace(/\s/g,""));
+function applyText(){document.documentElement.lang=L?"tr":"en";$$("[data-t]").forEach(e=>{if(T[e.dataset.t])e.textContent=t(e.dataset.t);});$$("[data-tp]").forEach(e=>{if(T[e.dataset.tp])e.placeholder=t(e.dataset.tp);});
+  $$("#bizNav button").forEach(b=>b.title=b.querySelector(".lbl").textContent);$("#addPiece").textContent="+ "+t("addPiece");syncSide();}
+function toast(msg){$$(".toast").forEach(x=>x.remove());const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),3200);}
+const IC={info:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6.2"/><path d="M8 7v4M8 5h.01"/></svg>',bad:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6.2"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg>',warn:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3.2M8 11.6h.01"/></svg>',ok:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3.5 8.5l3 3 6-7"/></svg>',sun:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.5V8l2.2 1.5"/></svg>'};
+const note=(tone,html,acts)=>`<div class="note ${tone}">${IC[tone]||IC.info}<span>${html}</span>${acts?`<div class="acts">${acts}</div>`:""}</div>`;
+function flag(el,msg){if(typeof el==="string")el=$(el);if(el){el.scrollIntoView({block:"center",behavior:"smooth"});if(el.focus)el.focus({preventScroll:true});if(el.classList&&el.classList.contains("in"))el.classList.add("err");}if(msg)toast(msg);}
+document.addEventListener("input",e=>{if(e.target.classList&&e.target.classList.contains("err")&&!e.target.matches("[data-pi],[data-cpi]"))e.target.classList.remove("err");});
+
+/* info popover */
+let popFor=null;
+function closePop(){$("#popLayer").innerHTML="";if(popFor)popFor.setAttribute("aria-expanded","false");popFor=null;}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-info]");
+  if(b){if(popFor===b){closePop();return;}closePop();popFor=b;b.setAttribute("aria-expanded","true");const r=b.getBoundingClientRect();const w=Math.min(380,window.innerWidth-24);const left=Math.max(12,Math.min(r.left+window.scrollX-12,window.scrollX+window.innerWidth-w-12));
+    $("#popLayer").innerHTML=`<div class="pop" role="dialog" style="top:${r.bottom+window.scrollY+8}px;left:${left}px">${INFO[b.dataset.info][L]}</div>`;return;}
+  if(!e.target.closest(".pop"))closePop();});
+
+/* ============================== DATA ============================== */
+const DIST={
+"Bağcılar":["H1-B2","Basın Ekspres–Güneşli"],"Bahçelievler":["H1-B2","Basın Ekspres–Güneşli"],"Güngören":["H1-B1","Giyimkent–Tekstilkent"],"Esenler":["H1-B1","Giyimkent–Tekstilkent"],
+"Beşiktaş":["H1-B3","Beşiktaş–Sarıyer–Levent"],"Sarıyer":["H1-B3","Beşiktaş–Sarıyer–Levent"],"Şişli":["H1-B3","Beşiktaş–Sarıyer–Levent"],"Beyoğlu":["H1-B4","Şişhane–Perşembe Pazarı"],"Fatih":["H1-B4","Şişhane–Perşembe Pazarı"],
+"Kağıthane":["H1-B5","Kağıthane–Eyüpsultan"],"Eyüpsultan":["H1-B5","Kağıthane–Eyüpsultan"],"Esenyurt":["H1-B2","Basın Ekspres–Güneşli","sched"],"Silivri":["H1-B2","Basın Ekspres–Güneşli","sched"],
+"Ataşehir":["H2-B1","Ataşehir–İçerenköy"],"Kadıköy":["H2-B2","Kozyatağı–Bostancı"],"Maltepe":["H2-B2","Kozyatağı–Bostancı"],"Pendik":["H2-B3","Kurtköy–Orhanlı–Tuzla"],"Tuzla":["H2-B3","Kurtköy–Orhanlı–Tuzla"],"Ümraniye":["H2-B4","Dudullu OSB"],"Şile":["H2-B4","Dudullu OSB","sched"]};
+const DISTS=Object.keys(DIST).sort((a,b)=>a.localeCompare(b,"tr"));
+const zoneFor=(dist,nbh)=>{const d=DIST[dist];if(!d)return null;let h=0;String(nbh||"x").split("").forEach(c=>h=(h*31+c.charCodeAt(0))%997);return d[0]+"-C"+(1+h%4);};
+const SLOTS={day:["slDay","09:00–18:00",18],eve:["slEve","14:00–18:00",18]};
+/* Shipsy customer database: saved pickup addresses on this parent account, each mapped to an Ops-dashboard pickup schedule. Tax numbers are stored, not shown. */
+const SADDR=[
+ {id:"a1",kind:"biz",n:"Moda Tekstil A.Ş.",lbl:"Moda mağaza",ct:"Elif Aydın",ph:"+90 532 614 52 18",a:"Caferağa Mah. Moda Cad. No:112",d:"Kadıköy",nbh:"Caferağa",idNo:"6120458812",sch:{code:"MDT-MOD-DAY",slot:"day",dow:[2,4,6]}},
+ {id:"a2",kind:"biz",n:"Moda Tekstil A.Ş.",lbl:"Bahariye mağaza",ct:"Elif Aydın",ph:"+90 532 614 52 18",a:"Osmanağa Mah. Bahariye Cad. No:57",d:"Kadıköy",nbh:"Osmanağa",idNo:"6120458812",sch:{code:"MDT-BHR-EVE",slot:"eve",dow:[1,2,3,4,5]}},
+ {id:"a3",kind:"biz",n:"Moda Tekstil A.Ş.",lbl:"Kuşdili depo",ct:"Elif Aydın",ph:"+90 532 614 52 18",a:"Osmanağa Mah. Kuşdili Cad. No:18",d:"Kadıköy",nbh:"Osmanağa",idNo:"6120458812",sch:{code:"MDT-KSD-DAY",slot:"day",dow:[1,2,3,4,5,6]}},
+ {id:"a4",kind:"biz",n:"Moda Tekstil Perakende Ltd. Şti.",lbl:"Bağdat Cad. mağaza",ct:"Kerem Tunç",ph:"+90 532 614 77 30",a:"Caddebostan Mah. Bağdat Cad. No:301",d:"Kadıköy",nbh:"Caddebostan",idNo:"6120998812",sch:{code:"MTP-BGD-EVE",slot:"eve",dow:[1,3,5]}},
+ {id:"a5",kind:"biz",n:"Moda Lojistik Depolama A.Ş.",lbl:"Ümraniye depo",ct:"Selin Arslan",ph:"+90 533 418 09 21",a:"Dudullu OSB Mah. 1. Cad. No:5",d:"Ümraniye",nbh:"Dudullu OSB",idNo:"6121204455",sch:{code:"MLD-UMR-DAY",slot:"day",dow:[1,2,3,4,5]}},
+ {id:"a6",kind:"biz",n:"Moda Lojistik Depolama A.Ş.",lbl:"Tuzla ara depo",ct:"Selin Arslan",ph:"+90 533 418 09 21",a:"Aydınlı Mah. Kimya OSB 2. Cad. No:8",d:"Tuzla",nbh:"Aydınlı",idNo:"6121204455",sch:{code:"MLD-TZL-EVE",slot:"eve",dow:[2,4]}}];
+/* Shipsy consignee database: saved delivery addresses, business (tax no.) or individual (T.C. no.). ID numbers are stored, not shown. */
+const RADDR=[
+ {id:"r0",kind:"ind",n:"Can Yılmaz",lbl:"",ph:"+90 533 287 39 47",a:"Sinanpaşa Mah. Ihlamurdere Cad. No:38 D:5",d:"Beşiktaş",nbh:"Sinanpaşa",idNo:"21843306574"},
+ {id:"r1",kind:"biz",n:"Teknopark Bilişim Ltd.",lbl:"",ph:"+90 532 444 87 87",a:"Aydınlı Mah. Teknopark Blv. No:1/3",d:"Pendik",nbh:"Aydınlı",idNo:"8410273365",taxOff:"Pendik VD"},
+ {id:"r2",kind:"biz",n:"Teknopark Bilişim Ltd.",lbl:"",ph:"+90 532 444 87 87",a:"Kurtköy Mah. Ankara Cad. No:243",d:"Pendik",nbh:"Kurtköy",idNo:"8410273365",taxOff:"Pendik VD"},
+ {id:"r3",kind:"biz",n:"Boğaziçi Kitap ve Yayın",lbl:"",ph:"+90 530 220 47 10",a:"Sinanpaşa Mah. Ortabahçe Cad. No:14",d:"Beşiktaş",nbh:"Sinanpaşa",idNo:"1880220471",taxOff:"Beşiktaş VD"},
+ {id:"r4",kind:"biz",n:"Kadıköy Optik A.Ş.",lbl:"",ph:"+90 535 771 02 19",a:"Caferağa Mah. Bahariye Cad. No:44",d:"Kadıköy",nbh:"Caferağa",idNo:"4720915583",taxOff:"Kadıköy VD"},
+ {id:"r5",kind:"ind",n:"Mert Yıldız",lbl:"",ph:"+90 532 418 22 90",a:"Caferağa Mah. Moda Cad. No:181 D:5",d:"Kadıköy",nbh:"Caferağa",idNo:"10465287342"},
+ {id:"r6",kind:"ind",n:"Mert Yıldız",lbl:"",ph:"+90 532 418 22 90",a:"Fenerbahçe Mah. Fener Kalamış Cad. No:40",d:"Kadıköy",nbh:"Fenerbahçe",idNo:"10465287342"},
+ {id:"r7",kind:"ind",n:"Zeynep Kaya",lbl:"",ph:"+90 545 230 71 14",a:"Levent Mah. Çarşı Cad. No:7",d:"Beşiktaş",nbh:"Levent",idNo:"28541736690"},
+ {id:"r8",kind:"ind",n:"Burak Şahin",lbl:"",ph:"+90 533 902 66 51",a:"Atatürk Mah. Gazi Blv. No:88",d:"Esenyurt",nbh:"Atatürk",idNo:"35612984076"},
+ {id:"r9",kind:"ind",n:"Burak Şahin",lbl:"",ph:"+90 533 902 66 51",a:"Yenikent Mah. Kıbrıs Cad. No:9 D:12",d:"Esenyurt",nbh:"Yenikent",idNo:"35612984076"},
+ {id:"r10",kind:"ind",n:"Ece Demir",lbl:"",ph:"+90 538 120 09 86",a:"Kocatepe Mah. Mithatpaşa Cad. No:30",d:"Bağcılar",nbh:"Kocatepe",idNo:"19384756210"}];
+const BUCKETS={all:null,wait:["st_lc","st_pa","st_ps","st_op","st_np"],way:["st_pc","st_tr","st_rd"],ofd:["st_od"],prob:["st_at","st_rto"],closed:["st_dl","st_cx"]};
+const stTone={st_lc:"mute",st_pa:"mute",st_ps:"info",st_op:"info",st_np:"warn",st_pc:"info",st_tr:"info",st_rd:"info",st_od:"info",st_at:"warn",st_dl:"ok",st_rto:"bad",st_cx:"mute"};
+let SEQ=10435;
+const mkCn=pre=>{let c;do{c="GLSTR"+(++SEQ);}while(c===H.cn||LEDGER.some(l=>l[1]===c)||SHIP.some(s=>s.cn===c));return c;};
+const today=new Date(2027,0,11);
+function dAt(off){const x=new Date(today);x.setDate(x.getDate()+off);return x;}
+function addWork(d,n){const x=new Date(d);while(n>0){x.setDate(x.getDate()+1);if(x.getDay()!==0)n--;}return x;}
+const SHIP=[
+ ["GLSTR10371","MT-ORD-58790","Mert Yıldız","Kadıköy",1,"st_od",0],["GLSTR10372","MT-ORD-58791","Zeynep Kaya","Beşiktaş",2,"st_od",0],
+ ["GLSTR10374","MT-ORD-58795","Ece Demir","Bağcılar",1,"st_at",1],["GLSTR10376","MT-ORD-58797","Teknopark Bilişim Ltd.","Pendik",6,"st_tr",1],
+ ["GLSTR10377","MT-ORD-58798","Burak Şahin","Esenyurt",1,"st_tr",2],["GLSTR10378","MT-ORD-58799","Derya Aksoy","Maltepe",3,"st_rd",1],
+ ["GLSTR10379","MT-ORD-58800","Okan Polat","Ümraniye",1,"st_ps",1],["GLSTR10380","MT-ORD-58801","Gizem Koç","Şişli",2,"st_pa",1],
+ ["GLSTR10381","MT-ORD-58802","Hakan Er","Kağıthane",1,"st_lc",1],["GLSTR10362","MT-ORD-58771","Aylin Tunç","Beyoğlu",1,"st_dl",0],
+ ["GLSTR10358","MT-ORD-58766","Can Öztürk","Ataşehir",4,"st_dl",0],["GLSTR10355","MT-ORD-58760","Sena Yılmaz","Tuzla",1,"st_rto",-1],
+ ["GLSTR10351","MT-ORD-58752","Emre Kılıç","Sarıyer",1,"st_dl",0],["GLSTR10349","MT-ORD-58749","Merve Çelik","Fatih",2,"st_cx",-1]
+].map(r=>({cn:r[0],ref:r[1],to:r[2],dist:r[3],pcs:r[4],st:r[5],etaD:r[6]<0?null:addWork(today,r[6])}));
+
+/* ============================== PRICING (counter) + PIECES (shared) ============================== */
+/* Each piece is charged on max(kg, desi), priced from the band table, KDV 20% on the subtotal; Express = 1.5 × Standard. */
+const pcDesi=p=>(+p.l||0)*(+p.w||0)*(+p.h||0)/3000;
+const pcCh=p=>Math.max(+p.kg||0,pcDesi(p));
+function totals(item,pcs){if(item==="doc")return{n:1,act:0,vol:0,ch:0};let act=0,vol=0,ch=0;pcs.forEach(p=>{act+=+p.kg||0;vol+=pcDesi(p);ch+=pcCh(p);});return{n:pcs.length,act,vol,ch};}
+const BANDS=[[2,"0–2",120],[5,"2–5",165],[10,"5–10",220],[20,"10–20",310],[30,"20–30",420]];
+function bandOf(ch){for(const b of BANDS)if(ch<=b[0])return [b[1]+" desi",b[2]];return [num(Math.ceil(ch))+" desi",420+Math.ceil(ch-30)*14];}
+function quote(item,pcs,mult,svc){const xm=svc==="exp"?1.5:1;const lines=[];
+  if(item==="doc")lines.push({k:t("doc"),q:1,u:r2(95*mult*xm)});
+  else pcs.forEach(p=>{const b=bandOf(pcCh(p));const u=r2(b[1]*mult*xm);const ex=lines.find(l=>l.k===b[0]&&l.u===u);if(ex)ex.q++;else lines.push({k:b[0],q:1,u});});
+  const net=r2(lines.reduce((a,l)=>a+r2(l.q*l.u),0));const vat=r2(net*0.2);return {lines,net,vat,total:r2(net+vat)};}
+function priceHtml(qt,svc){return `<table class="t lines" style="width:100%">${qt.lines.map(l=>`<tr><td>${l.q} × ${l.k} <span class="hint">@ ${fmtTRY(l.u)}</span></td><td class="num tnum">${fmtTRY(r2(l.q*l.u))}</td></tr>`).join("")}<tr><td>${t("cNet")}${svc==="exp"?` <span class="tag sun">${t("svcExp")}</span>`:""}</td><td class="num tnum">${fmtTRY(qt.net)}</td></tr><tr><td>${t("cVat")}</td><td class="num tnum">${fmtTRY(qt.vat)}</td></tr></table><div class="price-total"><span>${t("cTotal")}</span><b>${fmtTRY(qt.total)}</b></div>`;}
+const overKey=(p,k)=>k==="kg"?+p.kg>30:+p[k]>120;
+function limitErrs(pcs){const e=[];pcs.forEach((p,i)=>{if(+p.kg>30)e.push(t("limitPiece",{i:i+1}));if(Math.max(+p.l||0,+p.w||0,+p.h||0)>120)e.push(t("limitDim",{i:i+1}));});return e;}
+function piecesRows(pcs,attr,lock,ph){return `<thead><tr><th>#</th><th>${t("thL")}</th><th>${t("thW")}</th><th>${t("thH")}</th><th>${t("thKg")}</th><th class="num">${t("thDesi")}</th><th class="num">${t("thCh")}</th><th></th></tr></thead><tbody>${pcs.map((p,i)=>{const d=pcDesi(p);
+  return `<tr><td class="mono">${i+1}</td>${["l","w","h","kg"].map(k=>`<td><input class="in tnum${overKey(p,k)?" err":""}" inputmode="decimal" data-${attr}="${i}" data-${attr}k="${k}" value="${esc(L?String(p[k]).replace(".",","):p[k])}" placeholder="${k==="kg"?(L?ph[3].replace(".",","):ph[3]):ph[{l:0,w:1,h:2}[k]]}" ${lock?"disabled":""}></td>`).join("")}<td class="num tnum mono">${d?num(d,2):"—"}</td><td class="num tnum mono"><b>${pcCh(p)?num(pcCh(p),2):"—"}</b></td><td><button type="button" class="rm" data-${attr}rm="${i}" aria-label="${t("removePc")}" ${pcs.length<2||lock?"disabled":""}>✕</button></td></tr>`;}).join("")}</tbody>`;}
+function totHtml(T2){return `<div><small>${t("tPcs")}</small><b>${T2.n}</b></div><div><small>${t("tActual")}</small><b>${num(T2.act,1)}</b></div><div><small>${t("tVol")}</small><b>${num(T2.vol,1)}</b></div><div><small>${t("tCharge")}</small><b>${num(T2.ch,1)}</b></div>`;}
+function pieceRowUpdate(inp,p){const tr=inp.closest("tr");const d=pcDesi(p);tr.children[5].textContent=d?num(d,2):"—";tr.children[6].innerHTML=pcCh(p)?`<b>${num(pcCh(p),2)}</b>`:"—";}
+
+/* ============================== DATES ============================== */
+function dstr(d){const wd=t("weekday").split(",")[(d.getDay()+6)%7];const mo=t("months").split(",")[d.getMonth()];return L?`${d.getDate()} ${mo} ${wd}`:`${wd} ${d.getDate()} ${mo}`;}
+function clockNow(){const sim=$("#simClock")?$("#simClock").value:"live";if(sim==="live"){const n=new Date();return new Date(today.getFullYear(),today.getMonth(),today.getDate(),n.getHours(),n.getMinutes(),n.getSeconds());}return new Date(today.getFullYear(),today.getMonth(),today.getDate(),+sim.slice(0,2),+sim.slice(2),0);}
+const afterCut=()=>clockNow().getHours()>=18;
+const minsLeft=()=>{const n=clockNow();return 18*60-(n.getHours()*60+n.getMinutes());};
+function leftTxt(){let m=Math.max(0,minsLeft());const h=Math.floor(m/60);m%=60;const hu=L?" sa ":"h ",mu=L?" dk":" min";return h?`${h}${hu}${String(m).padStart(2,"0")}${mu}`:`${m}${mu}`;}
+const hhmm=d=>String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+function nextOff(dow,end){const hr=clockNow().getHours();for(let d=0;d<10;d++){if(dow.includes(dAt(d).getDay())&&(d>0||hr<end))return d;}return 1;}
+function daysTxt(dow){const w=t("weekday").split(",");const s=dow.join(",");if(s==="1,2,3,4,5")return w[0]+"–"+w[4];if(s==="1,2,3,4,5,6")return w[0]+"–"+w[5];return dow.map(d=>w[(d+6)%7]).join(" · ");}
+const promiseFrom=(leave,dist,svc)=>addWork(leave,svc==="exp"||!(DIST[dist]&&DIST[dist][2])?1:2);
+
+/* ============================== LAYER ============================== */
+let onLayerClose=null;
+function closeLayer(){const f=onLayerClose;onLayerClose=null;$("#layer").innerHTML="";if(f)f();}
+function openDrawer(title,body){onLayerClose=null;$("#layer").innerHTML=`<div class="drawer-bg" id="dbg"></div><aside class="drawer" role="dialog" aria-modal="true"><header><h2>${title}</h2><button class="x" type="button" id="dx" aria-label="${t("close")}">✕</button></header><div class="body">${body}</div></aside>`;$("#dbg").onclick=closeLayer;$("#dx").onclick=closeLayer;}
+function openModal(title,body,actions,onClose,small){onLayerClose=onClose||null;$("#layer").innerHTML=`<div class="modal-bg" id="mbg"><div class="modal${small?" sm":""}" role="dialog" aria-modal="true"><header><h2>${title}</h2><button class="x" type="button" id="mx" aria-label="${t("close")}">✕</button></header><div class="mb">${body}</div>${actions.length?`<footer>${actions.map((a,i)=>`<button class="btn${a[2]===true?" pri":a[2]==="danger"?" danger":""}" type="button" data-ma="${i}">${a[0]}</button>`).join("")}</footer>`:""}</div></div>`;
+  $("#mx").onclick=closeLayer;$("#mbg").onclick=e=>{if(e.target.id==="mbg")closeLayer();};$$("[data-ma]").forEach(b=>b.onclick=()=>actions[+b.dataset.ma][1]());const p=$("[data-ma].pri");if(p)p.focus();}
+function apiWait(title,line,path,cb){openModal(title,`<div class="row" style="gap:12px"><span class="spin"></span><span>${line}</span></div><div class="hint mono" style="margin-top:10px">${path}</div>`,[],null,true);setTimeout(cb,950);}
+
+/* ============================== SHIPIT + LABEL ============================== */
+function shipitCall(n,cb){apiWait(t("shipitT"),t("shipitWait",{n}),"POST /shipit/v1/labels",()=>cb({ms:240+Math.floor(Math.random()*320),id:"SHP-"+Math.random().toString(16).slice(2,8).toUpperCase()}));}
+const shipitNote=r=>`<div class="shipit"><span class="tag navy">ShipIT</span><div><b>${t("shipitOk")}</b><span class="hint mono">POST /shipit/v1/labels · 200 OK · ${r.ms} ms · ${r.id}</span></div></div>`;
+function bars(seed){let h="",s=0;for(const c of seed)s=(s*33+c.charCodeAt(0))>>>0;for(let i=0;i<64;i++){s=(s*1103515245+12345)>>>0;h+=`<i style="width:${1+(s>>>28)%3}px;margin-right:${1+((s>>>20)%2)}px"></i>`;}return h;}
+function labelHtml(d,i){const p=(d.zone||"H?-B?-C?").split("-");const n=d.kgs.length;const code=d.cn+"-"+String(i+1).padStart(3,"0");
+  return `<div class="label"><div class="lh"><b>GLS</b><span>${dstr(today)}${d.svc==="exp"?" · EXP":""}</span><span class="pc">${i+1}/${n}</span></div>
+  <div class="route"><div><small>${t("lblHub")}</small><b>${p[0]}</b></div><div><small>${t("lblBr")}</small><b>${p[1]}</b></div><div><small>${t("lblZone")}</small><b>${p[2]}</b></div></div>
+  <div class="adr"><small>${t("lblTo")}</small><br><b style="font-size:13px">${esc(d.toN)}</b><br>${esc(d.toA)}<br>${esc(d.toPh||"")}</div>
+  <div class="adr"><small>${t("lblFrom")}</small><br>${esc(d.fromN)} · ${esc(d.fromA)}</div>
+  <div class="bc"><div class="bars">${bars(code)}</div><div style="margin-top:4px;font-size:12.5px;letter-spacing:.06em">${code}</div></div>
+  <div class="meta"><span>${d.kgs[i]?num(d.kgs[i],1)+" kg · ":""}${num(d.chs[i],1)} DESI</span><span>OTP${d.li?" · LI-ION":""}</span><span>${d.svc==="exp"?"EXP":"STD"}${d.ref?" · "+esc(d.ref):""}</span></div></div>`;}
+let LP=null;
+function lblInner(){const {d,i}=LP;const n=d.kgs.length;return labelHtml(d,i)+(n>1?`<div class="lpager"><button class="btn sm" type="button" data-lp="-1" ${i===0?"disabled":""} aria-label="Previous">‹</button><span>${t("lblOf",{i:i+1,n})}</span><button class="btn sm" type="button" data-lp="1" ${i>=n-1?"disabled":""} aria-label="Next">›</button></div>`:"")+`<div class="hint" style="margin-top:8px;max-width:300px">${t("lblNote")}</div>`;}
+function labelBox(d){LP={d,i:0};return `<div id="lblBox">${lblInner()}</div>`;}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-lp]");if(b&&LP){LP.i=Math.max(0,Math.min(LP.d.kgs.length-1,LP.i+ +b.dataset.lp));$("#lblBox").innerHTML=lblInner();}});
+
+/* ============================== PORTAL, LANGUAGE, SIDEBAR ============================== */
+let portal="biz";
+function setPortal(p){portal=p;closePop();$("#swBiz").setAttribute("aria-pressed",p==="biz");$("#swCtr").setAttribute("aria-pressed",p==="ctr");$("#biz").hidden=p!=="biz";$("#ctr").hidden=p!=="ctr";
+  $("#whoName").textContent=p==="biz"?"Elif Aydın":"Kerem Doğan";$("#whoAv").textContent=p==="biz"?"EA":"KD";if(p==="ctr")renderCtr();else renderBiz();}
+$("#swBiz").onclick=()=>setPortal("biz");$("#swCtr").onclick=()=>setPortal("ctr");
+$("#lnEN").onclick=()=>setLang(0);$("#lnTR").onclick=()=>setLang(1);
+function setLang(l){L=l;closePop();$("#lnEN").setAttribute("aria-pressed",l===0);$("#lnTR").setAttribute("aria-pressed",l===1);try{localStorage.setItem("glsDemoLang",l);}catch(e){}applyText();renderAll();}
+const CHEV_L='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>',CHEV_R='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
+function syncSide(){const open=!$("#biz").classList.contains("collapsed");$("#sideTgl").innerHTML=open?CHEV_L:CHEV_R;$("#sideTgl").title=t(open?"sideTgl":"sideExp");$("#sideTgl").setAttribute("aria-label",t(open?"sideTgl":"sideExp"));}
+function setSide(open){$("#biz").classList.toggle("collapsed",!open);syncSide();}
+$("#sideTgl").onclick=()=>setSide($("#biz").classList.contains("collapsed"));
+$("#acctMini").onclick=()=>setSide(true);
+
+/* ============================== BUSINESS: NAV + OVERVIEW ============================== */
+let view="overview";
+function go(v){view=v;closePop();$$("#bizNav button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===v?"page":"false"));$$("#biz .view").forEach(s=>s.hidden=s.id!=="v-"+v);renderBiz();window.scrollTo(0,0);}
+$$("#bizNav button").forEach(b=>b.onclick=()=>{go(b.dataset.v);setSide(false);});
+document.addEventListener("click",e=>{const g=e.target.closest("[data-go]");if(g)go(g.dataset.go);const k=e.target.closest("[data-bucket]");if(k){shB=k.dataset.bucket;shSt="";go("shipments");}});
+$("#childAcct").onchange=()=>renderBiz();
+const acctCode=()=>({ops:"CUST_MODATEKSTIL",proc:"MDT-ECOM",svc:"MDT-RET"})[$("#childAcct").value];
+const tag=k=>`<span class="tag ${stTone[k]||"mute"}">${t(k)}</span>`;
+const etaTxt=s=>s.etaD&&s.st!=="st_dl"&&s.st!=="st_cx"?dstr(s.etaD):"—";
+function renderOverview(){
+  $("#ovSub").textContent=t("ovSub",{acct:acctCode(),d:dstr(today)});
+  $("#ovCut").innerHTML=note("sun",afterCut()?t("ovCutClosed"):t("ovCutOpen",{left:leftTxt()}));
+  $("#recentT").innerHTML=`<thead><tr><th>${t("thCn")}</th><th>${t("thRef")}</th><th>${t("thTo")}</th><th>${t("thDist")}</th><th>${t("thStatus")}</th><th>${t("thEta")}</th></tr></thead><tbody>${SHIP.slice(0,8).map(s=>`<tr><td><button class="cn" type="button" data-cn="${s.cn}">${s.cn}</button></td><td class="mono">${s.ref}</td><td>${esc(s.to)}</td><td>${s.dist}</td><td>${tag(s.st)}</td><td class="tnum">${etaTxt(s)}</td></tr>`).join("")}</tbody>`;
+}
+
+/* ============================== BUSINESS: NEW SHIPMENT ============================== */
+const blankPiece=()=>({l:"",w:"",h:"",kg:""});
+const NS0=()=>({type:"fwd",svc:"std",sSel:null,sNew:null,sq:"",rSel:null,rNew:null,rq:"",item:"nondoc",sub:"box",pieces:[blankPiece()],dg:"no",slot:null,etaSig:null});
+let NS=NS0();
+function resetNS(){NS=NS0();["#nsRef","#nsDesc"].forEach(s=>{$(s).value="";$(s).classList.remove("err");});$("#nsDg").value="no";renderNew();}
+$("#btnReset").onclick=()=>openModal(t("btnReset"),`<p style="margin:0">${t("resetQ")}</p>`,[[t("noKeep"),closeLayer],[t("btnReset"),()=>{closeLayer();resetNS();},true]],null,true);
+function segBind(id,key,after){$$(id+" button").forEach(b=>b.onclick=()=>{NS[key]=b.dataset.val;after&&after();renderNew();});}
+segBind("#nsType","type");segBind("#itemType","item");
+$("#nsSvc").onchange=e=>{NS.svc=e.target.value;renderSide();};
+$("#subType").onchange=e=>{NS.sub=e.target.value;};
+$("#nsDg").onchange=e=>{NS.dg=e.target.value;renderNew();};
+const sAddrObj=()=>NS.sSel?SADDR.find(a=>a.id===NS.sSel)||null:null;
+const rAddrObj=()=>NS.rSel?RADDR.find(a=>a.id===NS.rSel)||null:null;
+const distOpts=sel=>`<option value="">—</option>`+DISTS.map(d=>`<option ${sel===d?"selected":""}>${d}</option>`).join("");
+/* address book: sender ("s") and receiver ("r") are both picked from saved addresses.
+   Saved addresses show no type. Only a new address is set as business (tax no.) or individual (T.C. no.); the ID number is stored, never shown. */
+const abTitle=a=>a.lbl?`<b>${esc(a.lbl)}</b> <span class="hint">· ${esc(a.n)}</span>`:`<b>${esc(a.n)}</b>`;
+function abMatch(a,raw){const q=fold(raw),dq=digits(raw).replace(/^90/,"").replace(/^0/,"");
+  return !q||fold([a.n,a.lbl,a.ct,a.a,a.nbh,a.d].join(" ")).includes(q)||(dq.length>=3&&digits(a.ph).includes(dq));}
+function abResHtml(sd){const raw=NS[sd+"q"].trim(),list=(sd==="s"?SADDR:RADDR).filter(a=>abMatch(a,raw)),shown=list.slice(0,6);
+  return `<div class="hint" style="margin:12px 0 8px">${raw?t("cFound",{n:list.length}):t("savedAddrs")}</div>`+
+   (shown.length?`<div class="results">${shown.map(a=>`<button type="button" class="res" data-${sd}pick="${a.id}"><span>${abTitle(a)}</span><span class="meta">${esc(a.ph)}</span><span class="hint">${esc(a.a)}, ${a.d}</span></button>`).join("")}</div>`:`<span class="hint">${t("noMatch")}</span>`)+
+   (list.length>shown.length?`<div class="hint" style="margin-top:8px">${t("showMore",{n:shown.length,m:list.length})}</div>`:"")+
+   `<div><button class="btn dash sm" type="button" data-${sd}new="1" style="margin-top:12px">${t("newAddrBtn")}</button></div>`;}
+function abForm(sd){const o=NS[sd+"New"],biz=o.kind==="biz",f=k=>`data-${sd}f="${k}"`;
+  return `<div class="newc" style="margin-top:0"><div class="nh"><b>${t("newAddrT")}</b><span class="sp"></span><button class="btn ghost sm" type="button" data-${sd}cancel="1">${t("backSearch")}</button></div>
+   <div class="g g3"><label class="f"><span>${t("addrKind")}</span><div class="seg">${["biz","ind"].map(k=>`<button type="button" data-${sd}kind="${k}" aria-pressed="${o.kind===k}">${t(k==="biz"?"rBiz":"rInd")}</button>`).join("")}</div></label>
+    <label class="f"><span>${t(biz?"fCoName":"fName")} <em>*</em></span><input class="in" ${f("name")} value="${esc(o.name)}" autocomplete="off"></label>
+    <label class="f"><span>${t("fPhone")} <em>*</em></span><input class="in mono" ${f("ph")} value="${esc(o.ph)}" inputmode="tel" placeholder="0532 123 45 67"></label></div>
+   <div class="g g3"><label class="f"><span>${t(biz?"fVkn":"fTc")} <em>*</em></span><input class="in mono" ${f("id")} value="${esc(o.id)}" inputmode="numeric" maxlength="${biz?10:11}" placeholder="${biz?"0000000000":"00000000000"}"></label>
+    ${biz?`<label class="f"><span>${t("fTaxOff")}</span><input class="in" ${f("taxOff")} value="${esc(o.taxOff)}" placeholder="${t("phOpt")}"></label>`:""}
+    <label class="f"><span>${t("fSite")}</span><input class="in" ${f("lbl")} value="${esc(o.lbl)}" placeholder="${t("phSite")}"></label></div>
+   <div class="g g3"><label class="f"><span>${t("fProv")}</span><div class="in ro">İstanbul</div></label><label class="f"><span>${t("fDist")} <em>*</em></span><select class="in" ${f("dist")}>${distOpts(o.dist)}</select></label><label class="f"><span>${t("fNbh")}</span><input class="in" ${f("nbh")} value="${esc(o.nbh)}" placeholder="${t("phNbh")}"></label></div>
+   <label class="f"><span>${t("fStreet")} <em>*</em></span><input class="in" ${f("street")} value="${esc(o.street)}" placeholder="${t("phStreet")}"></label>
+   <details class="more"><summary>${t("more")}</summary><label class="f" style="max-width:280px"><span>${t("fUavt")}</span><input class="in mono" ${f("uavt")} value="${esc(o.uavt)}" placeholder="${t("phOpt")}"></label></details>
+   <div class="row"><button class="btn pri sm" type="button" data-${sd}save="1">${t("saveAddr")}</button><span class="hint">${t("saveHint")}</span></div></div>`;}
+function renderParty(sd){const box=$(sd==="s"?"#senderBox":"#rcvBox"),o=NS[sd+"New"],a=sd==="s"?sAddrObj():rAddrObj();
+  if(o){box.innerHTML=abForm(sd);$$(`[data-${sd}f]`).forEach(i=>{i.oninput=i.onchange=()=>{o[i.dataset[sd+"f"]]=i.value;};});return;}
+  if(!a){box.innerHTML=`<input class="in" id="${sd}Q" value="${esc(NS[sd+"q"])}" placeholder="${t("addrQph")}" autocomplete="off"><div id="${sd}Res">${abResHtml(sd)}</div>`;
+    $("#"+sd+"Q").oninput=e=>{NS[sd+"q"]=e.target.value;$("#"+sd+"Res").innerHTML=abResHtml(sd);};return;}
+  box.innerHTML=`<div class="selc"><div><span>${abTitle(a)}</span><span class="hint">${esc(a.a)}, ${a.d} / İstanbul${a.nbh?" · "+esc(a.nbh):""}</span><span class="hint"><span class="mono">${esc(a.ph)}</span>${a.ct?" · "+t("spoc")+": "+esc(a.ct):""}</span></div><button class="btn ghost sm" type="button" data-${sd}unpick="1">${t("cSwap")}</button></div>`;}
+function abSave(sd){const o=NS[sd+"New"],biz=o.kind==="biz",sel=k=>`[data-${sd}f="${k}"]`;
+  if(!o.name.trim()){flag(sel("name"),t("mName"));return;}
+  if(!validMobile(o.ph)){flag(sel("ph"),t("mPhone"));return;}
+  if(biz?!validVkn(o.id):!validTc(o.id)){flag(sel("id"),t(biz?"mVkn":"mTc"));return;}
+  if(!o.dist){flag(sel("dist"),t("mAddrReq"));return;}
+  if(!o.street.trim()){flag(sel("street"),t("mAddrReq"));return;}
+  const rec={id:sd+Date.now(),kind:o.kind,n:o.name.trim(),lbl:o.lbl.trim(),ct:"",ph:o.ph.trim(),a:o.street.trim(),d:o.dist,nbh:o.nbh.trim(),idNo:digits(o.id),taxOff:biz?o.taxOff.trim():""};
+  if(sd==="s"){rec.sch=null;SADDR.push(rec);NS.slot=null;}else RADDR.push(rec);
+  NS[sd+"Sel"]=rec.id;NS[sd+"New"]=null;NS[sd+"q"]="";toast(t("addrSavedDb"));renderNew();}
+document.addEventListener("click",e=>{if(portal!=="biz")return;const g=s=>e.target.closest(s);let x;
+  for(const sd of ["s","r"]){
+    if(x=g(`[data-${sd}pick]`)){NS[sd+"Sel"]=x.dataset[sd+"pick"];if(sd==="s")NS.slot=null;renderNew();return;}
+    if(g(`[data-${sd}unpick]`)){NS[sd+"Sel"]=null;renderNew();$("#"+sd+"Q").focus();return;}
+    if(g(`[data-${sd}new]`)){const raw=NS[sd+"q"].trim();NS[sd+"New"]={kind:sd==="s"?"biz":"ind",name:"",ph:/^\+?[\d\s]{3,}$/.test(raw)?raw:"",id:"",taxOff:"",lbl:"",dist:"",nbh:"",street:"",uavt:""};renderParty(sd);renderSide();const f=$$(`input[data-${sd}f]`).find(i=>!i.value);if(f)f.focus();return;}
+    if(x=g(`[data-${sd}kind]`)){const o=NS[sd+"New"];o.kind=x.dataset[sd+"kind"];o.id="";o.taxOff="";renderParty(sd);return;}
+    if(g(`[data-${sd}cancel]`)){NS[sd+"New"]=null;renderParty(sd);renderSide();$("#"+sd+"Q").focus();return;}
+    if(g(`[data-${sd}save]`)){abSave(sd);return;}}
+  if(x=g("[data-slot]")){NS.slot=x.dataset.slot;renderPick();renderSide();return;}
+});
+/* parcels */
+function renderPieces(){
+  $("#pieceT").innerHTML=piecesRows(NS.pieces,"pi",false,["40","30","20","4.2"]);
+  $("#pieceCount").textContent=t("pieceCnt",{n:NS.pieces.length});
+  $("#addPiece").disabled=$("#copyPiece").disabled=NS.pieces.length>=15;
+  $("#tot").innerHTML=totHtml(totals(NS.item,NS.pieces));}
+document.addEventListener("input",e=>{const x=e.target;if(x.dataset.pi==null)return;const p=NS.pieces[+x.dataset.pi];p[x.dataset.pik]=x.value.replace(",",".");pieceRowUpdate(x,p);$("#tot").innerHTML=totHtml(totals(NS.item,NS.pieces));x.classList.toggle("err",overKey(p,x.dataset.pik));renderSide();});
+document.addEventListener("click",e=>{const r=e.target.closest("[data-pirm]");if(r&&!r.disabled){NS.pieces.splice(+r.dataset.pirm,1);renderNew();}});
+$("#addPiece").onclick=()=>{if(NS.pieces.length<15){NS.pieces.push(blankPiece());renderNew();const ins=$$('[data-pik="l"]');ins[ins.length-1].focus();}};
+$("#copyPiece").onclick=()=>{if(NS.pieces.length<15){NS.pieces.push(Object.assign({},NS.pieces[NS.pieces.length-1]));renderNew();}};
+/* pickup */
+const curDow=()=>{const a=sAddrObj();return a&&a.sch?a.sch.dow:[1,2,3,4,5];};
+function renderPick(){const a=sAddrObj(),box=$("#pickBox");
+  if(!a){box.innerHTML=`<span class="hint">${t("pickNeedSender")}</span>`;return;}
+  if(!NS.slot||!SLOTS[NS.slot])NS.slot=a.sch?a.sch.slot:"day";
+  const dow=curDow();
+  box.innerHTML=`<div class="mapped"${a.sch?" hidden":""}>${a.sch?"":`<span class="tag warn">${t("noSch")}</span>`}</div>
+   <div class="slots" role="radiogroup" aria-label="${t("s4")}">${Object.keys(SLOTS).map(k=>{const s=SLOTS[k],off=nextOff(dow,s[2]);return `<button type="button" class="slot" role="radio" data-slot="${k}" aria-checked="${NS.slot===k}"><span class="dot"></span><span><b>${t(s[0])}</b><span class="tm">${s[1]}</span><span class="nx">${t("nextPk",{d:off===0?t("today"):dstr(dAt(off))})}</span></span></button>`;}).join("")}</div>
+   ${NS.type==="rev"?`<div class="hint" style="margin-top:12px">${t("retPickNote")}</div>`:""}`;}
+/* receiver helpers */
+const rDist=()=>{const a=rAddrObj();return a?a.d:"";};
+function renderNew(){
+  const ret=NS.type==="rev";
+  $$("#nsType button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.val===NS.type));$("#nsSvc").value=NS.svc;
+  $("#revNote").hidden=!ret;$("#revNote").innerHTML=note("info",t("revNote"));
+  $("#sndLbl").textContent=t(ret?"senderRet":"sender");$("#rcvLbl").textContent=t(ret?"receiverRet":"receiver");
+  renderParty("s");renderParty("r");
+  $$("#itemType button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.val===NS.item));$("#pieceWrap").hidden=NS.item==="doc";$("#subType").hidden=NS.item==="doc";$("#docHint").hidden=NS.item!=="doc";
+  $("#subType").innerHTML=[["packet","subPacket"],["large","subLarge"],["box","subBox"],["bulky","subBulky"]].map(o=>`<option value="${o[0]}" ${NS.sub===o[0]?"selected":""}>${t(o[1])}</option>`).join("");
+  renderPieces();
+  $("#dgNote").innerHTML=NS.dg==="li"?note("warn",t("dgLiNote")):NS.dg==="other"?note("bad",t("dgOtherNote")):"";
+  renderPick();renderSide();}
+function nsChecks(){const emptyPc=NS.item==="doc"?null:$$("[data-pi]").find(i=>!(+i.value.replace(",",".")>0));
+  const lim=NS.item==="doc"?[]:limitErrs(NS.pieces);
+  return [
+   {k:"ckSender",ok:!!sAddrObj(),msg:NS.sNew?"mSaveAddr":"mSenderA",el:()=>NS.sNew?$("[data-ssave]"):$("#sQ")},
+   {k:"ckRcv",ok:!!rAddrObj(),msg:NS.rNew?"mSaveAddr":"mRcv",el:()=>NS.rNew?$("[data-rsave]"):$("#rQ")},
+   {k:"ckParcel",ok:!emptyPc,msg:"mParcel",el:()=>emptyPc},
+   {k:"ckLimits",ok:lim.length===0,bad:lim.length>0,msg:"mLimit",el:()=>$("#pieceT .in.err")},
+   {k:"ckDg",ok:NS.dg!=="other",bad:NS.dg==="other",msg:"mDg",el:()=>$("#nsDg")}];}
+function nsLeave(){const s=SLOTS[NS.slot||"day"],off=nextOff(curDow(),s[2]);return off===0&&afterCut()?addWork(today,1):dAt(off);}
+const nsSig=()=>[rDist(),NS.svc,NS.sSel,NS.slot,NS.type].join("|");
+function renderSide(){
+  const dist=rDist(),etaOk=!!NS.etaSig&&NS.etaSig===nsSig()&&!!dist;
+  if(etaOk){const lv=nsLeave();$("#pmDate").textContent=dstr(promiseFrom(lv,dist,NS.svc));$("#pmWhy").textContent=t("pmWhy",{dist,d:dstr(lv)});}
+  else{$("#pmDate").textContent="—";$("#pmWhy").textContent=NS.etaSig?t("pmStale"):t("pmHint");}
+  $("#barPm").textContent=etaOk?$("#pmDate").textContent:"—";
+  const cs=nsChecks(),lim=NS.item==="doc"?[]:limitErrs(NS.pieces);
+  $("#checks").innerHTML=cs.map(c=>`<div class="check"><i class="${c.bad?"b":c.ok?"y":"n"}">${c.bad?"!":c.ok?"✓":""}</i><span>${t(c.k)}</span></div>`).join("")+(lim.length?`<div style="margin-top:8px">${note("bad",lim.join("<br>"))}</div>`:"");
+  const T2=totals(NS.item,NS.pieces);
+  $("#sumKv").innerHTML=NS.item==="doc"?`<dt>${t("kvPcs")}</dt><dd>1 · ${t("doc")}</dd>`:`<dt>${t("kvPcs")}</dt><dd>${T2.n}</dd><dt>${t("kvAct")}</dt><dd>${num(T2.act,1)} kg</dd><dt>${t("kvVol")}</dt><dd>${num(T2.vol,1)}</dd><dt><b>${t("kvCh")}</b></dt><dd><b>${num(T2.ch,1)}</b></dd>`;
+  $("#barCh").textContent=NS.item==="doc"?t("doc"):T2.ch?num(T2.ch,1)+" desi":"—";
+  const miss=cs.filter(c=>!c.ok).length;$("#barMiss").textContent=miss?t("barMiss",{n:miss}):"";}
+function getEtaBiz(){if(!rDist()){flag(NS.rNew?"[data-rsave]":"#rQ",t("mEtaRcv"));return;}
+  [$("#btnEta"),$("#pmBtn")].forEach(b=>{b.disabled=true;b.textContent=t("etaWait");});
+  setTimeout(()=>{NS.etaSig=nsSig();[$("#btnEta"),$("#pmBtn")].forEach(b=>{b.disabled=false;b.textContent=t("btnEta");});renderSide();},550);}
+$("#btnEta").onclick=getEtaBiz;$("#pmBtn").onclick=getEtaBiz;
+$("#btnDraft").onclick=()=>toast(t("draftSaved"));
+$("#btnBook").onclick=()=>{const bad=nsChecks().find(c=>!c.ok);if(bad){flag(bad.el(),t(bad.msg));return;}
+  const sa=sAddrObj(),ra=rAddrObj(),ret=NS.type==="rev";
+  const snd={n:sa.n,ph:sa.ph,a:sa.a,d:sa.d,nbh:sa.nbh},rc={n:ra.n,ph:ra.ph,a:ra.a,d:ra.d,nbh:ra.nbh};const dest=ret?snd:rc,orig=ret?rc:snd;
+  const kgs=NS.item==="doc"?[0]:NS.pieces.map(p=>+p.kg),chs=NS.item==="doc"?[0.5]:NS.pieces.map(pcCh);
+  shipitCall(kgs.length,res=>{
+    const hero=!heroBooked;const cn=hero?H.cn:mkCn("BB");
+    const d={cn,toN:dest.n,toA:`${dest.a}, ${dest.d} / İstanbul`,toPh:dest.ph,fromN:orig.n,fromA:`${orig.a}, ${orig.d}`,ref:$("#nsRef").value.trim(),zone:zoneFor(dest.d,dest.nbh||dest.a),kgs,chs,li:NS.dg==="li",svc:NS.svc};
+    const eta=promiseFrom(nsLeave(),dest.d,NS.svc);
+    SHIP.unshift({cn,ref:d.ref||"—",to:rc.n,dist:rc.d,pcs:kgs.length,st:"st_lc",etaD:eta});if(hero)heroDone();
+    showBooked({cn,d,eta,res,sa,rc,hero,slot:NS.slot,n:kgs.length});
+    if(hero){selfHash("booked");emit("booking.created");}});};
+function showBooked(o){const {cn,d,eta,res,sa,rc,hero}=o,slot=o.slot,kgs=d.kgs;
+    openModal(t("bookedT"),`<div class="booked"><div class="g">${shipitNote(res)}${note("ok",t("bookedS",{n:kgs.length}))}<dl class="kv"><dt>${t("thCn")}</dt><dd class="mono">${cn}</dd><dt>${t("sender")}</dt><dd>${esc(sa.n)}</dd><dt>${t("thTo")}</dt><dd>${esc(rc.n)}</dd><dt>${t("promise")}</dt><dd>${dstr(eta)}</dd><dt>${t("s4")}</dt><dd>${t(SLOTS[slot][0])} · ${SLOTS[slot][1]}</dd>${hero?`<dt>${t("puReq")}</dt><dd class="mono">${H.pickupTask} · ${dstr(dAt(1))}</dd>`:""}<dt>${t("kvPcs")}</dt><dd>${kgs.length}</dd>${hero?`<dt>${t("bookedAt")}</dt><dd>${dstr(today)} 16:42</dd>`:""}</dl><p class="hint" style="margin:0">${t("biNote")}</p></div>${labelBox(d)}</div>`,
+     [[t("printAgain"),()=>toast(t("reprinted"))],[t("viewShip"),()=>{closeLayer();go("shipments");}],[t("newAnother"),closeLayer,true]],()=>resetNS());}
+
+/* ============================== BUSINESS: SHIPMENTS ============================== */
+let shB="all",shSt="";
+function renderShipments(){
+  const inB=s=>!BUCKETS[shB]||BUCKETS[shB].includes(s.st);
+  $("#stTabs").innerHTML=Object.keys(BUCKETS).map(b=>`<button type="button" data-shb="${b}" aria-pressed="${shB===b}">${t("b_"+b)}<span class="c">${SHIP.filter(s=>!BUCKETS[b]||BUCKETS[b].includes(s.st)).length}</span></button>`).join("");
+  const sts=BUCKETS[shB]||Object.keys(stTone);if(shSt&&!sts.includes(shSt))shSt="";
+  $("#shStatus").innerHTML=`<option value="">${t("allStatus")}</option>`+sts.map(k=>`<option value="${k}" ${shSt===k?"selected":""}>${t(k)}</option>`).join("");
+  const raw=$("#shSearch").value.trim(),q=fold(raw),dd=$("#shDist").value;
+  const rows=SHIP.filter(s=>inB(s)&&(!shSt||s.st===shSt)&&(!q||fold(s.cn+" "+s.ref+" "+s.to).includes(q)||(digits(raw).length>=4&&digits(s.cn).includes(digits(raw))))&&(!dd||s.dist===dd));
+  $("#shipT").innerHTML=`<thead><tr><th>${t("thCn")}</th><th>${t("thRef")}</th><th>${t("thTo")}</th><th>${t("thDist")}</th><th class="num">${t("thPcs")}</th><th>${t("thStatus")}</th><th>${t("thEta")}</th></tr></thead><tbody>${rows.map(s=>`<tr><td><button class="cn" type="button" data-cn="${s.cn}">${s.cn}</button></td><td class="mono">${s.ref}</td><td>${esc(s.to)}</td><td>${s.dist}</td><td class="num tnum">${s.pcs}</td><td>${tag(s.st)}</td><td class="tnum">${etaTxt(s)}</td></tr>`).join("")}</tbody>`;
+  $("#shCount").textContent=rows.length+" / "+SHIP.length;
+  const dsel=$("#shDist"),cur=dsel.value;dsel.innerHTML=`<option value="">${t("allDist")}</option>`+[...new Set(SHIP.map(s=>s.dist))].sort((a,b)=>a.localeCompare(b,"tr")).map(d=>`<option ${d===cur?"selected":""}>${d}</option>`).join("");
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-shb]");if(b){shB=b.dataset.shb;renderShipments();}});
+let shT=null;$("#shSearch").oninput=()=>{clearTimeout(shT);shT=setTimeout(renderShipments,250);};$("#shDist").onchange=renderShipments;$("#shStatus").onchange=e=>{shSt=e.target.value;renderShipments();};
+$("#btnExport").onclick=()=>toast(t("exported"));
+function journey(s){const seq=["st_lc","st_ps","st_op","st_pc","st_tr","st_rd","st_od","st_dl"];
+  if(s.st==="st_cx")return ["st_lc","st_cx"];if(s.st==="st_pa")return ["st_lc","st_pa"];
+  if(s.st==="st_rto")return seq.slice(0,7).concat(["st_at","st_at","st_at","st_rto"]);
+  if(s.st==="st_at")return seq.slice(0,7).concat(["st_at"]);
+  return seq.slice(0,Math.max(1,seq.indexOf(s.st)+1));}
+function openShip(cn){const s=SHIP.find(x=>x.cn===cn);if(!s)return;const j=journey(s);const wd=t("weekday").split(",");
+  const times=[[0,"15:22"],[0,"15:40"],[0,"16:05"],[0,"16:31"],[0,"22:10"],[1,"07:28"],[1,"09:14"],[1,"11:52"],[2,"10:30"],[3,"11:05"],[3,"18:00"]].map(x=>wd[x[0]]+" "+x[1]);
+  const pre=["st_lc","st_pa","st_ps","st_op"].includes(s.st),closed=["st_dl","st_cx","st_rto"].includes(s.st);
+  openDrawer(`${t("detTitle")} <span class="mono" style="font-weight:500">${s.cn}</span>`,
+   `<div class="sec"><div class="row">${tag(s.st)}</div>
+     <dl class="kv" style="margin-top:14px"><dt>${t("thRef")}</dt><dd class="mono">${s.ref}</dd><dt>${t("thTo")}</dt><dd>${esc(s.to)}</dd><dt>${t("thDist")}</dt><dd>${s.dist} / İstanbul</dd><dt>${t("thPcs")}</dt><dd>${s.pcs}</dd><dt>${t("thEta")}</dt><dd>${etaTxt(s)}</dd></dl></div>
+    <div class="sec"><h3>${t("detJourney")}</h3><div>${j.map((k,i)=>{const last=i===j.length-1;return `<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0 7px 14px;border-left:2px solid ${last?"var(--navy)":"var(--line)"};margin-left:5px;position:relative"><span style="position:absolute;left:-6px;top:12px;width:10px;height:10px;border-radius:50%;background:${last?"var(--navy)":"var(--line-2)"}"></span><span>${t(k)}${k==="st_at"?` · <span class="hint">${t("notHome")}</span>`:""}</span><span class="hint mono">${times[i]||""}</span></div>`;}).join("")}</div></div>
+    ${s.st==="st_cx"?"":`<div class="sec"><h3>${t("detActions")}</h3><div class="g" style="gap:12px">
+      <button class="btn" type="button" id="dPrint">${t("aPrint")}</button>
+      ${closed?"":`<div><button class="btn" type="button" id="dAddr">${t(pre?"aEditAddr":"aRedirect")}</button><div id="dAddrF"></div></div>`}
+      ${pre?`<div class="card" style="padding:14px"><div class="g g2" style="align-items:end"><label class="f"><span>${t("cancelReason")} <em>*</em></span><select class="in" id="cxR"><option value="">${t("choose")}</option><option>${t("cr1")}</option><option>${t("cr2")}</option><option>${t("cr3")}</option><option>${t("cr4")}</option></select></label><button class="btn danger" type="button" id="dCx">${t("aCancel")}</button></div><div id="cxAsk"></div></div>`:closed?"":`<div class="hint">${t("aCancelNo")}</div>`}
+    </div></div>`}`);
+  const dp=$("#dPrint");if(dp)dp.onclick=()=>toast(t("reprinted"));
+  const da=$("#dAddr");if(da)da.onclick=()=>{da.disabled=true;$("#dAddrF").innerHTML=`<div class="hint" style="margin:10px 0">${t(pre?"editAddrNote":"redirectNote")}</div><div class="g g2"><select class="in" id="raD">${DISTS.map(d=>`<option ${d===s.dist?"selected":""}>${d}</option>`).join("")}</select><input class="in" id="raS" placeholder="${t("phStreet")}"></div><button class="btn pri sm" type="button" id="raSave" style="margin-top:10px">${t(pre?"save":"sendReq")}</button>`;
+    $("#raS").focus();$("#raSave").onclick=()=>{if(!$("#raS").value.trim()){flag("#raS",t("mAddrReq"));return;}if(pre){s.dist=$("#raD").value;toast(t("addrSaved"));closeLayer();renderBiz();}else{toast(t("reqSent"));closeLayer();}};};
+  const cx=$("#dCx");if(cx)cx.onclick=()=>{if(!$("#cxR").value){flag("#cxR",t("mReason"));return;}$("#cxAsk").innerHTML=`<div style="margin-top:12px">${note("warn",t("cancelAsk",{cn:s.cn}),`<button class="btn sm" type="button" id="cxNo">${t("noKeep")}</button><button class="btn sm danger" type="button" id="cxYes">${t("yesCancel")}</button>`)}</div>`;
+    $("#cxNo").onclick=()=>{$("#cxAsk").innerHTML="";};$("#cxYes").onclick=()=>{s.st="st_cx";closeLayer();toast(t("cancelled"));renderBiz();};$("#cxYes").focus();};}
+document.addEventListener("click",e=>{const c=e.target.closest("[data-cn]");if(c)openShip(c.dataset.cn);});
+
+/* ============================== BUSINESS: PICKUPS ============================== */
+const PICKS=[{off:0,a:"a2",n:"14",st:"st_ps"},{off:1,a:"a1",n:"—",st:"st_pa"},{off:1,a:"a3",n:"6",st:"st_pa"}];
+const findAddr=id=>SADDR.find(a=>a.id===id);
+function renderPickups(){
+  $("#pickT").innerHTML=`<thead><tr><th>${t("pThDate")}</th><th>${t("pThSlot")}</th><th>${t("pThAddr")}</th><th class="num">${t("pThPcs")}</th><th>${t("pThSt")}</th></tr></thead><tbody>${PICKS.map(p=>{const a=findAddr(p.a),sl=p.slot&&SLOTS[p.slot]?p.slot:(a.sch?a.sch.slot:"day");return `<tr><td class="tnum">${p.off===0?t("today"):dstr(dAt(p.off))}</td><td>${t(SLOTS[sl][0])} <span class="hint mono">${SLOTS[sl][1]}</span></td><td>${esc(a.lbl||a.n)} · ${a.d}</td><td class="num tnum">${p.n}</td><td>${tag(p.st)}</td></tr>`;}).join("")}</tbody>`;
+  $("#schedL").innerHTML=SADDR.filter(a=>a.sch).map(a=>`<div class="sec" style="padding:14px 18px"><div class="row" style="gap:8px"><b>${t(SLOTS[a.sch.slot][0])} · ${daysTxt(a.sch.dow)}</b></div><div class="hint" style="margin-top:4px">${esc(a.n)} · ${esc(a.lbl)}, ${a.d}</div></div>`).join("")+`<div class="sec" style="padding:14px 18px">${note("info",t("standingNote"))}</div>`;
+}
+$("#btnNewPick").onclick=()=>{const offs=[];for(let d=clockNow().getHours()>=15?1:0;offs.length<3;d++){if(dAt(d).getDay()!==0)offs.push(d);}
+  openDrawer(t("btnNewPick"),`<div class="sec g"><label class="f"><span>${t("pThAddr")}</span><select class="in" id="pkS">${SADDR.map(a=>`<option value="${a.id}">${esc(a.n)} · ${esc(a.lbl||a.d)}</option>`).join("")}</select></label>
+  <label class="f"><span>${t("pickDate")}</span><select class="in" id="pkD">${offs.map(o=>`<option value="${o}">${o===0?t("today"):dstr(dAt(o))}</option>`).join("")}</select></label>
+  <label class="f"><span>${t("pThSlot")}</span><select class="in" id="pkT">${Object.keys(SLOTS).map(k=>`<option value="${k}">${t(SLOTS[k][0])} · ${SLOTS[k][1]}</option>`).join("")}</select></label>
+  <label class="f"><span>${t("fPcsCount")} <em>*</em></span><input class="in" id="pkN" inputmode="numeric" style="max-width:140px"></label>
+  <label class="f"><span>${t("fNote")}</span><input class="in" id="pkNote"></label>
+  <div><button class="btn pri" type="button" id="pkGo">${t("btnNewPick")}</button></div></div>`);
+  $("#pkN").focus();
+  $("#pkGo").onclick=()=>{if(!(+$("#pkN").value>0)){flag("#pkN",t("fPcsCount"));return;}PICKS.push({off:+$("#pkD").value,a:$("#pkS").value,n:$("#pkN").value,st:"st_pa",slot:$("#pkT").value});PICKS.sort((a,b)=>a.off-b.off);closeLayer();toast(t("pickReqd"));renderPickups();};};
+
+/* ============================== BUSINESS: BULK ============================== */
+let bulk="idle";const BF="MT_siparisler_11-01.xlsx";
+function renderBulk(){$("#bulkRules").innerHTML=["rule1","rule2","rule3","rule4","rule5","rule6"].map(r=>`<div class="check"><i class="y">✓</i><span>${t(r)}</span></div>`).join("");
+  const box=$("#bulkRes");box.hidden=bulk==="idle";
+  if(bulk==="review"){const errs=[[214,t("thKg"),"be1"],[1088,t("fDist"),"be2"],[3311,t("fProv"),"be3"],[5120,"T.C.","be4"],[7741,t("fRef"),"be5",1]];
+    box.innerHTML=`<div class="sec"><b>${t("bDone",{f:BF,n:num(12480)})}</b><div class="stat3"><div><small>${t("bOk")}</small><b style="color:var(--ok)">${num(12431)}</b></div><div><small>${t("bErr")}</small><b style="color:var(--bad)">48</b></div><div><small>${t("bWarn")}</small><b>1</b></div></div></div>
+     <div class="sec" style="padding:0"><div class="toolbar"><b style="flex:1">${t("bErrT")} · 48</b><button class="btn sm" type="button" id="bDl">${t("bDl")}</button></div><table class="t"><thead><tr><th>${t("bRow")}</th><th>${t("bField")}</th><th>${t("bMsg")}</th></tr></thead><tbody>${errs.map(e=>`<tr><td class="mono">${e[0]}</td><td>${e[1]}</td><td>${e[3]?'<span class="tag warn">!</span> ':""}${t(e[2])}</td></tr>`).join("")}<tr><td colspan="3" class="hint">+ 44 …</td></tr></tbody></table></div>
+     <div class="sec">${note("info",t("bFixHow"))}<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" type="button" id="bDiscard">${t("bDiscard")}</button><button class="btn pri" type="button" id="bGo">${t("bConfirm",{n:num(12431)})}</button></div></div>`;
+    $("#bDl").onclick=()=>toast(t("bDl")+" ✓");$("#bDiscard").onclick=()=>{bulk="idle";renderBulk();};
+    $("#bGo").onclick=()=>{bulk="running";renderBulk();let p=0;const iv=setInterval(()=>{p+=7;const el=$("#bp2");if(el)el.style.width=Math.min(100,p)+"%";if(p>=100){clearInterval(iv);bulk="done";renderBulk();}},120);};}
+  if(bulk==="running")box.innerHTML=`<div class="sec">${note("info",t("bRunning"))}<div class="bar-p" style="margin-top:12px"><i id="bp2" style="width:0"></i></div></div>`;
+  if(bulk==="done")box.innerHTML=`<div class="sec">${note("ok",t("bBooked",{n:num(12431),f:25}))}<div class="row" style="margin-top:12px"><button class="btn pri" type="button" id="bLbl">${t("bLabels")}</button><button class="btn" type="button" data-go="shipments">${t("viewShip")}</button></div></div>`;
+  const bl=$("#bLbl");if(bl)bl.onclick=()=>toast(t("bLabels")+" ✓");
+}
+$("#btnTpl").onclick=()=>toast(t("tplToast"));
+$("#drop").onclick=()=>{const box=$("#bulkRes");box.hidden=false;bulk="checking";let p=0;
+  box.innerHTML=`<div class="sec"><b>${t("bProc",{f:BF})}</b><div class="bar-p" style="margin-top:10px"><i id="bp" style="width:0"></i></div></div>`;
+  const iv=setInterval(()=>{p+=9;const el=$("#bp");if(el)el.style.width=Math.min(100,p)+"%";if(p>=100){clearInterval(iv);bulk="review";renderBulk();}},90);};
+function renderBiz(){if(view==="overview")renderOverview();if(view==="new")renderNew();if(view==="shipments")renderShipments();if(view==="pickups")renderPickups();if(view==="bulk")renderBulk();$("#cntShip").textContent=SHIP.filter(s=>s.st!=="st_dl"&&s.st!=="st_cx").length;}
+
+/* ============================== COUNTER ============================== */
+const SF=[
+ {id:"p1",kind:"retail",prov:"İstanbul",n:"Ahmet Yılmaz",ph:"+90 532 771 20 45",no:"SF-1002291",addrs:[["Güneşli Mah. Koşuyolu Cad. No:22 D:3","Bağcılar","Güneşli"],["Mahmutbey Mah. 2621. Sok. No:6","Bağcılar","Mahmutbey"]]},
+ {id:"p2",kind:"retail",prov:"İstanbul",n:"Ayşe Yılmaz",ph:"+90 532 771 90 02",no:"SF-1004410",addrs:[["Yenibosna Merkez Mah. Çınar Sok. No:4","Bahçelievler","Yenibosna"]]},
+ {id:"p3",kind:"retail",prov:"İstanbul",n:"Mert Yıldız",ph:"+90 532 418 22 90",no:"SF-1004821",addrs:[["Caferağa Mah. Moda Cad. No:181 D:5","Kadıköy","Caferağa"],["Fenerbahçe Mah. Fener Kalamış Cad. No:40","Kadıköy","Fenerbahçe"]]},
+ {id:"p5",kind:"retail",prov:"İstanbul",n:"Burak Şahin",ph:"+90 533 902 66 51",no:"SF-1009914",addrs:[["Atatürk Mah. Gazi Blv. No:88","Esenyurt","Atatürk"]]},
+ {id:"p6",kind:"retail",prov:"İstanbul",n:"Zeynep Kaya",ph:"+90 545 230 71 14",no:"SF-1006127",addrs:[["Levent Mah. Çarşı Cad. No:7","Beşiktaş","Levent"]]},
+ {id:"p7",kind:"retail",prov:"Ankara",n:"Ahmet Yılmaz",ph:"+90 532 771 55 10",no:"SF-2003318",addrs:[["Kızılay Mah. Atatürk Blv. No:101","Çankaya","Kızılay"]]},
+ {id:"p8",kind:"retail",prov:"İzmir",n:"Elif Demir",ph:"+90 535 640 12 88",no:"SF-3001207",addrs:[["Alsancak Mah. Kıbrıs Şehitleri Cad. No:56","Konak","Alsancak"]]},
+ {id:"p9",kind:"retail",prov:"Kocaeli",n:"Can Arslan",ph:"+90 542 310 77 64",no:"SF-4100552",addrs:[["Yahya Kaptan Mah. Kartepe Cad. No:3","İzmit","Yahya Kaptan"]]}];
+/* Shipsy business accounts: looked up by customer code; the address on file fills in. Tax numbers are stored, not shown. */
+const BIZ=[{id:"b1",kind:"biz",prov:"İstanbul",n:"Moda Tekstil A.Ş.",code:"CUST_MODATEKSTIL",ph:"+90 532 614 52 18",tax:"Kadıköy VD · 6120 458 812",addr:["Caferağa Mah. Moda Cad. No:112","Kadıköy","Caferağa"]},
+ {id:"b2",kind:"biz",prov:"İstanbul",n:"Marmara Tekstil Ltd. Şti.",code:"MRT-001",ph:"+90 212 555 30 40",tax:"Güneşli VD · 6120 884 019",addr:["Basın Ekspres Yolu No:9","Bağcılar","Güneşli"]},
+ {id:"b3",kind:"biz",prov:"İstanbul",n:"Boğaziçi Kitap ve Yayın",code:"BKY-002",ph:"+90 530 220 47 10",tax:"Beşiktaş VD · 1880 220 471",addr:["Sinanpaşa Mah. Ortabahçe Cad. No:14","Beşiktaş","Sinanpaşa"]},
+ {id:"b4",kind:"biz",prov:"İstanbul",n:"Teknopark Bilişim Ltd.",code:"TKP-014",ph:"+90 532 444 87 87",tax:"Pendik VD · 8410 273 365",addr:["Aydınlı Mah. Teknopark Blv. No:1/3","Pendik","Aydınlı"]}];
+const RET_TO={prov:"İstanbul",n:"Moda Tekstil A.Ş. · İade",ph:"+90 216 555 10 20",a:"Osmanağa Mah. Kuşdili Cad. No:18",d:"Kadıköy",nbh:"Osmanağa",acct:"CUST_MODATEKSTIL"};
+/* all 81 provinces: the counter looks customers up inside one province */
+const PROVS=["Adana","Adıyaman","Afyonkarahisar","Ağrı","Aksaray","Amasya","Ankara","Antalya","Ardahan","Artvin","Aydın","Balıkesir","Bartın","Batman","Bayburt","Bilecik","Bingöl","Bitlis","Bolu","Burdur","Bursa","Çanakkale","Çankırı","Çorum","Denizli","Diyarbakır","Düzce","Edirne","Elazığ","Erzincan","Erzurum","Eskişehir","Gaziantep","Giresun","Gümüşhane","Hakkari","Hatay","Iğdır","Isparta","İstanbul","İzmir","Kahramanmaraş","Karabük","Karaman","Kars","Kastamonu","Kayseri","Kilis","Kırıkkale","Kırklareli","Kırşehir","Kocaeli","Konya","Kütahya","Malatya","Manisa","Mardin","Mersin","Muğla","Muş","Nevşehir","Niğde","Ordu","Osmaniye","Rize","Sakarya","Samsun","Şanlıurfa","Siirt","Sinop","Şırnak","Sivas","Tekirdağ","Tokat","Trabzon","Tunceli","Uşak","Van","Yalova","Yozgat","Zonguldak"].sort((a,b)=>a.localeCompare(b,"tr"));
+const LEDGER=[["14:12","GLSTR10368","card",287.50],["13:47","GLSTR10367","inv",0],["13:20","GLSTR10365","cash",198.00],["12:58","GLSTR10364","cash",144.00],["12:31","GLSTR10361","card",516.00],["11:40","GLSTR10357","cash",165.60],["11:02","GLSTR10354","ret",0]];
+const C0=()=>({page:"book",dir:"fwd",retRef:"",svc:"std",sMode:"retail",sProv:"İstanbul",q:"",party:null,addr:0,newS:null,addS:null,rMode:"retail",rProv:"İstanbul",rq:"",rcv:null,rAddr:0,newR:null,addR:null,item:"nondoc",sub:"box",pieces:[blankPiece()],dg:"no",pay:null,cash:"",auth:"",declined:false,paid:null,cn:null,started:false,etaSig:null});
+let C=C0(),cView="desk";
+const isBiz=()=>!!(C.party&&C.party.kind==="biz");
+const isRet=()=>C.dir==="ret";
+const needsPay=()=>!isBiz()&&!isRet();
+const prefix=()=>needsPay()?"RT":"BB";
+function touch(){if(!C.started&&!afterCut())C.started=true;}
+function sInfo(){if(C.party){if(C.party.kind==="biz"){const a=C.party.addr;return {n:C.party.n,ph:C.party.ph||"",a:a[0],d:a[1],prov:C.party.prov};}const a=C.party.addrs[C.addr];return {n:C.party.n,ph:C.party.ph,a:a[0],d:a[1],prov:a[3]||C.party.prov};}if(C.newS)return {n:C.newS.name,ph:C.newS.ph,a:C.newS.street,d:C.newS.dist,prov:C.newS.prov};return null;}
+function rInfo(){if(isRet())return Object.assign({},RET_TO);if(C.rcv){const a=C.rcv.kind==="biz"?C.rcv.addr:C.rcv.addrs[C.rAddr];return {n:C.rcv.n,ph:C.rcv.ph,a:a[0],d:a[1],nbh:a[2],prov:a[3]||C.rcv.prov};}if(C.newR){const o=C.newR;return {n:o.name,ph:o.ph,a:o.street,d:o.dist,nbh:o.nbh,prov:o.prov};}return null;}
+const cQuote=()=>quote(C.item,C.pieces,1,C.svc);
+function pieceIssue(){if(C.item==="nondoc"){for(let i=0;i<C.pieces.length;i++)for(const k of ["l","w","h","kg"])if(!(+C.pieces[i][k]>0))return {el:`[data-cpi="${i}"][data-cpik="${k}"]`,msg:"mParcel"};
+  for(let i=0;i<C.pieces.length;i++)for(const k of ["l","w","h","kg"])if(overKey(C.pieces[i],k))return {el:`[data-cpi="${i}"][data-cpik="${k}"]`,msg:"mLimit"};}
+  if(C.dg==="other")return {el:"#cDg",msg:"mDg"};return null;}
+function validate(sec){
+  if(sec===0)return isRet()&&!C.retRef.trim()?{el:"#cRetRef",msg:"mRetRef"}:null;
+  if(sec===1){if(C.newS){const o=C.newS;if(!o.name.trim())return {el:'[data-ns="name"]',msg:"mName"};if(!validMobile(o.ph))return {el:'[data-ns="ph"]',msg:"mPhone"};if(!o.dist)return {el:'[data-ns="dist"]',msg:"mAddrReq"};if(!o.street.trim())return {el:'[data-ns="street"]',msg:"mAddrReq"};return null;}
+    if(C.party&&C.addS)return {el:'[data-casave="snd"]',msg:"mSaveAddr"};return C.party?null:{el:"#cQ",msg:"mSender"};}
+  if(sec===2){if(isRet())return null;
+    if(C.newR){const o=C.newR;if(o.prov!=="İstanbul")return {el:'[data-cancelnew="rcv"]',msg:"mOutArea"};if(!o.name.trim())return {el:'[data-nr="name"]',msg:"mName"};if(!validMobile(o.ph))return {el:'[data-nr="ph"]',msg:"mPhone"};if(!o.dist)return {el:'[data-nr="dist"]',msg:"mAddrReq"};if(!o.street.trim())return {el:'[data-nr="street"]',msg:"mAddrReq"};return null;}
+    if(!C.rcv)return {el:"#cRq",msg:"mRcvC"};if(C.addR)return {el:'[data-casave="rcv"]',msg:"mSaveAddr"};return rInfo().prov!=="İstanbul"?{el:'[data-unpick="rcv"]',msg:"mOutArea"}:null;}
+  if(sec===3)return pieceIssue();return null;}
+
+/* --- search --- */
+function detType(q){if(/^\+?[\d\s()-]+$/.test(q))return "cDetPhone";if(/^(sf-?\d|[a-zçğıöşü]{3}-)/i.test(q))return "cDetNo";return "cDetName";}
+function matchP(p,q){const ty=detType(q);if(ty==="cDetPhone"){const dq=digits(q).replace(/^90/,"").replace(/^0/,"");return dq.length>=3&&digits(p.ph).includes(dq);}if(ty==="cDetNo")return fold(p.no).includes(fold(q));return fold(p.n).includes(fold(q));}
+function matchB(b,q){const f=fold(q).replace(/[\s-]/g,"");return fold(b.code).replace(/-/g,"").includes(f)||fold(b.n).includes(fold(q).trim());}
+/* Retail customer (default): province + phone/name/customer no. Business account: customer code only, address on file fills in. */
+const cMode=who=>who==="snd"?(isRet()?"retail":C.sMode):C.rMode;
+const tagTxt=(who,k)=>t(who==="snd"?(k==="biz"?"cTagBiz":"cTagRetail"):(k==="biz"?"cModeBiz":"cModeRetail"));
+function resHtml(who){const q=(who==="snd"?C.q:C.rq).trim();if(!q)return "";
+  if(cMode(who)==="biz"){if(q.replace(/\s/g,"").length<2)return `<div class="hint" style="margin-top:10px">${t("cCodeMin")}</div>`;
+    const hits=BIZ.filter(b=>matchB(b,q));
+    return `<div class="hint" style="margin:12px 0 8px">${t("cCodeSearch")} · ${hits.length?t("cFound",{n:hits.length}):t("cCodeNone")}</div>`+(hits.length?`<div class="results">${hits.map(h=>`<button type="button" class="res" data-pick="${who}:${h.id}"><b>${esc(h.n)}</b><span class="meta">${h.code}</span><span class="hint">${esc(h.addr[0])}, ${h.addr[1]} / İstanbul</span><span style="text-align:right"><span class="tag info">${tagTxt(who,"biz")}</span></span></button>`).join("")}</div>`:"");}
+  if(q.replace(/\s|\+/g,"").length<3)return `<div class="hint" style="margin-top:10px">${t("cMin")}</div>`;
+  const prov=who==="snd"?C.sProv:C.rProv;
+  const hits=SF.filter(p=>p.prov===prov&&matchP(p,q));
+  return `<div class="hint" style="margin:12px 0 8px">${t(detType(q))} · ${esc(prov)} · ${hits.length?t("cFound",{n:hits.length}):t("cNone")}</div>`+(hits.length?`<div class="results">${hits.map(h=>`<button type="button" class="res" data-pick="${who}:${h.id}"><b>${esc(h.n)}</b><span class="meta">${h.no}</span><span class="mono" style="font-size:12.5px">${h.ph}</span><span style="text-align:right"><span class="tag mute">${tagTxt(who,"retail")}</span></span></button>`).join("")}</div>`:"")+`<button type="button" class="btn dash sm" style="margin-top:12px" data-newc="${who}">${t("cAddNew")}</button>`;}
+function selHtml(who){const p=who==="snd"?C.party:C.rcv,ai=who==="snd"?C.addr:C.rAddr,ad=who==="snd"?C.addS:C.addR;
+  return `<div class="selc"><div><b>${esc(p.n)} <span class="tag ${p.kind==="biz"?"info":"mute"}">${tagTxt(who,p.kind)}</span></b><span class="hint mono">${p.kind==="biz"?p.code+" · "+p.ph:p.ph+" · "+p.no}</span></div><button class="btn ghost sm" type="button" data-unpick="${who}">${t("cSwap")}</button></div>`+
+   (p.kind==="biz"?`<div class="sub-h">${t("cOnFile")}</div><div class="addr-card static"><b>${p.addr[0]}</b><span>${p.addr[1]} / İstanbul</span></div>`
+   :`<div class="sub-h">${t("cPickAddr")}</div><div class="addr-grid">${p.addrs.map((a,i)=>`<div class="addr-wrap"><button type="button" class="addr-card" data-caddr="${who}:${i}" aria-pressed="${ai===i&&!ad}"><b>${esc(a[0])}</b><span>${esc(a[1])}${a[2]?" · "+esc(a[2]):""} / ${esc(a[3]||p.prov)}</span></button><button type="button" class="pen" data-cedit="${who}:${i}" title="${t("cEditAddr")}" aria-label="${t("cEditAddr")}">${PEN}</button></div>`).join("")}${ad?"":`<button type="button" class="addr-add plus" data-cadd="${who}" title="${t("cAddAddrT")}" aria-label="${t("cAddAddrT")}">+</button>`}</div>${ad?caddForm(who,ad):""}`);}
+/* add another address to an existing retail customer (saved to Salesforce) */
+const PEN='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M11 2.5l2.5 2.5L5.5 13H3v-2.5z"/><path d="M9.5 4l2.5 2.5"/></svg>';
+function caddForm(who,o){const f=k=>`data-caf="${who}:${k}"`;
+  return `<div class="newc"><div class="nh"><b>${t(o.idx!=null?"cEditAddr":"newAddr")}</b></div>
+   <div class="g g3"><label class="f"><span>${t("fProv")}</span><select class="in" ${f("prov")}>${PROVS.map(p=>`<option ${p===o.prov?"selected":""}>${p}</option>`).join("")}</select></label>
+   <label class="f"><span>${t("fDist")} <em>*</em></span>${o.prov==="İstanbul"?`<select class="in" ${f("dist")}>${distOpts(o.dist)}</select>`:`<input class="in" ${f("dist")} value="${esc(o.dist)}">`}</label>
+   <label class="f"><span>${t("fNbh")}</span><input class="in" ${f("nbh")} value="${esc(o.nbh)}" placeholder="${t("phNbh")}"></label></div>
+   <label class="f"><span>${t("fStreet")} <em>*</em></span><input class="in" ${f("street")} value="${esc(o.street)}" placeholder="${t("phStreet")}"></label>
+   <div class="row"><button class="btn pri sm" type="button" data-casave="${who}">${t(o.idx!=null?"cSaveChg":"saveAddr")}</button><button class="btn ghost sm" type="button" data-cacancel="${who}">${t("cancel")}</button><span class="hint">${t("cSfNote")}</span></div></div>`;}
+function newFormHtml(who){const o=who==="snd"?C.newS:C.newR,a=who==="snd"?"ns":"nr";
+  return `<div class="newc" style="margin-top:0"><div class="nh"><b>${t("cNewCust")}</b><span class="tag info">→ Salesforce</span><span class="sp"></span><button class="btn ghost sm" type="button" data-cancelnew="${who}">${t("cBackSearch")}</button></div>
+  <div class="g g3"><label class="f"><span>${t("fName")} <em>*</em></span><input class="in" data-${a}="name" value="${esc(o.name)}" autocomplete="off"></label>
+  <label class="f"><span>${t("fPhone")} <em>*</em></span><input class="in mono" data-${a}="ph" value="${esc(o.ph)}" inputmode="tel" placeholder="0532 123 45 67"></label>
+  ${who==="snd"?`<label class="f"><span>${t("cTc")}</span><input class="in mono" data-${a}="tc" value="${esc(o.tc||"")}" placeholder="${t("phOpt")}"></label>`:`<label class="f"><span>${t("fNbh")}</span><input class="in" data-${a}="nbh" value="${esc(o.nbh||"")}" placeholder="${t("phNbh")}"></label>`}</div>
+  <div class="g" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr)"><label class="f"><span>${t("fProv")}</span><div class="in ro">${esc(o.prov)}</div></label><label class="f"><span>${t("fDist")} <em>*</em></span>${o.prov==="İstanbul"?`<select class="in" data-${a}="dist">${distOpts(o.dist)}</select>`:`<input class="in" data-${a}="dist" value="${esc(o.dist)}">`}</label>
+  <label class="f"><span>${t("fStreet")} <em>*</em></span><input class="in" data-${a}="street" value="${esc(o.street)}" placeholder="${t("phStreet")}"></label></div>
+  <div class="hint">${t("cSfNote")}</div></div>`;}
+
+/* --- booking page sections --- */
+const secCard=(i,title,body,right)=>`<div class="card" id="cSec${i}"><div class="sec"><h3><span class="n">${i+1}</span>${title}${right?`<span class="sp"></span>${right}`:""}</h3>${body}</div></div>`;
+function secShipment(){const soon=!afterCut()&&minsLeft()<=10&&!C.started;
+  return secCard(0,t("cs1"),`${soon?`<div style="margin-bottom:16px">${note("sun",t("cSoon",{left:leftTxt()}))}</div>`:""}
+   <div class="g g3"><label class="f"><span>${t("fType")}</span><div class="seg"><button type="button" data-cdir="fwd" aria-pressed="${C.dir==="fwd"}">${t("cFwd")}</button><button type="button" data-cdir="ret" aria-pressed="${C.dir==="ret"}">${t("cRet")}</button></div></label>
+   <label class="f"><span>${t("fService")}</span><select class="in" id="cSvc"><option value="std" ${C.svc==="std"?"selected":""}>${t("svcStd")}</option><option value="exp" ${C.svc==="exp"?"selected":""}>${t("svcExp")}</option></select></label>
+   ${isRet()?`<label class="f"><span>${t("cRetRef")} <em>*</em></span><input class="in mono" id="cRetRef" value="${esc(C.retRef)}" placeholder="TY-RET-…" autocomplete="off"></label>`:"<span></span>"}</div>
+   ${isRet()?`<div class="hint" style="margin-top:12px">${t("cRetNote")}</div>`:""}`);}
+const ibtn=k=>`<button type="button" class="ib" data-info="${k}" aria-label="Info">i</button>`;
+const modeSeg=who=>who==="snd"&&isRet()?"":`<div class="seg sm" role="group" aria-label="${t("cCustType")}">${["retail","biz"].map(m=>`<button type="button" data-cmode="${who}:${m}" aria-pressed="${cMode(who)===m}">${t(m==="retail"?"cModeRetail":"cModeBiz")}</button>`).join("")}</div>`;
+function lookupHtml(who){const snd=who==="snd",prov=snd?C.sProv:C.rProv,mode=cMode(who),showMode=!(snd&&isRet()),biz=mode==="biz";
+  const provF=biz?"":`<label class="f"><span>${t("fProv")}</span><select class="in big" id="${snd?"cSProv":"cRProv"}">${PROVS.map(p=>`<option ${p===prov?"selected":""}>${p}</option>`).join("")}</select></label>`;
+  const qF=`<label class="f"><span>${t(biz?"cCodeLbl":"cSearchIn")}</span><input class="in big${biz?" mono":""}" id="${snd?"cQ":"cRq"}" value="${esc(snd?C.q:C.rq)}" placeholder="${t(biz?"cCodePh":snd?"cFindPh":"cRcvPh")}" autocomplete="off"></label>`;
+  return `<div class="lookup${biz?" m1":""}">${provF}${qF}</div><div id="${snd?"cResS":"cResR"}">${resHtml(who)}</div>`;}
+function secSender(){return secCard(1,t("cs2")+ibtn("cSender"),`${C.party?selHtml("snd"):C.newS?newFormHtml("snd"):lookupHtml("snd")}
+   <div class="hint" style="margin-top:14px">${t("cOrigin")}</div>`,modeSeg("snd"));}
+function secReceiver(){
+  if(isRet())return secCard(2,t("cRetTo"),`<div class="addr-card static"><b>${RET_TO.n}</b><span>${RET_TO.a}, ${RET_TO.d} / İstanbul · <span class="mono">${RET_TO.ph}</span></span></div><div style="margin-top:12px">${note("info",t("cRetNote"))}</div>`);
+  const rp=C.rcv||C.newR?rInfo():null,out=rp&&rp.prov!=="İstanbul"?`<div style="margin-top:12px">${note("warn",t("cOutArea",{p:esc(rp.prov)}))}</div>`:"";
+  return secCard(2,t("cs3")+ibtn("cReceiver"),(C.rcv?selHtml("rcv"):C.newR?newFormHtml("rcv"):lookupHtml("rcv"))+out,modeSeg("rcv"));}
+function secParcel(){return secCard(3,t("cs4"),`
+  <div class="row" style="margin-bottom:16px"><div class="seg"><button type="button" data-citem="nondoc" aria-pressed="${C.item==="nondoc"}">${t("nondoc")}</button><button type="button" data-citem="doc" aria-pressed="${C.item==="doc"}">${t("doc")}</button></div>
+  ${C.item==="nondoc"?`<select class="in" id="cSub" style="width:220px">${[["packet","subPacket"],["large","subLarge"],["box","subBox"],["bulky","subBulky"]].map(o=>`<option value="${o[0]}" ${C.sub===o[0]?"selected":""}>${t(o[1])}</option>`).join("")}</select>`:`<span class="hint">${t("docHint")}</span>`}</div>
+  ${C.item==="nondoc"?`<div style="overflow-x:auto"><table class="t pieces">${piecesRows(C.pieces,"cpi",false,["30","25","18","2.4"])}</table></div>
+  <div class="row" style="margin-top:10px"><button class="btn sm" type="button" id="cAdd" ${C.pieces.length>=15?"disabled":""}>+ ${t("addPiece")}</button><button class="btn sm" type="button" id="cCopy" ${C.pieces.length>=15?"disabled":""}>${t("copyPiece")}</button><span class="hint">${t("pieceCnt",{n:C.pieces.length})} · ${t("cWeighHint")}</span></div>
+  <div class="tot" id="cTot">${totHtml(totals(C.item,C.pieces))}</div><div class="hint" style="margin-top:8px">${t("chRule")}</div>`:""}
+  <div class="g g2" style="margin-top:16px"><label class="f"><span>${t("fDg")}</span><select class="in" id="cDg"><option value="no" ${C.dg==="no"?"selected":""}>${t("dgNo")}</option><option value="li" ${C.dg==="li"?"selected":""}>${t("dgLi")}</option><option value="other" ${C.dg==="other"?"selected":""}>${t("dgOther")}</option></select></label><div style="align-self:end">${C.dg==="li"?note("warn",t("dgLiNote")):C.dg==="other"?note("bad",t("dgOtherNote")):""}</div></div>`);}
+
+/* --- payment page --- */
+function payBody(){const qt=cQuote();
+  if(C.paid)return note("ok",`<b>${t("cPaid",{amt:fmtTRY(C.paid.amt),m:t(C.paid.m==="cash"?"pCash":"pCard")+(C.paid.auth?" · "+C.paid.auth:"")})}</b><br>${t("cPaidReady")}`,`<button class="btn sm" type="button" id="cVoid">${t("cVoid")}</button>`);
+  let h=`<div class="hint" style="margin:-8px 0 14px">${t("cPayFirst")}</div><div class="pay"><button type="button" data-cpay="cash" aria-pressed="${C.pay==="cash"}"><b>${t("pCash")}</b><span>${t("pCashS")}</span></button><button type="button" data-cpay="card" aria-pressed="${C.pay==="card"}"><b>${t("pCard")}</b><span>${t("pCardS")}</span></button></div>`;
+  if(C.pay==="cash")h+=`<div class="till"><label class="f"><span>${t("cRecv")}</span><input class="in big mono" id="cCash" inputmode="decimal" value="${esc(L?C.cash.replace(".",","):C.cash)}" placeholder="0${L?",":"."}00"></label>
+    <div class="row" style="gap:6px">${[["exact",t("cExact")],[200,fmtTRY(200)],[500,fmtTRY(500)],[1000,fmtTRY(1000)]].map(v=>`<button class="btn" type="button" data-quick="${v[0]}">${v[1]}</button>`).join("")}</div>
+    <div><span class="hint">${t("cChange")}</span><div class="mono" id="cChange" style="font-size:22px;font-weight:600">${changeTxt()}</div></div></div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn pri" type="button" id="cCashOk">${t("cConfirmCash",{amt:fmtTRY(qt.total)})}</button></div>`;
+  if(C.pay==="card")h+=C.declined?`<div style="margin-top:16px">${note("bad",t("cDeclined"),`<button class="btn sm" type="button" id="cRetry">${t("cTryAgain")}</button><button class="btn sm" type="button" id="cToCash">${t("cPayCash")}</button>`)}</div>`
+    :`<div style="margin-top:16px">${note("info",t("cCardStep",{amt:fmtTRY(qt.total)}))}</div><div class="row" style="margin-top:14px;align-items:end"><label class="f" style="width:260px"><span>${t("cAuth")}</span><input class="in big mono" id="cAuth" maxlength="20" value="${esc(C.auth)}" placeholder="004512" autocomplete="off"></label><button class="btn pri" type="button" id="cCardOk" style="height:44px">${t("cConfirmCard")}</button><span class="sp"></span><button class="btn ghost danger" type="button" id="cDecl">${t("cMarkDecl")}</button></div>`;
+  return h;}
+function changeTxt(){if(!C.cash)return "—";const c=r2(+C.cash-cQuote().total);return c<0?`<span style="color:var(--bad)">−${fmtTRY(-c)}</span>`:`<span style="color:var(--ok)">${fmtTRY(c)}</span>`;}
+function payPage(){const qt=cQuote();
+  const charges=needsPay()?`<div class="card"><div class="sec"><h3>${t("chargesT")}<span class="sp"></span><span class="tag mute">${t("rateSrc")}</span></h3>${priceHtml(qt,C.svc)}</div></div>`
+    :`<div class="card"><div class="sec"><h3>${t("chargesT")}</h3>${note("info",isRet()?t("cRetNoPay",{acct:RET_TO.acct}):t("cBizNoPay",{acct:C.party.code}))}</div></div>`;
+  return `<div class="pagehead"><h2>${t("payTitle")}</h2><span class="mono hint">${C.cn}</span></div>${charges}${needsPay()?`<div class="card" id="cPayCard"><div class="sec"><h3>${t("cPayQ")}<span class="sp"></span><span class="mono" style="font-size:18px">${fmtTRY(qt.total)}</span></h3>${payBody()}</div></div>`:""}`;}
+
+/* --- bar, delivery date, cancel --- */
+function barHtml(){
+  if(C.page==="pay"){const ready=!needsPay()||!!C.paid;
+    return (C.paid?"":`<button class="btn" type="button" id="cBackB">← ${t("backBooking")}</button>`)+`<button class="btn ghost danger" type="button" id="cCancelB">${t("cCancel")}</button><span class="sp"></span>`+
+     (needsPay()?`<span class="bar-total"><small>${t("cTotal")}${C.paid?" · ✓":""}</small><b>${fmtTRY(cQuote().total)}</b></span>`:"")+
+     (ready?"":`<span class="hint">${t("printLocked")}</span>`)+`<button class="btn pri lg" type="button" id="cPrintB" ${ready?"":"disabled"}>${t("cPrintBtn")}</button>`;}
+  return (C.started?`<button class="btn ghost danger" type="button" id="cCancelB">${t("cCancel")}</button>`:"")+`<span class="sp"></span>`+
+   `<button class="btn" type="button" id="cDraftB">${t("btnDraft")}</button><button class="btn" type="button" id="cEtaB">${t("btnEta")}</button><button class="btn pri lg" type="button" id="cComputeB">${t("btnCompute")}</button>`;}
+function renderBar(){$("#ctrBar").innerHTML=barHtml();const on=(id,f)=>{const b=$(id);if(b)b.onclick=f;};
+  on("#cBackB",()=>{C.page="book";renderCtr();window.scrollTo(0,0);});on("#cCancelB",cancelBooking);on("#cDraftB",()=>toast(t("draftSaved")));on("#cEtaB",getEtaCtr);on("#cComputeB",computeCharges);on("#cPrintB",ctrPrint);}
+const cSig=()=>{const r=rInfo();return r&&r.d&&(r.prov||"İstanbul")==="İstanbul"?r.d+"|"+C.svc:"";};
+function renderPm(){const ok=!!C.etaSig&&C.etaSig===cSig();const r=rInfo();
+  $("#cPm").innerHTML=`<small>${t("promise")}</small><b>${ok?dstr(promiseFrom(today,r.d,C.svc)):"—"}</b><span>${ok?t("pmWhy",{dist:r.d,d:dstr(today)}):C.etaSig?t("pmStale"):t("pmHint")}</span><button type="button" class="btn sm light" id="cPmBtn">${t("btnEta")}</button>`;
+  $("#cPmBtn").onclick=getEtaCtr;}
+function getEtaCtr(){if(!cSig()){if(C.page!=="book"){C.page="book";renderCtr();}const v=validate(2);flag(v?v.el:"#cRq",t(v&&v.msg==="mOutArea"?"mOutArea":"mEtaRcv"));return;}
+  [$("#cEtaB"),$("#cPmBtn")].filter(Boolean).forEach(b=>{b.disabled=true;b.textContent=t("etaWait");});
+  setTimeout(()=>{C.etaSig=cSig();renderPm();renderBar();},550);}
+function computeCharges(){for(let i=0;i<4;i++){const v=validate(i);if(v){flag(v.el,t(v.msg));return;}}
+  if(!C.cn)C.cn=mkCn(prefix());touch();
+  apiWait(t("rateT"),t("rateWait"),"POST /rates/v1/quote · contract RT-RETAIL-2026",()=>{closeLayer();C.page="pay";renderCtr();window.scrollTo(0,0);});}
+function cancelBooking(){
+  if(C.paid){const m=t(C.paid.m==="cash"?"pCash":"pCard");openModal(t("cCancel"),`<p style="margin:0 0 14px">${t("cRefundQ",{amt:fmtTRY(C.paid.amt),m})}</p><label class="f"><span>${t("cancelReason")} <em>*</em></span><select class="in" id="mCxR"><option value="">${t("choose")}</option><option>${t("ccr1")}</option><option>${t("ccr2")}</option><option>${t("ccr3")}</option></select></label>`,
+    [[t("cKeep"),closeLayer],[t("cRefundDo"),()=>{if(!$("#mCxR").value){flag("#mCxR",t("mReason"));return;}const a=C.paid.amt;ledgerAdd(C.paid.m==="cash"?"rcash":"rcard",-a);closeLayer();toast(t("cVoided",{amt:fmtTRY(a)}));resetCtr();},"danger"]],null,true);}
+  else openModal(t("cCancel"),`<p style="margin:0">${t("cDiscardQ")}</p>`,[[t("cKeep"),closeLayer],[t("cDiscard"),()=>{closeLayer();resetCtr();},"danger"]],null,true);}
+function ledgerAdd(type,amt){LEDGER.unshift([hhmm(clockNow()),C.cn,type,amt]);}
+function resetCtr(){C=C0();renderCtr("#cQ");window.scrollTo(0,0);}
+function ctrPrint(){if(needsPay()&&!C.paid){flag(C.pay==="cash"?"#cCash":C.pay==="card"?"#cAuth":"[data-cpay]",t("mPay"));return;}
+  const n=C.item==="doc"?1:C.pieces.length;
+  shipitCall(n,res=>{if(!needsPay())ledgerAdd(isRet()?"ret":"inv",0);openDone(res);});}
+function labelData(){const s=sInfo(),r=rInfo();const kgs=C.item==="doc"?[0]:C.pieces.map(p=>+p.kg),chs=C.item==="doc"?[0.5]:C.pieces.map(pcCh);
+  return {cn:C.cn,toN:r.n,toA:`${r.a}, ${r.d} / ${r.prov||"İstanbul"}`,toPh:r.ph,fromN:s.n,fromA:`${s.a}, ${s.d} / ${s.prov||"İstanbul"}`,ref:isRet()?C.retRef:"",zone:zoneFor(r.d,r.nbh||r.a),kgs,chs,li:C.dg==="li",svc:C.svc};}
+function openDone(res){const d=labelData(),r=rInfo();
+  openModal(t("cDoneT"),`<div class="booked"><div class="g">${shipitNote(res)}
+    <div id="mScanBox">${note("info",t("cPrintedScan"))}<label class="f" style="margin-top:10px"><span>${t("cScanPh")}</span><input class="in big mono" id="mScan" placeholder="${C.cn}-001" autocomplete="off"></label><div id="mScanMsg" style="margin-top:8px"></div></div>
+    <dl class="kv"><dt>${t("thCn")}</dt><dd class="mono">${C.cn}</dd><dt>${t("promise")}</dt><dd>${dstr(promiseFrom(today,r.d,C.svc))}</dd><dt>${t("kvPcs")}</dt><dd>${d.kgs.length}</dd>${C.paid?`<dt>${t("lgPay")}</dt><dd>${fmtTRY(C.paid.amt)} · ${t(C.paid.m==="cash"?"pCash":"pCard")}</dd>`:""}</dl>
+    <div class="row"><button class="btn" type="button" id="mRe">${t("cReprint")}</button>${needsPay()?`<button class="btn" type="button" id="mRcpt">${t("cReceipt")}</button>`:""}</div>
+    <details class="more"><summary>${t("cCancelAfter")}</summary><div class="card" style="padding:14px"><div class="g g2"><label class="f"><span>${t("cancelReason")} <em>*</em></span><select class="in" id="mCxR2"><option value="">${t("choose")}</option><option>${t("ccr1")}</option><option>${t("ccr2")}</option><option>${t("ccr3")}</option></select></label><label class="f"><span>${t("cCancelScan")} <em>*</em></span><input class="in mono" id="mCxScan" autocomplete="off"></label></div>${C.paid?`<div class="hint" style="margin-top:8px">${t("cRefund",{amt:fmtTRY(C.paid.amt),m:t(C.paid.m==="cash"?"pCash":"pCard")})}</div>`:""}<button class="btn danger" type="button" id="mCx" style="margin-top:10px">${t("cCancel")}</button></div></details>
+    </div>${labelBox(d)}</div>`,[[t("cNewBooking"),closeLayer,true]],()=>resetCtr());
+  const sc=$("#mScan");sc.focus();sc.oninput=()=>{const v=digits(sc.value),c=digits(C.cn);if(v.length>=c.length){if(v.startsWith(c)){$("#mScanBox").innerHTML=note("ok",t("cScanned"));}else $("#mScanMsg").innerHTML=note("bad",t("cScanBad"));}else $("#mScanMsg").innerHTML="";};
+  sc.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();e.stopPropagation();}};
+  $("#mRe").onclick=()=>toast(t("reprinted"));const rc=$("#mRcpt");if(rc)rc.onclick=()=>toast(t("cReceipt")+" ✓");
+  $("#mCx").onclick=()=>{if(!$("#mCxR2").value){flag("#mCxR2",t("mReason"));return;}if(!digits($("#mCxScan").value).startsWith(digits(C.cn))){flag("#mCxScan",t("mScan"));return;}
+    if(C.paid)ledgerAdd(C.paid.m==="cash"?"rcash":"rcard",-C.paid.amt);toast(t("cCancelled"));closeLayer();};}
+
+/* --- day report (separate page) --- */
+const lgName={cash:"lgCash",card:"lgCard",inv:"lgInv",ret:"lgRet",rcash:"lgRefund",rcard:"lgRefund"};
+function reportPage(){const cash=r2(LEDGER.filter(l=>l[2]==="cash"||l[2]==="rcash").reduce((a,l)=>a+l[3],0)),card=r2(LEDGER.filter(l=>l[2]==="card"||l[2]==="rcard").reduce((a,l)=>a+l[3],0));
+  return `<div class="pagehead"><button class="btn sm" type="button" id="repBack">← ${t("repBack")}</button><h2>${t("repTitle")}</h2><span class="sp"></span><button class="btn" type="button" id="btnDayEnd">${t("dayEnd")}</button></div>
+  <div class="card"><table class="t"><thead><tr><th>${t("lgTime")}</th><th>${t("lgNo")}</th><th>${t("lgPay")}</th><th class="num">${t("lgAmt")}</th></tr></thead><tbody>${LEDGER.map(l=>`<tr><td class="mono">${l[0]}</td><td><button class="cn" type="button" data-lg="${l[1]}">${l[1]}</button></td><td>${t(lgName[l[2]])}</td><td class="num tnum" style="${l[3]<0?"color:var(--bad)":""}">${l[3]?(l[3]<0?"−"+fmtTRY(-l[3]):fmtTRY(l[3])):"—"}</td></tr>`).join("")}</tbody></table>
+  <div class="sec" style="display:flex;align-items:center;border-top:1px solid var(--line)"><div style="flex:1"><b>${t("lgTotal")}</b><div class="hint">${t("lgCash")} ${fmtTRY(cash)} · ${t("lgCard")} ${fmtTRY(card)}</div></div><b style="font-size:20px" class="tnum">${fmtTRY(r2(cash+card))}</b></div></div>`;}
+
+/* --- render --- */
+function renderCtr(focus){
+  const n=clockNow();$("#clk").textContent=hhmm(n);
+  const closed=afterCut(),soon=!closed&&minsLeft()<=30;
+  $("#cutoff").className="cutoff"+(closed?" closed":soon?" soon":"");$("#cutTxt").textContent=closed?t("cutClosed"):t("cutLeft",{left:leftTxt()});
+  $("#btnReport").setAttribute("aria-pressed",cView==="report");
+  const stage=$("#stage");
+  if(cView==="report"){stage.innerHTML=reportPage();$("#ctrBar").innerHTML="";$("#ctrBar").hidden=true;
+    $("#repBack").onclick=()=>{cView="desk";renderCtr();};
+    const cash=r2(LEDGER.filter(l=>l[2]==="cash"||l[2]==="rcash").reduce((a,l)=>a+l[3],0)),card=r2(LEDGER.filter(l=>l[2]==="card"||l[2]==="rcard").reduce((a,l)=>a+l[3],0));
+    $("#btnDayEnd").onclick=()=>toast(t("dayEndToast",{n:LEDGER.filter(l=>l[3]>=0).length,c:fmtTRY(cash),k:fmtTRY(card)}));renderPm();renderRcpt();return;}
+  $("#ctrBar").hidden=false;
+  if(closed&&!C.started){stage.innerHTML=`<div class="closed-wall"><b>${t("cClosedT")}</b><p style="max-width:58ch;margin:0 auto 16px;color:var(--ink-2)">${t("cClosedS")}</p><div class="row" style="justify-content:center"><input class="in mono" id="cRpIn" style="width:240px" placeholder="GLSTR10…"><button class="btn" type="button" id="cRpGo">${t("cReprintFind")}</button></div></div>`;
+    $("#cRpGo").onclick=()=>{const v=digits($("#cRpIn").value);const hit=LEDGER.find(l=>v&&v.startsWith(digits(l[1])));hit?openScan(hit[1]):toast(t("unknownCode"));};$("#ctrBar").innerHTML="";renderPm();renderRcpt();return;}
+  const late=closed&&C.started?note("sun",t("cLate")):"";
+  stage.innerHTML=late+(C.page==="pay"?payPage():secShipment()+secSender()+secReceiver()+secParcel());
+  bindCtr();renderBar();renderPm();renderRcpt();
+  const f=typeof focus==="function"?focus():typeof focus==="string"?$(focus):null;if(f)f.focus({preventScroll:false});
+}
+function bindPay(){
+  $$("[data-cpay]").forEach(b=>b.onclick=()=>{C.pay=b.dataset.cpay;C.declined=false;renderCtr(b.dataset.cpay==="cash"?"#cCash":"#cAuth");});
+  const cc=$("#cCash");if(cc){cc.oninput=()=>{C.cash=cc.value.replace(",",".");$("#cChange").innerHTML=changeTxt();};cc.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#cCashOk").click();}};}
+  $$("[data-quick]").forEach(b=>b.onclick=()=>{C.cash=b.dataset.quick==="exact"?String(cQuote().total):b.dataset.quick;const i=$("#cCash");i.value=L?C.cash.replace(".",","):C.cash;$("#cChange").innerHTML=changeTxt();i.focus();});
+  const ok=$("#cCashOk");if(ok)ok.onclick=()=>{const q=cQuote();if(!(+C.cash>=q.total)){flag("#cCash",t("mCash"));return;}C.paid={m:"cash",amt:q.total};ledgerAdd("cash",q.total);renderCtr();toast(t("cPaid",{amt:fmtTRY(q.total),m:t("pCash")}));};
+  const au=$("#cAuth");if(au){au.oninput=()=>{C.auth=au.value;};au.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#cCardOk").click();}};}
+  const co=$("#cCardOk");if(co)co.onclick=()=>{if(!/^[A-Za-z0-9-]{4,20}$/.test(C.auth.trim())){flag("#cAuth",t("mAuth"));return;}const q=cQuote();C.paid={m:"card",amt:q.total,auth:C.auth.trim()};ledgerAdd("card",q.total);renderCtr();};
+  const de=$("#cDecl");if(de)de.onclick=()=>{C.declined=true;C.auth="";renderCtr();};
+  const rt=$("#cRetry");if(rt)rt.onclick=()=>{C.declined=false;renderCtr("#cAuth");};
+  const tc=$("#cToCash");if(tc)tc.onclick=()=>{C.pay="cash";C.declined=false;renderCtr("#cCash");};
+  const vo=$("#cVoid");if(vo)vo.onclick=()=>{const a=C.paid.amt;ledgerAdd(C.paid.m==="cash"?"rcash":"rcard",-a);C.paid=null;C.auth="";C.cash="";toast(t("cVoided",{amt:fmtTRY(a)}));renderCtr();};
+}
+function bindCtr(){
+  $$("[data-cdir]").forEach(b=>b.onclick=()=>{C.dir=b.dataset.cdir;if(isRet()&&(isBiz()||C.sMode==="biz")){C.party=null;C.q="";C.sMode="retail";}touch();renderCtr(isRet()?"#cRetRef":null);});
+  const sv=$("#cSvc");if(sv)sv.onchange=()=>{C.svc=sv.value;renderPm();renderRcpt();};
+  const rr=$("#cRetRef");if(rr)rr.oninput=()=>{C.retRef=rr.value;};
+  const q=$("#cQ");if(q)q.oninput=()=>{C.q=q.value;$("#cResS").innerHTML=resHtml("snd");};
+  const rq=$("#cRq");if(rq)rq.oninput=()=>{C.rq=rq.value;$("#cResR").innerHTML=resHtml("rcv");};
+  const sp=$("#cSProv");if(sp)sp.onchange=()=>{C.sProv=sp.value;$("#cResS").innerHTML=resHtml("snd");$("#cQ").focus();};
+  const rpv=$("#cRProv");if(rpv)rpv.onchange=()=>{C.rProv=rpv.value;$("#cResR").innerHTML=resHtml("rcv");$("#cRq").focus();};
+  $$("[data-ns]").forEach(i=>{i.oninput=i.onchange=()=>{C.newS[i.dataset.ns]=i.value;renderRcpt();};});
+  $$("[data-nr]").forEach(i=>{i.oninput=i.onchange=()=>{C.newR[i.dataset.nr]=i.value;renderRcpt();renderPm();};});
+  $$("[data-cpi]").forEach(i=>{i.oninput=()=>{const p=C.pieces[+i.dataset.cpi];p[i.dataset.cpik]=i.value.replace(",",".");pieceRowUpdate(i,p);i.classList.toggle("err",overKey(p,i.dataset.cpik));const tot=$("#cTot");if(tot)tot.innerHTML=totHtml(totals(C.item,C.pieces));renderRcpt();};});
+  $$("[data-cpirm]").forEach(b=>b.onclick=()=>{C.pieces.splice(+b.dataset.cpirm,1);renderCtr();});
+  const cp=$("#cCopy");if(cp)cp.onclick=()=>{if(C.pieces.length<15){C.pieces.push(Object.assign({},C.pieces[C.pieces.length-1]));renderCtr();}};
+  $$("[data-caf]").forEach(i=>{const [w,k]=i.dataset.caf.split(":"),o=w==="snd"?C.addS:C.addR;i.oninput=()=>{o[k]=i.value;};i.onchange=()=>{o[k]=i.value;if(k==="prov"){o.dist="";renderCtr(`[data-caf="${w}:dist"]`);}};});
+  const ad=$("#cAdd");if(ad)ad.onclick=()=>{C.pieces.push(blankPiece());renderCtr(()=>{const l=$$('[data-cpik="l"]');return l[l.length-1];});};
+  $$("[data-citem]").forEach(b=>b.onclick=()=>{C.item=b.dataset.citem;renderCtr();});
+  const sb=$("#cSub");if(sb)sb.onchange=()=>{C.sub=sb.value;};
+  const dg=$("#cDg");if(dg)dg.onchange=()=>{C.dg=dg.value;renderCtr();};
+  bindPay();
+}
+document.addEventListener("click",e=>{if(portal!=="ctr")return;
+  const cm=e.target.closest("[data-cmode]");if(cm){const [w,m]=cm.dataset.cmode.split(":");
+    if(w==="snd"){if(C.sMode===m)return;C.sMode=m;C.q="";C.party=null;C.newS=null;C.addS=null;}else{if(C.rMode===m)return;C.rMode=m;C.rq="";C.rcv=null;C.newR=null;C.addR=null;C.rAddr=0;}
+    renderCtr(w==="snd"?"#cQ":"#cRq");return;}
+  const p=e.target.closest("[data-pick]");if(p){const [w,id]=p.dataset.pick.split(":");const h=SF.concat(BIZ).find(x=>x.id===id);if(w==="snd"){C.party=h;C.addr=0;}else{C.rcv=h;C.rAddr=0;}touch();renderCtr(w==="snd"?"#cRq":()=>$$("[data-cpi]").find(i=>!i.value));return;}
+  const u=e.target.closest("[data-unpick]");if(u){if(u.dataset.unpick==="snd"){C.party=null;C.addS=null;}else{C.rcv=null;C.addR=null;}renderCtr(u.dataset.unpick==="snd"?"#cQ":"#cRq");return;}
+  const a=e.target.closest("[data-caddr]");if(a){const [w,i]=a.dataset.caddr.split(":");if(w==="snd"){C.addr=+i;C.addS=null;}else{C.rAddr=+i;C.addR=null;}renderCtr();return;}
+  const ca=e.target.closest("[data-cadd]");if(ca){const w=ca.dataset.cadd,pp=w==="snd"?C.party:C.rcv,o={prov:pp.prov,dist:"",nbh:"",street:""};if(w==="snd")C.addS=o;else C.addR=o;renderCtr(`[data-caf="${w}:dist"]`);return;}
+  const cc=e.target.closest("[data-cacancel]");if(cc){if(cc.dataset.cacancel==="snd")C.addS=null;else C.addR=null;renderCtr();return;}
+  const cs=e.target.closest("[data-casave]");if(cs){const w=cs.dataset.casave,o=w==="snd"?C.addS:C.addR,pp=w==="snd"?C.party:C.rcv;
+    if(!o.dist.trim()){flag(`[data-caf="${w}:dist"]`,t("mAddrReq"));return;}if(!o.street.trim()){flag(`[data-caf="${w}:street"]`,t("mAddrReq"));return;}
+    const rec=[o.street.trim(),o.dist.trim(),o.nbh.trim(),o.prov],ix=o.idx!=null?o.idx:pp.addrs.length;pp.addrs[ix]=rec;
+    if(w==="snd"){C.addr=ix;C.addS=null;}else{C.rAddr=ix;C.addR=null;}
+    toast(t(o.idx!=null?"cAddrUpd":"cAddrSaved"));C.etaSig=null;renderCtr();return;}
+  const ce=e.target.closest("[data-cedit]");if(ce){const [w,i]=ce.dataset.cedit.split(":"),pp=w==="snd"?C.party:C.rcv,a=pp.addrs[+i],o={idx:+i,prov:a[3]||pp.prov,dist:a[1],nbh:a[2]||"",street:a[0]};
+    if(w==="snd"){C.addS=o;C.addr=+i;}else{C.addR=o;C.rAddr=+i;}renderCtr(`[data-caf="${w}:street"]`);return;}
+  const nc=e.target.closest("[data-newc]");if(nc){const w=nc.dataset.newc;const q=(w==="snd"?C.q:C.rq).trim();const ph=detType(q)==="cDetPhone"?q:"",nm=detType(q)==="cDetName"?q:"";
+    if(w==="snd")C.newS={name:nm,ph,dist:"",street:"",tc:"",prov:C.sProv};else C.newR={name:nm,ph,dist:"",nbh:"",street:"",prov:C.rProv};touch();renderCtr(()=>$$(w==="snd"?"[data-ns]":"[data-nr]").find(i=>!i.value));return;}
+  const cn=e.target.closest("[data-cancelnew]");if(cn){if(cn.dataset.cancelnew==="snd")C.newS=null;else C.newR=null;renderCtr(cn.dataset.cancelnew==="snd"?"#cQ":"#cRq");return;}
+  const lg=e.target.closest("[data-lg]");if(lg){openScan(lg.dataset.lg);return;}
+});
+$("#btnReport").onclick=()=>{cView=cView==="report"?"desk":"report";renderCtr();window.scrollTo(0,0);};
+function renderRcpt(){const r=$("#rcpt");
+  if(!C.started&&!C.party&&!C.newS){r.innerHTML=`<h4>${t("rcTitle")}</h4><span class="hint">${t("rcEmpty")}</span>`;return;}
+  const s=sInfo(),ri=rInfo(),T2=totals(C.item,C.pieces);
+  const custTag=isRet()?`<span class="tag sun">${t("rcReturn")}</span>`:isBiz()?`<span class="tag info">${C.party.code}</span>`:`<span class="tag mute">${t("rcRetail")}</span>`;
+  r.innerHTML=`<h4><span>${t("rcTitle")}</span><span class="sp"></span>${C.cn?`<span class="mono" style="color:var(--ink)">${C.cn}</span>`:""}</h4>
+   ${C.cn&&needsPay()?`<div style="margin:-4px 0 10px"><span class="tag ${C.paid?"ok":"warn"}">${t(C.paid?"rcPaid":"rcPending")}</span></div>`:""}
+   <dl class="kv"><dt>${t("rcCust")}</dt><dd>${custTag}</dd><dt>${t("rcFrom")}</dt><dd>${s&&s.n?esc(s.n):"—"}</dd><dt>${t("rcTo")}</dt><dd>${ri&&ri.n?esc(ri.n)+(ri.d?" · "+ri.d:""):"—"}</dd>
+   <dt>${t("rcParcel")}</dt><dd>${C.item==="doc"?t("doc"):T2.ch?`${T2.n} · ${num(T2.ch,1)} desi`:"—"}</dd><dt>${t("fService")}</dt><dd>${t(C.svc==="exp"?"svcExp":"svcStd")}</dd></dl>`;}
+function openScan(cn){const l=LEDGER.find(x=>x[1]===cn);if(!l){toast(t("unknownCode"));return;}
+  openModal(t("scanT",{cn}),`<dl class="kv"><dt>${t("lgTime")}</dt><dd>${l[0]}</dd><dt>${t("lgPay")}</dt><dd>${t(lgName[l[2]])}</dd><dt>${t("lgAmt")}</dt><dd>${l[3]?fmtTRY(Math.abs(l[3])):"—"}</dd></dl>`,[[t("close"),closeLayer],[t("cReprint"),()=>{closeLayer();toast(t("reprinted"));},true]],null,true);}
+function handleScan(code){code=code.trim();if(/^TY-?RET/i.test(code)){if(afterCut()){toast(t("cClosedT"));return;}C=C0();C.dir="ret";C.retRef=code.toUpperCase();touch();cView="desk";setPortal("ctr");toast(t("retStarted"));return;}
+  const hit=LEDGER.find(l=>digits(code).startsWith(digits(l[1])));if(hit)openScan(hit[1]);else toast(t("unknownCode"));}
+
+/* keyboard: Esc closes; fast keys ending in Enter outside a field = barcode scan */
+let sBuf="",sLast=0;
+document.addEventListener("keydown",e=>{const now=performance.now();const inField=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+  if(e.key.length===1){if(now-sLast>60)sBuf="";sBuf+=e.key;sLast=now;}
+  if(e.key==="Enter"){const scan=sBuf.length>=8&&now-sLast<60;const buf=sBuf;sBuf="";if(portal==="ctr"&&scan&&!inField){e.preventDefault();handleScan(buf);}}
+  if(e.key==="Escape"){if($("#popLayer").innerHTML){closePop();return;}if($("#layer").innerHTML)closeLayer();}
+});
+$("#simClock").onchange=()=>{renderCtr();if(portal==="biz")renderBiz();};
+setInterval(()=>{if(portal==="ctr"&&$("#simClock").value==="live"){const n=clockNow();$("#clk").textContent=hhmm(n);$("#cutTxt").textContent=afterCut()?t("cutClosed"):t("cutLeft",{left:leftTxt()});}},15000);
+window.addEventListener("resize",closePop);
+
+/* ============================== DEMO HOOKS (GLS demo shell) ============================== */
+/* Hero order from shared/data.js. States by #s=<key> (see the header comment). */
+const H=(window.DEMO&&window.DEMO.hero)||{cn:"GLSTR10421",pieces:2,service:"EXPRESS",weightKg:6.4,desi:9,description:"Textile samples (2 boxes)",customerRef:"MT-ORD-58812",pickupTask:"PU-KDK-000318"};
+const STATES=["form","review","booked","counter","counter-paid","counter-label","overview","shipments","pickups","bulk"];
+const CTR_CN="GLSTR10436";
+const HERO_PCS=[{l:"40",w:"30",h:"12.5",kg:"3.8"},{l:"30",w:"25",h:"16",kg:"2.6"}];
+let curS=null,heroBooked=false;
+function hashState(){const s=new URLSearchParams((location.hash||"").replace(/^#/,"")).get("s")||"";return STATES.includes(s)?s:"form";}
+function selfHash(s){curS=s;if(hashState()!==s||!/[#&]s=/.test(location.hash))location.hash="s="+s;}
+function nav(s){applyState(s);selfHash(s);}
+function emit(name,extra){if(parent===window)return;try{parent.postMessage(Object.assign({gls:"event",name},extra||{}),"*");}catch(e){}}
+window.addEventListener("hashchange",()=>{const s=hashState();if(s===curS)return;applyState(s);});
+
+/* hero helpers */
+function heroDone(){heroBooked=true;const p=PICKS.find(x=>x.a==="a1"&&x.off===1);if(p)p.n=String(H.pieces);
+  if(!SHIP.some(s=>s.cn===H.cn))SHIP.unshift({cn:H.cn,ref:H.customerRef,to:"Can Yılmaz",dist:"Beşiktaş",pcs:H.pieces,st:"st_lc",etaD:heroEta()});}
+const heroLeave=()=>{const a=SADDR.find(x=>x.id==="a1");return dAt(nextOff(a.sch.dow,SLOTS.day[2]));};
+const heroEta=()=>promiseFrom(heroLeave(),"Beşiktaş","exp");
+function heroReset(){heroBooked=false;const i=SHIP.findIndex(s=>s.cn===H.cn);if(i>=0)SHIP.splice(i,1);const p=PICKS.find(x=>x.a==="a1"&&x.off===1);if(p)p.n="—";}
+function heroNS(){const n=NS0();n.svc="exp";n.sSel="a1";n.rSel="r0";n.sub="box";n.slot="day";n.pieces=HERO_PCS.map(p=>Object.assign({},p));return n;}
+function fillHero(eta){NS=heroNS();$("#nsRef").value=H.customerRef;$("#nsDesc").value=H.description;["#nsRef","#nsDesc"].forEach(s=>$(s).classList.remove("err"));$("#nsDg").value="no";if(eta)NS.etaSig=nsSig();}
+function heroBookedData(){const sa=SADDR.find(a=>a.id==="a1"),rc=RADDR.find(a=>a.id==="r0");const kgs=HERO_PCS.map(p=>+p.kg),chs=HERO_PCS.map(pcCh);
+  const d={cn:H.cn,toN:rc.n,toA:`${rc.a}, ${rc.d} / İstanbul`,toPh:rc.ph,fromN:sa.n,fromA:`${sa.a}, ${sa.d}`,ref:H.customerRef,zone:zoneFor(rc.d,rc.nbh||rc.a),kgs,chs,li:false,svc:"exp"};
+  return {cn:H.cn,d,eta:heroEta(),res:{ms:312,id:"SHP-7F3A2C"},sa,rc,hero:true,slot:"day",n:kgs.length};}
+
+/* counter walk-in example (Kadıköy counter): Mert Yıldız (Kadıköy) -> Zeynep Kaya (Beşiktaş) */
+function ctrExample(s){const c=C0();Object.assign(c,{party:SF.find(x=>x.id==="p3"),addr:0,rcv:SF.find(x=>x.id==="p6"),rAddr:0,pieces:[{l:"30",w:"25",h:"18",kg:"2.4"}],started:true});
+  if(s!=="counter"){const q=quote(c.item,c.pieces,1,c.svc);Object.assign(c,{cn:CTR_CN,page:"pay",pay:"cash",cash:"200",paid:{m:"cash",amt:q.total}});
+    if(!LEDGER.some(l=>l[1]===CTR_CN))LEDGER.unshift(["14:30",CTR_CN,"cash",q.total]);}
+  return c;}
+
+function applyState(s){curS=s;closeLayer();closePop();$$(".toast").forEach(x=>x.remove());
+  const ctr=s.startsWith("counter");$("#simClock").value=ctr?"1430":"1642";
+  if(!ctr&&portal!=="biz")setPortal("biz");
+  if(s==="form"||s==="review")heroReset();
+  if(s==="form"||s==="review"||s==="booked"){fillHero(s!=="form");go("new");
+    if(s==="review"){const sec=$("#pieceWrap").closest(".sec");window.scrollTo(0,sec.getBoundingClientRect().top+window.scrollY-72);}
+    if(s==="booked"){heroDone();showBooked(heroBookedData());}
+    return;}
+  if(!ctr){go(s);return;}
+  C=ctrExample(s);cView="desk";setPortal("ctr");C.etaSig=cSig();renderCtr();window.scrollTo(0,0);
+  if(s==="counter-label")openDone({ms:286,id:"SHP-4C19E2"});}
+
+/* presenter keys pass through to the shell (outside fields) */
+document.addEventListener("keydown",e=>{if(parent===window||e.metaKey||e.ctrlKey||e.altKey)return;if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
+  if(["ArrowRight","ArrowLeft","PageUp","PageDown"].includes(e.key)){try{parent.postMessage({gls:"key",key:e.key},"*");}catch(x){}}});
+
+/* ============================== START ============================== */
+function renderAll(){renderBiz();if(portal==="ctr")renderCtr();}
+$("#lnEN").setAttribute("aria-pressed",L===0);$("#lnTR").setAttribute("aria-pressed",L===1);
+applyText();
+$("#simClock").value="1642";
+renderAll();
+applyState(hashState());
+})();
+</script>
+</body>
+</html>

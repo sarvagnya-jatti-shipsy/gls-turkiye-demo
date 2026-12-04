@@ -1,0 +1,9 @@
+GLS Türkiye – end-to-end demo (offline)
+
+1. Unzip the folder.
+2. Open index.html in Google Chrome.
+3. Start on the 4 story pages (what we show, who does what, terms, 24-hour swimlane).
+4. Use the ← / → arrow keys or click steps in the left rail. Press F to hide the rail.
+
+The planner map needs internet; without it a simple drawn map is shown.
+Mockup with sample data.

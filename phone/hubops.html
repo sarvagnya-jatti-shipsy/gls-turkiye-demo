@@ -1,0 +1,1009 @@
+<!--
+  GLS Türkiye demo · phone/hubops.html · Shipsy Hub Operations app (hub staff, middle mile)
+  Viewport 380×800, no device frame. State by hash: #s=<state>  (optional &sb=0 hides the Android status bar)
+
+  STATES (required ones marked *)
+  * dash-as           Dashboard at IST_AS_HUB (Murat Ertaş), groups collapsed
+    bag-menu          Dashboard at IST_AS_HUB with the Bags group expanded (Create Bag / Search Bag / De-Bag)
+    bag-create        Bags > Create Bag: Bag/Seal No. (scan icon fills GLSBAG045) + Select Destination Bag Hub (IST_EU_HUB).
+                      Next (both filled) fires bag.created → bag-scan
+    bag-scan          Create Bag scan screen for IST_EU_HUB: "N Scanned Waybills" card; each barcode tap scans the next CN
+                      in web/bags.html order (hero GLSTR10421-001/-002 is the 12th CN; GLSTR10398 rejected: KADIKOY ≠ IST_EU_HUB).
+                      Trash icon removes a row. Seal Bag → bag-confirm
+    bag-confirm       "Please Confirm" sheet over the full bag (14 CNs, 38.6 kg). Yes fires bag.sealed → bag-created; No → bag-scan
+    bag-created       Success sheet "Bag with bag/seal number GLSBAG045 has been created successfully" → Go To Dashboard (bag-menu)
+    bag-search        Bags > Search Bag: result card for GLSBAG045 (sealed, 14 waybills, IST_AS_HUB → IST_EU_HUB). Scan icon searches GLSBAG045
+  * mm-load-search    Dashboard, Loading > Middle Mile Loading → Vehicle Search sheet (Trip No. IST_AS_HUB000312 entered)
+    mm-trip           Loading: trip details (34 GLS 712, IST_AS_EU_LH) + Start Loading → Select Hub sheet
+  * mm-load           Loading: scan screen. Each tap of the barcode button scans the next bag/waybill
+                      (GLSBAG044, GLSBAG045 (hero bag), GLSTR10446-001 = Partial HU, GLSTR20417 = "Consignment not found",
+                      GLSTR10447, GLSBAG047, GLSBAG048, ...). Capacity kg / m³ grows. Freeze Trip → confirm
+  * mm-frozen         Trip frozen success sheet (fires hub.frozen when reached via Freeze Trip → Yes)
+    depart-trip       Trip Depart: trip details + Depart button
+  * depart            Trip Depart: Bag/Seal No. + KM Reading sheet (scan icon fills seal 9100457; KM tap fills 184213)
+  * departed          Departed success sheet (fires hub.departed)
+  * dock-out          Outbound > Dock Outscan form (34 GLS 712, IST_AS_HUB_DOCK_2)
+    docked-out        Docked out success sheet (fires hub.dockedOut, optional)
+  * gate-out          Outbound > Gate Out form (34 GLS 712 · IST_AS_HUB000312, GATE_1)
+    gated-out         Gated out success sheet (fires hub.gatedOut)
+  * dash-eu           Dashboard at IST_EU_HUB (Levent Koç)
+    receive-trip      Trip Receive: trip details + Receive button
+  * receive           Trip Receive: seal + KM sheet. "Scan seal" icon fills 9100457, KM tap fills 184251
+  * receive-mismatch  Side path: seal 9100458 typed → blocking error, Receive disabled, hub manager alerted (fires hub.sealMismatch, optional)
+  * received          Received success sheet with Start Unloading (fires hub.received)
+    unload-trip       Unloading: trip details + Start Unloading
+  * unload            Unloading list; each scan tap ticks off the next bag/waybill (GLSBAG045 first). Unload → confirm (gap warns, never blocks)
+  * unloaded          Unloaded success sheet (fires hub.unloaded)
+    debag-select      IST_EU_HUB Bags > De-Bag: "Please fill in the details to de-bag" + Bag search sheet (GLSBAG045 listed).
+                      Pick the bag → Next fires hub.bagSelected (optional) → debag with the bag open
+  * debag             Bags > De-Bag: GLSBAG045 open (same 14 CNs as the Create Bag flow); scans tick its CNs (GLSTR10421-001/-002 first).
+                      (If the bag is not open yet, the first scan opens it.)
+    debagged          Debag success sheet with Start Sorting (fires hub.debagged)
+  * sort              Sorting: empty; scan → GLSTR10421 result card (next hub BESIKTAS, courier route BSK) (fires hub.sorted)
+    sorted            Sorting with the GLSTR10421 result shown
+
+  EVENTS posted to parent as {gls:'event', name}:
+    bag.created (Next on bag-create) · bag.sealed (Yes on bag-confirm)
+    hub.frozen · hub.departed · hub.gatedOut · hub.received · hub.unloaded · hub.debagged · hub.sorted
+    (extra, optional: hub.dockedOut · hub.sealMismatch · hub.bagSelected)
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=380, initial-scale=1">
+<title>Hub Ops</title>
+<style>
+:root{--navy:#0b3e81;--sb:#02366f;--txt:#1f1f1f;--muted:#666;--line:#e4e6e8;--sheet:#eff5f5;--green:#4fcf1c;--orange:#f0b01e;--blue:#1793df;--red:#d93025}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#fff;font-family:Roboto,"Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--txt);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer}
+#app{position:relative;width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden}
+.sb{height:22px;flex:none;background:var(--sb);color:#fff;display:flex;align-items:center;padding:0 9px 0 8px;font-size:12.5px;letter-spacing:.1px}
+.sb .dot{width:9px;height:9px;border-radius:50%;background:#fff;margin-left:5px}
+.sb .r{margin-left:auto;display:flex;gap:5px;align-items:center}
+.nosb .sb{display:none}
+#scr{position:relative;flex:1;display:flex;flex-direction:column;min-height:0;background:#fff}
+.ab{height:50px;flex:none;display:flex;align-items:center;padding:0 10px 0 13px;border-bottom:1px solid #e7e7e7;background:#fff}
+.ab .t{font-size:18.5px;font-weight:500;flex:1;margin-left:24px;color:#1d1d1d;white-space:nowrap}
+.ab .ib{width:34px;height:34px;display:flex;align-items:center;justify-content:center;color:#2a2a2a;border-radius:50%;cursor:pointer}
+.ab .ib:active{background:#eee}
+.body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;position:relative}
+.body.flex{display:flex;flex-direction:column;overflow:hidden}
+.foot{flex:none;padding:11px 15px 12px;border-top:1px solid #e2e2e2;background:#fff}
+.btn{height:45px;width:100%;border:0;border-radius:10px;background:var(--navy);color:#fff;font-size:12.5px;font-weight:600;display:flex;align-items:center;justify-content:center;letter-spacing:.1px}
+.btn:active{filter:brightness(1.15)}
+.btn.dis{background:#e1e1e1;color:#a2a2a2;pointer-events:none}
+.btn.out{background:#fff;border:1px solid #cfd6dc;color:var(--navy);height:36px;border-radius:18px}
+.btn.txt{background:transparent;color:#555;font-weight:500;font-size:13.5px}
+svg.ic{display:block;flex:none}
+
+/* dashboard */
+.hubchip{display:inline-block;margin:11px 0 1px 16px;background:#e0f2fd;color:#0d3a56;font-size:11.5px;font-weight:600;padding:3px 7px;border-radius:9px}
+.grp{margin:8px 15px 0;border:1px solid #e3e5e7;border-radius:8px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.gh{height:52px;display:flex;align-items:center;padding:0 14px;cursor:pointer}
+.gh:active,.si:active{background:#ececec}
+.gh .gi{width:26px;height:26px;margin-right:11px;color:#4d5664;display:flex;align-items:center;justify-content:center}
+.gh .nm{flex:1;font-size:15px;font-weight:500;color:#222}
+.gh .ct{font-size:11.5px;color:#555;margin-right:14px}
+.gh .cv{color:#333}
+.si{height:45px;display:flex;align-items:center;padding:0 14px;border-top:1px solid #e3e3e3;font-size:14.5px;color:#2a2a2a;cursor:pointer}
+.si span{flex:1}
+.dashpad{height:16px}
+
+/* info rows */
+.kv{padding:18px 22px 0}
+.kv .r{display:flex;justify-content:space-between;font-size:14.3px;line-height:28px}
+.kv .r .k{color:#5b5b5b}.kv .r .v{color:#222}
+
+/* forms */
+.banner{display:flex;align-items:center;gap:10px;margin:12px 15px 0;background:#e3f2fb;border-radius:6px;padding:9px 12px;font-size:13px;color:#1c2a36}
+.flabel{font-size:12px;color:#444;margin:16px 15px 6px}
+.dd{margin:0 15px;height:44px;border:1px solid #cfd4d8;border-radius:5px;display:flex;align-items:center;padding:0 12px 0 14px;font-size:15px;color:#222;cursor:pointer;background:#fff}
+.dd span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd.ph span{color:#6e6e6e}
+.dd .cr{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:5px solid #555}
+.fld{position:relative;height:50px;border:1px solid #cfd4d8;border-radius:5px;display:flex;align-items:center;background:var(--fbg,#fff)}
+.fld input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:15px;padding:0 14px;height:100%;color:#222;font-family:inherit}
+.fld input::placeholder{color:#6e6e6e}
+.fld input:focus::placeholder{color:transparent}
+.fld label{display:none;position:absolute;left:10px;top:-8px;font-size:11px;line-height:14px;padding:0 4px;background:var(--fbg,#fff);color:#555}
+.fld.filled label,.fld:focus-within label{display:block}
+.fld:focus-within{border:2px solid var(--navy)}
+.fld:focus-within label{color:var(--navy)}
+.fld.err,.fld.err:focus-within{border:2px solid var(--red)}
+.fld.err label{color:var(--red)!important}
+.fld .sfx{width:44px;height:100%;display:flex;align-items:center;justify-content:center;color:var(--navy);cursor:pointer;flex:none}
+.fld .plus{width:40px;height:100%;display:flex;align-items:center;justify-content:center;color:#333;cursor:pointer;flex:none}
+.fld.dis{background:#f4f4f4}
+.hint{font-size:11.5px;margin:4px 4px 0;min-height:0;color:var(--red)}
+.fm{margin:0 15px}
+
+/* scan row */
+.scanrow{display:flex;gap:8px;margin:15px 15px 0}
+.scanrow .fld{flex:1;height:46px}
+.scanrow .fld input{font-size:13.5px}
+.qrb{width:46px;height:46px;border-radius:6px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;border:0;flex:none}
+.qrb:active{filter:brightness(1.25)}
+.qrb.dis{background:#c9ced6;pointer-events:none}
+.cam{position:relative;height:126px;margin:12px 15px 0;border-radius:3px;overflow:hidden;background:radial-gradient(ellipse at 45% 40%,#776f62 0%,#4a443b 45%,#24211d 100%);flex:none}
+.cam .lb{position:absolute;left:104px;top:20px;width:138px;height:86px;background:#f3f0e8;transform:rotate(-4deg);border-radius:2px;box-shadow:0 3px 8px rgba(0,0,0,.55)}
+.cam .lb i{position:absolute;left:7px;top:6px;font:800 12px/14px Arial,sans-serif;font-style:normal;color:#0a2a6b;background:#ffd100;padding:0 4px;border-radius:1px}
+.cam .lb b{position:absolute;right:8px;top:8px;width:46px;height:4px;background:#b9b4aa;box-shadow:0 7px 0 #b9b4aa}
+.cam .lb s{position:absolute;left:10px;right:10px;top:32px;height:34px;background:repeating-linear-gradient(90deg,#141414 0 2px,transparent 2px 4px,#141414 4px 5px,transparent 5px 8px,#141414 8px 11px,transparent 11px 12px,#141414 12px 13px,transparent 13px 16px)}
+.cam .lb u{position:absolute;left:0;right:0;bottom:6px;text-align:center;font:600 8px Arial,sans-serif;text-decoration:none;color:#333;letter-spacing:1px}
+.cam .ret{position:absolute;left:92px;top:12px;width:164px;height:102px}
+.cam .ret:before,.cam .ret:after{content:"";position:absolute;inset:0;border:2px solid rgba(255,255,255,.9);border-radius:6px;-webkit-mask:linear-gradient(#000 0 0) top left/18px 18px no-repeat,linear-gradient(#000 0 0) top right/18px 18px no-repeat,linear-gradient(#000 0 0) bottom left/18px 18px no-repeat,linear-gradient(#000 0 0) bottom right/18px 18px no-repeat}
+.cam .ls{position:absolute;left:98px;width:152px;height:2px;top:62px;background:#ff3b30;box-shadow:0 0 6px 1px rgba(255,59,48,.8);animation:sweep 1.1s ease-in-out infinite alternate}
+.cam.hit .ls{background:#4cd964;box-shadow:0 0 8px 2px rgba(76,217,100,.9);animation:none}
+@keyframes sweep{from{top:28px}to{top:96px}}
+.cam .cx{position:absolute;right:6px;top:6px;width:26px;height:26px;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+
+/* loading */
+.lhead{margin:12px 15px 0;border:1px solid #dcdfe2;border-radius:8px;padding:8px 10px 8px 11px;display:flex;justify-content:space-between;align-items:flex-end;flex:none}
+.sm{font-size:10.5px;color:#444}
+.hubsel{font-size:16.5px;font-weight:700;color:#1b1b1b;display:flex;align-items:center;gap:6px;margin-top:1px}
+.hubsel .cr{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:5px solid #333}
+.tchip{display:inline-block;background:#def3fd;color:#12344f;font-size:11px;font-weight:500;padding:2px 7px;border-radius:9px;margin-top:3px;letter-spacing:.2px}
+.cap{margin:14px 15px 0;font-size:12px;color:#4a4a4a;flex:none}
+.capv{margin:3px 15px 0;font-size:15px;color:#1e1e1e;display:flex;gap:22px;font-weight:400;flex:none}
+.cnt{margin:10px 15px 0;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#4a4a4a;flex:none}
+.cnt b{font-size:16px;color:var(--navy);font-weight:600}
+.chips{display:flex;gap:8px;margin:12px 15px 0;flex:none}
+.chip{height:29px;padding:0 13px;border:1px solid #d3d3d3;border-radius:4px;font-size:12.5px;color:#444;display:flex;align-items:center;cursor:pointer;background:#fff}
+.chip.on{background:#e6dff1;border-color:#e6dff1;color:#2a2a2a}
+.th{margin:12px 15px 0;height:30px;background:#e8e1ee;display:flex;align-items:center;font-size:12px;font-weight:600;color:#3d3d3d;flex:none}
+.rows{flex:1;min-height:0;overflow-y:auto;margin:0 15px}
+.row{display:flex;align-items:center;height:59px;border-bottom:1px solid #e4e4e4;font-size:13.5px}
+.row.flash{animation:fl 1.6s ease-out}
+@keyframes fl{0%{background:#fff3c4}100%{background:#fff}}
+.c-sn{width:54px;padding-left:10px;color:#555;flex:none}
+.c-wb{flex:1;font-weight:500;color:#1f1f1f;min-width:0}
+.c-st{width:100px;flex:none;display:flex;padding-left:6px}
+.c-km{width:34px;flex:none;display:flex;justify-content:center;color:#222;cursor:pointer}
+.empty{padding:40px 0;text-align:center;color:#8a8a8a;font-size:13px}
+.legend{display:flex;gap:12px;font-size:11.5px;color:#444;padding:0 1px 9px;align-items:center}
+.legend span{display:flex;align-items:center;gap:4px}
+.foot.lg{padding-top:9px;border-top:0}
+.foot.lg .dv{height:1px;background:#e0e0e0;margin:0 0 11px}
+
+/* unloading */
+.uhead{margin:12px 15px 0;display:flex;justify-content:space-between;align-items:center;flex:none}
+.uhead .tn{font-size:16px;font-weight:600;color:#1f1f1f}
+.uchip{background:#d2e8ef;color:#12344f;font-size:11px;font-weight:600;padding:3px 7px;border-radius:9px}
+.uth{margin:14px 15px 0;display:flex;align-items:center;font-size:12px;font-weight:600;color:#3d3d3d;padding-bottom:8px;border-bottom:1px solid #e4e4e4;flex:none}
+.u-sn{width:36px;flex:none;padding-left:2px}
+.u-wb{width:116px;flex:none}
+.u-nh{width:76px;flex:none}
+.u-st{flex:1;min-width:0;display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:400;color:#777}
+.u-km{width:24px;flex:none;display:flex;justify-content:center;cursor:pointer}
+.urow{display:flex;align-items:center;height:59px;border-bottom:1px solid #e4e4e4;font-size:13px}
+.urow .u-sn{color:#333}
+.urow .u-wb{text-decoration:underline;color:#1f1f1f;font-size:12.8px}
+.urow .u-nh{color:#1f1f1f;font-size:12.8px}
+.urow .u-st.ok{color:#2a2a2a}
+.urow.flash{animation:fl 1.6s ease-out}
+
+/* sorting */
+.sres{text-align:center;padding:12px 0 6px}
+.sres .it{margin-bottom:19px}
+.sres .v{font-size:23px;font-weight:700;color:#1d1d1d;letter-spacing:.2px}
+.sres .l{font-size:12.5px;color:#555;margin-top:3px}
+.sres.flash{animation:fade .35s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+.sempty{position:absolute;left:30px;right:30px;top:42%;text-align:center;color:#555;font-size:12.5px;line-height:18px}
+.sempty svg{margin:0 auto 6px}
+
+/* sheets */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.33);z-index:20;animation:sf .2s}
+@keyframes sf{from{opacity:0}}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:21;background:var(--sheet);--fbg:var(--sheet);border-radius:26px 26px 0 0;padding:0 15px 14px;max-height:91%;display:flex;flex-direction:column;animation:su .22s ease-out}
+@keyframes su{from{transform:translateY(40px);opacity:.4}}
+.sheet .hd{width:30px;height:4px;border-radius:2px;background:#c3c7c7;margin:20px auto 0;flex:none}
+.sheet .x{align-self:flex-end;width:30px;height:30px;margin:14px -6px 0 0;display:flex;align-items:center;justify-content:center;color:#222;cursor:pointer;flex:none}
+.sheet h3{margin:8px 0 16px;font-size:16.5px;font-weight:500;color:#202020}
+.sheet h2{margin:10px 0 6px;font-size:19.5px;font-weight:500;color:#202020}
+.sheet .msg{font-size:13.5px;color:#666;line-height:19px}
+.tog{display:flex;gap:8px;margin-bottom:16px}
+.tog .chip{height:30px;padding:0 13px;background:transparent;border-color:#d5d9d9}
+.tog .chip.on{background:#e6dff1;border-color:#e6dff1}
+.vlist{overflow-y:auto;margin:8px -15px 0;padding:0 15px;min-height:0}
+.vrow{display:flex;justify-content:space-between;height:44px;align-items:center;font-size:12.8px;color:#2b2b2b;padding:0 14px;cursor:pointer;border-radius:4px}
+.vrow:active{background:#dfe8e8}
+.yn{display:flex;justify-content:flex-end;gap:14px;margin:22px 0 4px}
+.yn button{background:transparent;border:1px solid transparent;color:var(--navy);font-size:14px;font-weight:500;padding:7px 14px;border-radius:18px}
+.yn button:active{border-color:#c9d0d6}
+.warn{display:flex;gap:9px;align-items:flex-start;background:#fff6e0;border-radius:6px;padding:9px 11px;margin-top:12px;font-size:12.5px;color:#5c4200;line-height:17px}
+.okc{text-align:center;padding:4px 4px 0}
+.okc .m{font-size:14.5px;color:#2a2a2a;line-height:22px;margin:10px 0 16px}
+.alertbar{display:flex;gap:9px;align-items:flex-start;background:#fdecea;border-radius:6px;padding:9px 11px;margin:0 0 16px;font-size:12.3px;color:#7d1c14;line-height:17px}
+.alertbar b{font-weight:600}
+.bagkv{font-size:13.5px}
+.bagkv .r{display:flex;justify-content:space-between;line-height:26px}.bagkv .k{color:#5b5b5b}
+.cnl{margin-top:10px;border-top:1px solid #d9e1e1;max-height:220px;overflow-y:auto}
+.cnl div{display:flex;justify-content:space-between;font-size:12.8px;line-height:34px;border-bottom:1px solid #e1e8e8;padding:0 2px}
+
+/* bags (Create Bag / Search Bag) */
+.bsub{height:46px;flex:none;display:flex;align-items:center;padding:0 15px;font-size:15.5px;font-weight:500;color:#1d1d1d;border-bottom:1px solid #e4e4e4}
+.bcard{margin:14px 15px 0;background:#e3f2fb;border-radius:10px;padding:12px 15px 13px;flex:none}
+.bcard b{display:block;font-size:20px;font-weight:500;color:#10223a;line-height:26px}
+.bcard span{font-size:11.5px;font-weight:600;color:#0b3e81}
+.bth{margin:14px 15px 0;display:flex;justify-content:space-between;font-size:11.5px;font-weight:500;color:#444;padding-bottom:6px;border-bottom:1px solid #e4e4e4;flex:none}
+.brow{display:flex;align-items:center;height:56px;border-bottom:1px solid #e4e4e4}
+.brow.flash{animation:fl 1.6s ease-out}
+.brow .gd{width:7px;height:7px;border-radius:50%;background:#16805c;margin:0 12px 0 3px;flex:none}
+.brow .bx{flex:1;min-width:0}
+.brow .bx b{display:block;font-size:13.5px;font-weight:400;color:#1d1d1d;letter-spacing:.5px;line-height:18px}
+.brow .bx span{font-size:11.5px;color:#555;font-weight:500}
+.brow .del{width:36px;height:40px;display:flex;align-items:center;justify-content:center;color:#444;cursor:pointer}
+.brow .del.off{color:#c4c4c4;pointer-events:none}
+.bdl{margin:18px 15px 8px;font-size:13px;font-weight:600;color:#222}
+.bdc{margin:0 15px;border:1px solid #cfd4d8;border-radius:8px;padding:8px 14px 10px}
+.bdc.flash{animation:fade .35s ease-out}
+.bdc .r{display:flex;justify-content:space-between;gap:18px;font-size:13.5px;line-height:19px;padding:5px 0}
+.bdc .k{color:#666;flex:none}.bdc .v{text-align:right;color:#1d1d1d}
+.sealchip{display:inline-block;background:#def3fd;color:#12344f;font-size:11px;font-weight:500;padding:2px 8px;border-radius:9px;margin:1px 0 3px}
+.scnx{width:40px;display:flex;justify-content:center;color:#0b3e81;cursor:pointer;flex:none}
+
+/* toast */
+.toast{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);background:#323232;color:#fff;font-size:13px;padding:10px 16px;border-radius:6px;z-index:40;white-space:nowrap;animation:sf .2s;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+
+/* drawer */
+.drw{position:absolute;left:0;top:0;bottom:0;width:292px;background:#fff;z-index:31;box-shadow:2px 0 12px rgba(0,0,0,.2);animation:dl .2s ease-out;display:flex;flex-direction:column}
+@keyframes dl{from{transform:translateX(-40px);opacity:.5}}
+.drw .top{background:var(--navy);color:#fff;padding:22px 18px 16px}
+.drw .av{width:48px;height:48px;border-radius:50%;background:#fff;color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;margin-bottom:12px}
+.drw .nm{font-size:15.5px;font-weight:500}.drw .rl{font-size:12px;opacity:.8;margin-top:2px}
+.drw .it{height:48px;display:flex;align-items:center;gap:16px;padding:0 18px;font-size:14.5px;color:#222;cursor:pointer}
+.drw .it:active{background:#eee}
+.drw .hb{height:42px;display:flex;align-items:center;gap:12px;padding:0 18px 0 58px;font-size:13.5px;color:#333;cursor:pointer}
+.drw .rad{width:16px;height:16px;border-radius:50%;border:2px solid #888;display:flex;align-items:center;justify-content:center}
+.drw .rad.on{border-color:var(--navy)}.drw .rad.on:after{content:"";width:8px;height:8px;border-radius:50%;background:var(--navy)}
+.drw .ver{margin-top:auto;padding:14px 18px;font-size:11.5px;color:#888}
+.zscrim{position:absolute;inset:0;background:rgba(0,0,0,.33);z-index:30}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="../shared/data.js"></script>
+<script>
+(function () {
+"use strict";
+const D = window.DEMO, H = D.hero;
+const TRIP = D.mmTrips.find(t => t.hero);
+const VM = D.vehicleMakes.find(v => v.name === H.mmVehicleMake) || D.vehicleMakes[0];
+const AS = D.hubs.AS, EU = D.hubs.EU;
+const nm = s => s.split(' (')[0];
+const MGR = nm(D.people.hubMgrEU), OP = { AS: nm(D.people.hubOpAS), EU: nm(D.people.hubOpEU) };
+const DRV = D.people.lineHaulDriver;
+const ROUTE = D.routes.find(r => r.code === H.mmRoute) || {};
+const fmt = (n, d) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+/* ---------------- icons ---------------- */
+const P = {
+  menu: '<path d="M3.5 6.5h17M3.5 12h17M3.5 17.5h17"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.3"/><path d="M15.3 15.3L20.5 20.5"/>',
+  back: '<path d="M20 12H4.5M10.5 5.5L4 12l6.5 6.5"/>',
+  chevD: '<path d="M6.5 9.5l5.5 5.5 5.5-5.5"/>', chevU: '<path d="M6.5 14.5L12 9l5.5 5.5"/>', chevR: '<path d="M9.5 6l6 6-6 6"/>',
+  close: '<path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  corners: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+  qr: '<path d="M3.5 8V3.5H8M16 3.5h4.5V8M20.5 16v4.5H16M8 20.5H3.5V16"/><rect x="7" y="7" width="4" height="4" rx=".4"/><rect x="13" y="7" width="4" height="4" rx=".4"/><rect x="7" y="13" width="4" height="4" rx=".4"/><path d="M13 13h1.8v1.8H13zM15.2 15.2H17V17h-1.8z"/>',
+  trip: '<path d="M7 7h9v9H7zM16 10h3l2.5 3v3H16"/><circle cx="10" cy="17.4" r="1.6"/><circle cx="18" cy="17.4" r="1.6"/><path d="M2 9.5h3M1 12.5h4M2.5 15.5h2.5"/>',
+  load: '<path d="M2.5 9.5h11v7.5h-11zM13.5 12h3.8l3 3v2h-6.8"/><circle cx="6" cy="18" r="1.6"/><circle cx="16.8" cy="18" r="1.6"/><path d="M8 7.5V2.5M6 4.5l2-2 2 2"/><rect x="4.5" y="11.5" width="4" height="3" rx=".3"/>',
+  unload: '<path d="M2.5 9.5h11v7.5h-11zM13.5 12h3.8l3 3v2h-6.8"/><circle cx="6" cy="18" r="1.6"/><circle cx="16.8" cy="18" r="1.6"/><path d="M8 2.5v5M6 5.5l2 2 2-2"/><rect x="4.5" y="11.5" width="4" height="3" rx=".3"/>',
+  sort: '<path d="M8.5 4v15.5M5.5 7l3-3 3 3M15.5 20V4.5M12.5 17l3 3 3-3"/>',
+  inb: '<path d="M4 11v9.5h16V11M12 3v11.5M8 10.5l4 4 4-4"/>',
+  outb: '<path d="M4 9.5v11h16v-11M12 15V3M8 7l4-4 4 4"/>',
+  bag: '<path d="M4.5 8.5h15l-1 12.5h-13zM8.5 8.5V6.5a3.5 3.5 0 0 1 7 0v2"/><path d="M4.5 12.5h15"/>',
+  audit: '<rect x="5" y="4.5" width="14" height="16.5" rx="1.2"/><path d="M9 3h6v3H9zM8.5 10h7M8.5 13.2h7M8.5 16.4h4.5"/>',
+  shelf: '<rect x="4" y="4.5" width="16" height="15" rx="1"/><path d="M4 9.5h16M4 14.5h16"/>',
+  home: '<path d="M4 11l8-7 8 7v9H4z"/>', hub: '<path d="M3 20V9l9-5 9 5v11M8 20v-6h8v6"/>',
+  lang: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3.2 3 13.8 0 17M12 3.5c-3 3.2-3 13.8 0 17"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  logout: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>',
+  trash: '<path d="M5 7h14M10 4h4M7 7l1 13h8l1-13M10.2 10.5v6.5M13.8 10.5v6.5"/>'
+};
+function ic(n, sz, sw) { return `<svg class="ic" width="${sz || 24}" height="${sz || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw || 1.7}" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`; }
+function dotIc(kind, sz) {
+  sz = sz || 18;
+  const col = { single: '#f0b01e', partial: '#1793df', all: '#4fcf1c', info: '#0b3e81', grey: '#6a6a6a' }[kind];
+  const inner = kind === 'all' ? '<path d="M7.2 12.3l3.1 3.1 6.4-6.6" stroke="#fff" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+    : '<rect x="11" y="10.4" width="2" height="6.6" rx="1" fill="#fff"/><circle cx="12" cy="7.6" r="1.25" fill="#fff"/>';
+  return `<svg class="ic" width="${sz}" height="${sz}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="${col}"/>${inner}</svg>`;
+}
+function okIc(sz) { return `<svg class="ic" width="${sz}" height="${sz}" viewBox="0 0 24 24" style="margin:0 auto"><circle cx="12" cy="12" r="11" fill="#0b3e81"/><path d="M7 12.4l3.3 3.3 6.7-6.9" stroke="#fff" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`; }
+function errIc(sz, c) { return `<svg class="ic" width="${sz}" height="${sz}" viewBox="0 0 24 24" style="margin:0 auto"><circle cx="12" cy="12" r="10" fill="none" stroke="${c || '#d93025'}" stroke-width="2"/><path d="M12 6.8v6.8" stroke="${c || '#d93025'}" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.3" fill="${c || '#d93025'}"/></svg>`; }
+const kebab = '<svg class="ic" width="20" height="20" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" fill="#222"/><circle cx="12" cy="12" r="2" fill="#222"/><circle cx="12" cy="19" r="2" fill="#222"/></svg>';
+const sbIcons = '<svg width="16" height="12" viewBox="0 0 16 12"><path d="M1 11h2V8H1zM5 11h2V6H5zM9 11h2V3.5H9zM13 11h2V1h-2z" fill="#fff"/></svg>' +
+  '<svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5L.6 3.6a10.6 10.6 0 0 1 14.8 0z" fill="#fff"/></svg>' +
+  '<svg width="24" height="12" viewBox="0 0 24 12"><rect x=".6" y=".6" width="20" height="10.8" rx="3" fill="none" stroke="#fff" stroke-width="1.2"/><rect x="2.3" y="2.3" width="15" height="7.4" rx="1.6" fill="#fff"/><rect x="21.6" y="4" width="1.8" height="4" rx=".8" fill="#fff"/></svg>';
+
+/* ---------------- line-haul content (consistent with data.js: 46 bags, 612 waybills) ---------------- */
+let sd = 17; const rr = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+const EU_DIST = ['BESIKTAS', 'SISLI', 'BAKIRKOY', 'BEYLIKDUZU', 'SARIYER', 'FATIH', 'BAGCILAR', 'ESENYURT'];
+const POSTAL = { BESIKTAS: '34353', SISLI: '34381', BAKIRKOY: '34147', BEYLIKDUZU: '34520', SARIYER: '34450', FATIH: '34080', BAGCILAR: '34200', ESENYURT: '34510' };
+const ITEMS = {};
+function mkBag(id, cns, kg, dest, type) { const b = { id, kind: 'bag', cns, kg, m3: +(0.27 + cns * 0.011 + rr() * 0.04).toFixed(2), dest, pieces: 1, type: type || 'Express Service Bag' }; ITEMS[id] = b; return b; }
+function mkCn(n, pieces, dest) { const c = { id: 'GLSTR' + n, kind: 'cn', pieces, kg: +(0.8 + rr() * 9).toFixed(1), m3: +(0.012 + rr() * 0.05).toFixed(3), dest }; ITEMS[c.id] = c; return c; }
+const filler = [];
+for (let i = 1; i <= 42; i++) { const c = i === 17 ? 14 : 13; filler.push(mkBag('GLSBAG' + String(i).padStart(3, '0'), c, +(c * (2.3 + rr() * 0.8)).toFixed(1), EU_DIST[i % EU_DIST.length])); }
+const b44 = D.bags.find(b => b.id === 'GLSBAG044'), b45 = D.bags.find(b => b.id === H.bag);
+const B44 = mkBag(b44.id, b44.cns, b44.kg, b44.cnDestination, b44.type), B45 = mkBag(b45.id, b45.cns, b45.kg, b45.cnDestination, b45.type);
+const B47 = mkBag('GLSBAG047', 13, 33.8, 'SISLI'), B48 = mkBag('GLSBAG048', 13, 31.2, 'BAKIRKOY');
+const loosePre = []; for (let n = 10451; n <= 10460; n++) loosePre.push(mkCn(n, 1, EU_DIST[(n * 3) % EU_DIST.length]));
+const C46 = mkCn(10446, 2, 'BESIKTAS'), C47 = mkCn(10447, 1, 'SISLI'), C48 = mkCn(10448, 1, 'FATIH'), C49 = mkCn(10449, 1, 'BESIKTAS');
+const UNKNOWN = 'GLSTR20417';
+const QUEUE = [{ it: B44 }, { it: B45 }, { it: C46, pc: 1 }, { unknown: UNKNOWN }, { it: C47 }, { it: B47 }, { it: B48 }, { it: C48 }, { it: C49 }];
+const PRE = []; { let li = 0; filler.forEach((b, i) => { PRE.push({ it: b }); if (i % 4 === 3 && li < loosePre.length) PRE.push({ it: loosePre[li++] }); }); while (li < loosePre.length) PRE.push({ it: loosePre[li++] }); }
+const EXPECTED_HU = 46 + 13 + 2;
+const lbl = (it, pc) => it.kind === 'cn' && it.pieces > 1 ? it.id + '-' + String(pc || 1).padStart(3, '0') : it.id;
+const mkRow = q => ({ it: q.it, pc: q.pc || 1, label: lbl(q.it, q.pc) });
+
+/* contents of GLSBAG045 — mirrors web/bags.html: the 13 lightest single-piece Beşiktaş parcels + the hero (12th CN scanned, 19:40),
+   bag-local weights scaled so the bag sums to DEMO.bags kg (38.6). BAGLIST = scan order; BAGCN = de-bag/sort order (hero first). */
+const HBAG = D.bags.find(b => b.hero) || D.bags[0];
+const BAGLIST = (function () {
+  const pool = D.parcels.filter(p => p.branch === 'BSK' && p.pieces === 1 && p.cn !== H.cn).slice().sort((a, b) => a.weightKg - b.weightKg)
+    .slice(0, HBAG.cns - 1).sort((a, b) => a.cn < b.cn ? -1 : 1);
+  const target = Math.round((HBAG.kg - H.weightKg) * 10), raw = pool.reduce((s, p) => s + p.weightKg, 0);
+  const w = pool.map(p => Math.max(3, Math.round(p.weightKg * target / raw)));
+  w[w.indexOf(Math.max(...w))] += target - w.reduce((a, b) => a + b, 0);
+  const rows = pool.map((p, i) => ({ cn: p.cn, pieces: 1, kg: w[i] / 10, dest: 'BESIKTAS' }));
+  rows.splice(11, 0, { cn: H.cn, pieces: H.pieces, kg: H.weightKg, dest: 'BESIKTAS', hero: true });
+  rows.forEach((r, i) => { r.t = '19:' + String(31 + Math.floor(i * 9 / 11)).padStart(2, '0'); });
+  return rows;
+})();
+const BAGCN = BAGLIST.filter(c => c.hero).concat(BAGLIST.filter(c => !c.hero));
+/* wrong-destination CN (same one web/bags.html rejects): a Kadıköy delivery */
+const WRONGCN = (D.parcels.find(x => x.branch === 'KDK' && x.type === 'Delivery' && x.status === 'In Transit') || D.parcels[8]).cn;
+const BTOK = []; BAGLIST.forEach((c, i) => {
+  if (i === 6) BTOK.push({ bad: WRONGCN });
+  for (let p = 1; p <= c.pieces; p++) BTOK.push({ c, label: c.pieces > 1 ? c.cn + '-' + String(p).padStart(3, '0') : c.cn, kg: +(c.kg / c.pieces).toFixed(1) });
+});
+const BAGHUBS = [[EU.code, EU.name], [D.branches.KDK.code, D.branches.KDK.name], [D.branches.UMR.code, D.branches.UMR.name], [D.branches.ATS.code, D.branches.ATS.name]];
+const BAGTIME = { GLSBAG045: '07:50 PM', GLSBAG044: '07:46 PM', GLSBAG043: '07:24 PM', GLSBAG046: '07:52 PM' };
+const EU_BAGS = [H.bag, 'GLSBAG044', 'GLSBAG043'];
+const BAGHU = []; BAGCN.forEach(c => { for (let i = 1; i <= c.pieces; i++) BAGHU.push({ c, label: c.pieces > 1 ? c.cn + '-' + String(i).padStart(3, '0') : c.cn }); });
+
+/* ---------------- state ---------------- */
+const STATES = ['dash-as', 'bag-menu', 'bag-create', 'bag-scan', 'bag-confirm', 'bag-created', 'bag-search', 'mm-load-search', 'mm-trip', 'mm-load', 'mm-frozen', 'depart-trip', 'depart', 'departed', 'dock-out', 'docked-out', 'gate-out', 'gated-out',
+  'dash-eu', 'receive-trip', 'receive', 'receive-mismatch', 'received', 'unload-trip', 'unload', 'unloaded', 'debag-select', 'debag', 'debagged', 'sort', 'sorted'];
+const TIME = { 'bag-menu': '19:29', 'bag-create': '19:30', 'bag-scan': '19:31', 'bag-confirm': '19:50', 'bag-created': '19:50', 'bag-search': '19:52', 'debag-select': '04:12',
+  'dash-as': '21:13', 'mm-load-search': '21:14', 'mm-trip': '21:15', 'mm-load': '21:31', 'mm-frozen': '21:46', 'depart-trip': '21:58', depart: '21:59', departed: '22:00',
+  'dock-out': '22:02', 'docked-out': '22:02', 'gate-out': '22:05', 'gated-out': '22:06', 'dash-eu': '03:48', 'receive-trip': '03:50', receive: '03:52', 'receive-mismatch': '03:52',
+  received: '03:52', 'unload-trip': '03:56', unload: '04:02', unloaded: '04:08', debag: '04:13', debagged: '04:16', sort: '04:19', sorted: '04:20' };
+const ix = k => STATES.indexOf(k);
+const hubOf = k => ix(k) >= ix('dash-eu') ? 'EU' : 'AS';
+const S = { key: 'dash-as', sheet: null, exp: null, drawer: false, hubOpen: false, toast: null, flash: null, scroll: {}, nosb: false };
+let L, U, DB, R, DP, DO, GO, SRT, BC, BS, SB, DS, busy = false;
+
+function seed(k) {
+  const i = ix(k);
+  L = { rows: PRE.map(mkRow).reverse(), qi: 0, cam: false, filter: 'all', frozen: false };
+  if (i >= ix('mm-frozen')) { QUEUE.forEach(q => { if (q.it) L.rows.unshift(mkRow(q)); }); L.qi = QUEUE.length; L.frozen = true; }
+  U = { scanned: [], cam: false, filter: 'all', done: false };
+  if (i >= ix('unloaded')) { U.scanned = unloadOrder().slice(); U.done = true; }
+  DB = { open: false, scanned: [], cam: false, filter: 'all', done: false };
+  if (i >= ix('debag')) DB.open = true;
+  if (i >= ix('debagged')) { DB.open = true; DB.scanned = BAGHU.map(h => h.label); DB.done = true; }
+  DP = { seal: '', km: '' }; if (i >= ix('departed')) { DP.seal = H.seal; DP.km = String(H.odometerOut); }
+  R = { seal: '', km: '', alerted: false };
+  if (k === 'receive-mismatch') { R.seal = '9100458'; R.km = String(H.odometerIn); R.alerted = true; }
+  if (i >= ix('received')) { R.seal = H.seal; R.km = String(H.odometerIn); }
+  DO = { veh: TRIP.vehicle, dock: TRIP.dock, net: '', cmt: '' };
+  GO = { veh: TRIP.vehicle, gate: TRIP.gate, cmt: '' };
+  SRT = { cn: k === 'sorted' ? H.cn : null, cam: false, n: 0, fired: k === 'sorted' };
+  BC = { seal: '', dest: '' }; BS = { rows: [], cam: false, sealed: false, badShown: false };
+  if (k === 'bag-scan' || k === 'bag-confirm' || k === 'bag-created') BC = { seal: H.bag, dest: EU.code };
+  if (k === 'bag-confirm' || k === 'bag-created') { BTOK.forEach(t => { if (!t.bad) BS.rows.unshift(t); }); BS.badShown = true; BS.sealed = k === 'bag-created'; }
+  SB = { res: k === 'bag-search' ? H.bag : null, cam: false };
+  DS = { q: k === 'debag-select' ? H.bag.slice(-3) : '', bag: '' };
+}
+const bagNo = () => (BC.seal || H.bag).trim().toUpperCase();
+function enter(k, o) {
+  S.sheet = null; S.drawer = false; S.hubOpen = false; S.flash = null;
+  S.exp = o.exp !== undefined ? o.exp : (k === 'mm-load-search' ? 'Loading' : k === 'bag-menu' ? 'Bags' : null);
+  const succ = (msg, btns) => ({ t: 'ok', msg, btns });
+  switch (k) {
+    case 'mm-load-search': S.sheet = { t: 'vsearch', p: 'load', mode: 'trip', q: TRIP.id }; break;
+    case 'mm-frozen': S.sheet = succ(`Trip no. <b>${TRIP.id}</b> has been frozen successfully`, [['Go To Dashboard', 'goDash', 'Trip']]); break;
+    case 'depart': S.sheet = { t: 'seal', p: 'depart' }; break;
+    case 'departed': S.sheet = succ(`Trip no. <b>${TRIP.id}</b> has been departed successfully`, [['Go To Dashboard', 'goDash', 'Outbound']]); break;
+    case 'docked-out': S.sheet = succ(`Vehicle No. <b>${TRIP.vehicle}</b> docked out successfully`, [['Go To Dashboard', 'goDash', 'Outbound']]); break;
+    case 'gated-out': S.sheet = succ(`Vehicle No. <b>${TRIP.vehicle}</b> gated out successfully`, [['Go To Dashboard', 'goDash', '']]); break;
+    case 'receive': case 'receive-mismatch': S.sheet = { t: 'seal', p: 'receive' }; break;
+    case 'received': S.sheet = succ(`Trip no. <b>${TRIP.id}</b> has been received successfully`, [['Start Unloading', 'go', 'unload-trip', 'out'], ['Go To Dashboard', 'goDash', 'Unloading']]); break;
+    case 'unloaded': S.sheet = succ(`Trip no. <b>${TRIP.id}</b> has been unloaded successfully`, [['Go To Dashboard', 'goDash', 'Bags']]); break;
+    case 'bag-confirm': S.sheet = { t: 'confirm', msg: `Are you sure you want to seal Bag with bag/seal Number ${bagNo()} ?`,
+      yes() { BS.sealed = true; BS.cam = false; post('bag.sealed'); go('bag-created'); }, no() { go('bag-scan'); } }; break;
+    case 'bag-created': S.sheet = succ(`Bag with bag/seal number <b>${bagNo()}</b> has been created successfully`, [['Go To Dashboard', 'go', 'bag-menu']]); break;
+    case 'debag-select': S.sheet = { t: 'bagpick' }; break;
+    case 'debagged': S.sheet = succ(`Bag <b>${H.bag}</b> has been debagged successfully`, [['Start Sorting', 'go', 'sort', 'out'], ['Go To Dashboard', 'goDash', '']]); break;
+  }
+}
+
+/* ---------------- navigation ---------------- */
+let navInternal = false, navOpts = null;
+function params() { return new URLSearchParams(location.hash.replace(/^#/, '')); }
+function readKey() { const k = params().get('s'); return STATES.includes(k) ? k : 'dash-as'; }
+function go(k, o) {
+  navInternal = true; navOpts = o || {};
+  const p = params(); p.set('s', k); const h = '#' + p.toString().replace(/%2F/g, '/');
+  if (location.hash === h) onHash(); else location.hash = h;
+}
+function onHash() {
+  const k = readKey(); S.nosb = params().get('sb') === '0';
+  if (!navInternal) seed(k);
+  const o = navOpts || {}; navInternal = false; navOpts = null;
+  S.key = k; enter(k, o); render();
+}
+function post(name) { try { (window.parent || window).postMessage({ gls: 'event', name }, '*'); } catch (e) { } }
+function toast(msg) { S.toast = msg; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = null; const t = document.querySelector('.toast'); if (t) t.remove(); }, 2200); }
+
+/* ---------------- loading model ---------------- */
+function rowStatus(r) {
+  if (r.it.kind === 'bag') return 'all';
+  if (r.it.pieces === 1) return 'single';
+  return L.rows.filter(x => x.it === r.it).length >= r.it.pieces ? 'all' : 'partial';
+}
+function loadStats() {
+  let kg = 0, m3 = 0, wb = 0, bags = 0; const seen = {};
+  L.rows.forEach(r => { const it = r.it; if (it.kind === 'bag') { kg += it.kg; m3 += it.m3; wb += it.cns; bags++; } else { kg += it.kg / it.pieces; m3 += it.m3 / it.pieces; if (!seen[it.id]) { seen[it.id] = 1; wb++; } } });
+  return { kg, m3, wb, bags };
+}
+function unloadOrder() {
+  const rows = L.rows.slice().reverse().map(r => r.label);
+  const pri = [H.bag, 'GLSBAG044', 'GLSTR10447'].filter(x => rows.includes(x));
+  return pri.concat(rows.filter(x => !pri.includes(x)));
+}
+function debagOrder() { return BAGHU.map(h => h.label); }
+
+/* ---------------- screens ---------------- */
+const GROUPS = [
+  ['Trip', 'trip', ['Create PTL Trip', 'Create', 'Depart', 'Receive', 'Close', 'FLM Custom Trip', 'Assign Rider']],
+  ['Loading', 'load', ['FLM Loading', 'Middle Mile Loading']],
+  ['Unloading', 'unload', ['FLM Unloading', 'Middle Mile Unloading']],
+  ['Sorting', 'sort', null],
+  ['Inbound', 'inb', ['Inscan', 'RTO Inscan', '3PL In Scan', 'Consignment Verification', 'Gate In', 'Assign Dock', 'Dock Inscan', 'Bulk Inscan']],
+  ['Outbound', 'outb', ['Dock Outscan', 'Gate Out', 'Hand Delivery', 'Handover to Third Party', 'Outscan']],
+  ['Bags', 'bag', ['Create Bag', 'Search Bag', 'De-Bag']],
+  ['Audit', 'audit', ['Shelf Audit']],
+  ['Shelf', 'shelf', null]
+];
+function dashboard() {
+  const hub = D.hubs[hubOf(S.key)];
+  let h = `<span class="hubchip">Current Hub: ${hub.code}</span>`;
+  GROUPS.forEach(([n, icn, subs]) => {
+    const open = S.exp === n && subs;
+    h += `<div class="grp"><div class="gh" data-a="grp" data-v="${n}"><div class="gi">${ic(icn, 24, 1.35)}</div><div class="nm">${n}</div>` +
+      (subs ? `<div class="ct">${subs.length}</div><div class="cv">${ic(open ? 'chevU' : 'chevD', 20, 1.8)}</div>` : `<div class="cv">${ic('chevR', 20, 1.8)}</div>`) + `</div>`;
+    if (open) subs.forEach(s => { h += `<div class="si" data-a="sub" data-v="${s}"><span>${s}</span>${ic('chevR', 19, 1.8)}</div>`; });
+    h += `</div>`;
+  });
+  return { title: 'Dashboard', menu: true, search: true, body: h + '<div class="dashpad"></div>' };
+}
+function kvRows(rows) { return '<div class="kv">' + rows.map(([k, v]) => `<div class="r"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('') + '</div>'; }
+function tripStats() {
+  if (L.frozen) return loadStats();
+  const keep = L.rows; L.rows = PRE.map(mkRow).reverse(); QUEUE.forEach(q => { if (q.it) L.rows.unshift(mkRow(q)); });
+  const st = loadStats(); L.rows = keep; return st;
+}
+function tripRows(stats) {
+  return [['Trip No.', TRIP.id], ['Vehicle', TRIP.vehicle], ['Waybills', stats.wb], ['Route Code', TRIP.route], ['Origin', TRIP.from], ['Destination', TRIP.to]];
+}
+function mmTrip() {
+  const st = loadStats();
+  return { title: 'Loading', back: 'dash-as', body: kvRows([['Trip No.', TRIP.id], ['Trip Type', 'Regular'], ['Status', 'Loading'], ['Route Code', TRIP.route], ['Origin', TRIP.from], ['Vehicle', TRIP.vehicle],
+    ['Payload Capacity', VM.kg + ' KG'], ['Waybills Loaded', st.wb], ["Driver's Mobile No.", DRV.phone]]),
+    foot: `<button class="btn" data-a="startLoading">Start Loading</button>` };
+}
+function camHTML(m, ctx) { return m.cam ? `<div class="cam" id="cam"><div class="lb"><i>GLS</i><b></b><s></s><u>GLSTR · 34</u></div><div class="ret"></div><div class="ls"></div><div class="cx" data-a="camx" data-v="${ctx}">${ic('close', 20, 2.2)}</div></div>` : ''; }
+function scanRow(ctx, ph, dis) {
+  return `<div class="scanrow"><div class="fld ${dis ? 'dis' : ''}"><input id="in-${ctx}" placeholder="${ph}" autocomplete="off" ${dis ? 'disabled' : ''} data-enter="plus" data-v="${ctx}"><span class="plus" data-a="plus" data-v="${ctx}">${ic('plus', 22, 1.6)}</span></div>` +
+    `<button class="qrb ${dis ? 'dis' : ''}" data-a="scan" data-v="${ctx}">${ic('qr', 24, 1.6)}</button></div>`;
+}
+function chipsHTML(m, ctx) {
+  return `<div class="chips">` + [['all', 'All'], ['blocker', 'Blocker'], ['non', 'Non-blocker']].map(([v, t]) => `<div class="chip ${m.filter === v ? 'on' : ''}" data-a="filter" data-v="${ctx}:${v}">${t}</div>`).join('') + `</div>`;
+}
+const legend = `<div class="legend"><span>${dotIc('single', 12)}Single HU</span><span>${dotIc('partial', 12)}Partial HU</span><span>${dotIc('all', 12)}All HU</span></div>`;
+function loadingScreen() {
+  const st = loadStats(), fr = L.frozen;
+  let rows = L.rows.map((r, i) => ({ r, i, s: rowStatus(r) }));
+  if (L.filter === 'blocker') rows = [];
+  if (L.filter === 'non') rows = rows.filter(x => x.s === 'partial');
+  const list = rows.length ? rows.map(({ r, i, s }) => `<div class="row ${S.flash === r.label ? 'flash' : ''}"><div class="c-sn">${i + 1}</div><div class="c-wb">${r.label}</div><div class="c-st">${dotIc(s, 19)}</div><div class="c-km" data-a="rowmenu" data-v="${r.label}">${kebab}</div></div>`).join('')
+    : `<div class="empty">No waybills found</div>`;
+  const body = `<div class="lhead"><div><div class="sm">Hub</div><div class="hubsel">${TRIP.to}<span class="cr"></span></div></div><div style="text-align:right"><div class="sm">Trip</div><span class="tchip">${TRIP.id}</span></div></div>` +
+    camHTML(L, 'load') + scanRow('load', 'Enter Waybill No.', fr) +
+    `<div class="cap">Vehicle Capacity Utilisation</div><div class="capv"><span>${fmt(st.kg, 1)} / ${fmt(VM.kg, 0)} kg</span><span>${fmt(st.m3, 2)} / ${VM.m3} m³</span></div>` +
+    `<div class="cnt"><span>Scanned Waybills</span><b>${L.rows.length}</b></div>` + chipsHTML(L, 'load') +
+    `<div class="th"><div class="c-sn">S.N.</div><div class="c-wb" style="font-weight:600">Waybills</div><div class="c-st" style="padding-left:0">Scanning Status</div><div class="c-km"></div></div>` +
+    `<div class="rows" id="rows">${list}</div>`;
+  return { title: 'Loading', back: 'mm-load', bodyCls: 'flex', body, footCls: 'lg', foot: legend + `<div class="dv"></div><button class="btn ${fr || !L.rows.length ? 'dis' : ''}" data-a="freeze">Freeze Trip</button>` };
+}
+function tripInfo(title, btn, act, back) { return { title, back, body: kvRows(tripRows(tripStats())), foot: `<button class="btn" data-a="${act}">${btn}</button>` }; }
+function dockOut() {
+  const body = `<div class="banner">${dotIc('info', 17)}Please fill in the details</div>` +
+    `<div class="flabel">Select Vehicle</div><div class="dd ${DO.veh ? '' : 'ph'}" data-a="dd" data-v="dveh"><span>${DO.veh || 'Select Vehicle'}</span><i class="cr"></i></div>` +
+    `<div class="flabel">Dock No.</div><div class="dd ${DO.dock ? '' : 'ph'}" data-a="dd" data-v="dock"><span>${DO.dock || 'Dock No.'}</span><i class="cr"></i></div>` +
+    `<div class="fm" style="margin-top:18px"><div class="fld ${DO.net ? 'filled' : ''}"><label>No. of Cargo Net</label><input data-in="net" data-auto="2" inputmode="numeric" value="${esc(DO.net)}" placeholder="No. of Cargo Net"></div></div>` +
+    `<div class="fm" style="margin-top:18px"><div class="fld ${DO.cmt ? 'filled' : ''}"><label>Comments</label><input data-in="dcmt" value="${esc(DO.cmt)}" placeholder="Comments"></div></div>`;
+  return { title: 'Dock Outscan', back: 'dash-as', body, foot: `<button class="btn ${DO.veh && DO.dock ? '' : 'dis'}" data-a="doDockOut">Dock Outscan</button>` };
+}
+function gateOut() {
+  const body = `<div class="banner">${dotIc('info', 17)}Please fill in the details</div>` +
+    `<div class="flabel">Vehicle</div><div class="dd ${GO.veh ? '' : 'ph'}" data-a="dd" data-v="gveh"><span>${GO.veh ? GO.veh + '&nbsp;&nbsp; ' + TRIP.id : 'Select Vehicle'}</span><i class="cr"></i></div>` +
+    `<div class="flabel">Gate No.</div><div class="dd ${GO.gate ? '' : 'ph'}" data-a="dd" data-v="gate"><span>${GO.gate || 'Gate No.'}</span><i class="cr"></i></div>` +
+    `<div class="fm" style="margin-top:22px"><div class="fld ${GO.cmt ? 'filled' : ''}"><label>Comments</label><input data-in="gcmt" value="${esc(GO.cmt)}" placeholder="Comments"></div></div>`;
+  return { title: 'Gate Out', back: 'dash-as', body, foot: `<button class="btn ${GO.veh && GO.gate ? '' : 'dis'}" data-a="doGateOut">Gate Out</button>` };
+}
+function unloadTrip() {
+  return { title: 'Unloading', back: 'dash-eu', body: kvRows([['Trip No', TRIP.id], ['Trip Type', 'Regular'], ['Status', 'Received'], ['Route Code', TRIP.route], ['Origin', TRIP.from], ['Vehicle', TRIP.vehicle],
+    ['Payload Capacity', VM.kg + ' KG'], ['Waybills to be Unloaded', L.rows.length], ["Driver's Mobile No.", DRV.phone]]), foot: `<button class="btn" data-a="go" data-v="unload">Start Unloading</button>` };
+}
+function uList(all, scanned, m, nextHub, statusOf) {
+  const sset = new Set(scanned);
+  let order = scanned.slice().reverse().concat(all.filter(x => !sset.has(x)));
+  let rows = order.map((lab, i) => ({ lab, i, ok: sset.has(lab), st: statusOf(lab) }));
+  if (m.filter === 'blocker') rows = [];
+  if (m.filter === 'non') rows = rows.filter(x => x.st === 'partial');
+  if (!rows.length) return `<div class="empty">No waybills found</div>`;
+  return rows.map(({ lab, i, ok, st }) => `<div class="urow ${S.flash === lab ? 'flash' : ''}"><div class="u-sn">${i + 1}</div><div class="u-wb">${lab}</div><div class="u-nh">${ok || m.done ? nextHub(lab) : ''}</div>` +
+    `<div class="u-st ${ok ? 'ok' : ''}">${ok ? dotIc(st === 'partial' ? 'partial' : 'all', 13) + 'Scanned' : 'Not Scanned'}</div><div class="u-km" data-a="rowmenu" data-v="${lab}">${kebab}</div></div>`).join('');
+}
+function unloadingScreen() {
+  const all = unloadOrder(), n = all.length;
+  const st = lab => lab === 'GLSTR10446-001' ? 'partial' : 'all';
+  const nh = lab => { const it = ITEMS[lab] || ITEMS[lab.replace(/-\d{3}$/, '')]; return it ? it.dest : ''; };
+  const body = `<div class="uhead"><span class="tn">${TRIP.id}</span><span class="uchip">Total Waybills: ${n}</span></div>` + camHTML(U, 'unload') + scanRow('unload', 'Enter Waybill No.', U.done) +
+    `<div class="cnt" style="margin-top:12px"><span>Total Waybills Scanned for Unloading</span><b>${U.scanned.length} / ${n}</b></div>` + chipsHTML(U, 'unload') +
+    `<div class="uth"><div class="u-sn">S.N.</div><div class="u-wb">Waybills</div><div class="u-nh">Next Hub</div><div class="u-st" style="font-weight:600;color:#3d3d3d;font-size:12px;line-height:14px">Scanning<br>Status</div><div class="u-km"></div></div>` +
+    `<div class="rows" id="rows">${uList(all, U.scanned, U, nh, st)}</div>`;
+  return { title: 'Unloading', back: 'unload', bodyCls: 'flex', body, foot: `<button class="btn ${U.scanned.length && !U.done ? '' : 'dis'}" data-a="unloadBtn">Unload</button>` };
+}
+function debagScreen() {
+  if (!DB.open) {
+    const body = `<div class="banner">${dotIc('info', 17)}Please scan the bag you want to debag</div>` + camHTML(DB, 'debag') + scanRow('debag', 'Enter Bag No.') ;
+    return { title: 'De-Bag', back: 'dash-eu', bodyCls: 'flex', body, footCls: 'lg', foot: `<div class="dv"></div><button class="btn dis">Debag</button>` };
+  }
+  const all = debagOrder(), n = all.length, sset = new Set(DB.scanned);
+  const st = lab => { const h = BAGHU.find(x => x.label === lab); if (!h || h.c.pieces === 1) return 'all'; const got = BAGHU.filter(x => x.c === h.c && sset.has(x.label)).length; return got >= h.c.pieces ? 'all' : 'partial'; };
+  const body = `<div class="lhead"><div><div class="sm">Bag</div><div class="hubsel">${H.bag}</div></div><div style="text-align:right"><div class="sm">Origin</div><span class="tchip">${TRIP.from}</span></div></div>` +
+    camHTML(DB, 'debag') + scanRow('debag', 'Enter Waybill No.', DB.done) +
+    `<div class="cnt" style="margin-top:12px"><span>Total HUs Scanned for Debagging</span><b>${DB.scanned.length} / ${n}</b></div>` + chipsHTML(DB, 'debag') +
+    `<div class="uth"><div class="u-sn">S.N.</div><div class="u-wb">Waybills</div><div class="u-nh">Next Hub</div><div class="u-st" style="font-weight:600;color:#3d3d3d;font-size:12px;line-height:14px">Scanning<br>Status</div><div class="u-km"></div></div>` +
+    `<div class="rows" id="rows">${uList(all, DB.scanned, DB, () => 'BESIKTAS', st)}</div>`;
+  return { title: 'De-Bag', back: 'dash-eu', bodyCls: 'flex', body, footCls: 'lg', foot: legend + `<div class="dv"></div><button class="btn ${DB.scanned.length && !DB.done ? '' : 'dis'}" data-a="debagBtn">Debag</button>` };
+}
+function sortInfo(cn) {
+  if (cn === H.cn) return { cn, trip: H.hubToBranchTrip, w: H.weightKg, nh: D.branches.BSK.code, dh: D.branches.BSK.code, pc: '34353', city: 'ISTANBUL', route: 'BSK' };
+  const c = BAGCN.find(x => x.cn === cn); if (!c) return null;
+  return { cn, trip: H.hubToBranchTrip, w: c.kg, nh: 'BESIKTAS', dh: 'BESIKTAS', pc: POSTAL.BESIKTAS, city: 'ISTANBUL', route: 'BSK' };
+}
+function sortingScreen() {
+  let res = '';
+  const x = SRT.cn && sortInfo(SRT.cn);
+  if (x) {
+    res = `<div class="sres ${S.flash === 'sort' ? 'flash' : ''}">` + [[x.cn, 'CN No.'], [x.trip, 'Trip Reference Number'], [x.w, 'Weight'], [EU.code, 'Current Hub'], [x.nh, 'Next Hub'], [x.dh, 'Destination Hub'], [x.pc, 'Postal Code'], [x.city, 'City'], [x.route, 'Courier Route']]
+      .map(([v, l]) => `<div class="it"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('') + `</div>`;
+  } else res = `<div class="sempty">${dotIc('grey', 20).replace('class="ic"', 'class="ic" style="margin:0 auto 6px"')}Scan or enter a consignment number to view its sorting details</div>`;
+  const sr = scanRow('sort', 'Consignment Number');
+  return { title: 'Sorting', back: 'dash-eu', bodyCls: 'flex', body: camHTML(SRT, 'sort') + sr + `<div class="rows" id="rows" style="margin:0;position:relative">${res}</div>`, foot: `<button class="btn txt" data-a="goDash" data-v="">Go To Dashboard</button>` };
+}
+/* ---- bags: Create Bag / Search Bag / De-Bag entry ---- */
+function bagCreate() {
+  const ok = BC.seal.trim() && BC.dest;
+  const body = `<div class="banner">${dotIc('info', 17)}Please fill in the details to create bag</div>` +
+    `<div class="fm" style="margin-top:26px"><div class="fld ${BC.seal ? 'filled' : ''}"><label>Bag/Seal No.</label><input id="in-bcseal" data-in="bcseal" data-auto="${H.bag}" autocomplete="off" value="${esc(BC.seal)}" placeholder="Bag/Seal No."><span class="sfx" data-a="scanBagNo">${ic('corners', 22, 1.8)}</span></div></div>` +
+    `<div class="flabel" style="margin-top:20px">Select Destination Bag Hub</div><div class="dd ${BC.dest ? '' : 'ph'}" data-a="dd" data-v="bdest"><span>${BC.dest || 'Select Destination Bag Hub'}</span><i class="cr"></i></div>`;
+  return { title: 'Create Bag', body, foot: `<button class="btn ${ok ? '' : 'dis'}" id="b-next" data-a="bagNext">Next</button>` };
+}
+function bagScan() {
+  const n = new Set(BS.rows.map(r => r.c.cn)).size, sealed = BS.sealed;
+  const list = BS.rows.length ? BS.rows.map(r => `<div class="brow ${S.flash === r.label ? 'flash' : ''}"><i class="gd"></i><div class="bx"><b>${r.label}</b><span>Pieces: 1 Weight: ${fmt(r.kg, 1)}</span></div>` +
+    `<div class="del ${sealed ? 'off' : ''}" data-a="bagDel" data-v="${r.label}">${ic('trash', 21, 1.6)}</div></div>`).join('') : `<div class="empty">No waybills scanned</div>`;
+  const body = `<div class="bsub">${BC.dest || EU.code}</div><div class="bcard"><b>${n}</b><span>Scanned Waybills</span></div>` + camHTML(BS, 'bag') + scanRow('bag', 'Enter Waybill No.', sealed) +
+    `<div class="bth"><span>Waybills</span><span>Pieces</span></div><div class="rows" id="rows">${list}</div>`;
+  return { title: 'Create Bag', bodyCls: 'flex', body, foot: `<button class="btn ${BS.rows.length && !sealed ? '' : 'dis'}" data-a="sealBag">Seal Bag</button>` };
+}
+function bagRec(id) {
+  const b = D.bags.find(x => x.id === id); if (!b) return null;
+  const st = id === 'GLSBAG046' ? 'created' : 'sealed';
+  const wb = id === H.bag && BS.sealed && BS.rows.length ? new Set(BS.rows.map(r => r.c.cn)).size : b.cns;
+  return { id, st, wb, t: BAGTIME[id] || '07:50 PM' };
+}
+function bagSearch() {
+  const r = SB.res && bagRec(SB.res), kv = (k, v) => `<div class="r"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  const det = r ? `<div class="bdl">Bag Details</div><div class="bdc ${S.flash === 'bsearch' ? 'flash' : ''}">` + kv('Search Bag', r.id) + `<span class="sealchip">${r.st}</span>` + kv('Waybills', r.wb) +
+    kv('Last updated time', '12 Jan, 2027 | ' + r.t) + kv('Origin Hub', AS.code + ' | ' + AS.name) + kv('Destination Bag Hub', EU.code + ' | ' + EU.name) + `</div>` : '';
+  return { title: 'Search Bag', bodyCls: 'flex', body: `<div class="bsub">${AS.code}</div><div style="height:10px;flex:none"></div>` + camHTML(SB, 'bsearch') + scanRow('bsearch', 'Enter Bag No.') + det };
+}
+function debagSelect() {
+  const body = `<div class="banner">${dotIc('info', 17)}Please fill in the details to de-bag</div>` +
+    `<div class="flabel" style="margin-top:18px">Bag/Seal No.</div><div class="dd ${DS.bag ? '' : 'ph'}" data-a="dd" data-v="dsbag"><span>${DS.bag || 'Bag/Seal No.'}</span><i class="cr"></i></div>`;
+  return { title: 'De-Bag', body, foot: `<button class="btn ${DS.bag ? '' : 'dis'}" data-a="debagNext">Next</button>` };
+}
+function dsList() {
+  const q = (DS.q || '').toUpperCase().replace(/\s/g, ''), l = EU_BAGS.filter(b => !q || b.includes(q));
+  return l.length ? l.map(b => `<div class="vrow" data-a="dsPick" data-v="${b}"><span>${b}</span><span></span></div>`).join('') : `<div class="empty">No bags found</div>`;
+}
+const SCREENS = {
+  'bag-menu': dashboard, 'bag-create': bagCreate, 'bag-scan': bagScan, 'bag-confirm': bagScan, 'bag-created': bagScan, 'bag-search': bagSearch, 'debag-select': debagSelect,
+  'dash-as': dashboard, 'mm-load-search': dashboard, 'dash-eu': dashboard,
+  'mm-trip': mmTrip, 'mm-load': loadingScreen, 'mm-frozen': loadingScreen,
+  'depart-trip': () => tripInfo('Trip Depart', 'Depart', 'openSeal', 'dash-as'), depart: () => tripInfo('Trip Depart', 'Depart', 'openSeal', 'dash-as'), departed: () => tripInfo('Trip Depart', 'Depart', 'noop', 'dash-as'),
+  'dock-out': dockOut, 'docked-out': dockOut, 'gate-out': gateOut, 'gated-out': gateOut,
+  'receive-trip': () => tripInfo('Trip Receive', 'Receive', 'openSeal', 'dash-eu'), receive: () => tripInfo('Trip Receive', 'Receive', 'openSeal', 'dash-eu'),
+  'receive-mismatch': () => tripInfo('Trip Receive', 'Receive', 'openSeal', 'dash-eu'), received: () => tripInfo('Trip Receive', 'Receive', 'noop', 'dash-eu'),
+  'unload-trip': unloadTrip, unload: unloadingScreen, unloaded: unloadingScreen, debag: debagScreen, debagged: debagScreen, sort: sortingScreen, sorted: sortingScreen
+};
+
+/* ---------------- sheets ---------------- */
+const VEH = {
+  AS: [[TRIP.vehicle, TRIP.id], ['34 GLS 709', 'IST_AS_HUB000311'], ['34 KDK 290', 'KADIKOY_AS_000019'], ['34 GLS 715', ''], ['34 UMR 233', 'UMRANIYE_AS_000022'], ['34 ATS 118', 'ATASEHIR_AS_000017'], ['34 GLS 718', ''], ['34 GLS 721', ''], ['34 GLS 726', '']],
+  EU: [[TRIP.vehicle, TRIP.id], ['34 GLS 709', 'IST_AS_HUB000311'], ['34 GLS 733', 'IST_EU_HUB000327'], ['34 SSL 412', 'SISLI_EU_000031'], ['34 GLS 740', ''], ['34 BSK 104', ''], ['34 GLS 744', '']]
+};
+function sealSheet() {
+  const p = S.sheet.p, m = p === 'depart' ? DP : R;
+  const out = H.odometerOut;
+  return `<div class="alertbar" id="sealalert" style="display:none">${errIc(17)}<div><b>Seal mismatch. Trip cannot be received.</b><br>Hub manager ${MGR} alerted at ${TIME['receive']}</div></div>` +
+    `<div class="fld ${m.seal ? 'filled' : ''}" id="f-seal"><label>Bag/Seal No.</label><input id="in-seal" data-in="seal" inputmode="numeric" autocomplete="off" value="${esc(m.seal)}" placeholder="Bag/Seal No."><span class="sfx" data-a="scanSeal" title="Scan seal">${ic('corners', 22, 1.8)}</span></div>` +
+    `<div class="hint" id="h-seal"></div>` +
+    `<div class="fld ${m.km ? 'filled' : ''}" id="f-km" style="margin-top:14px"><label>KM Reading</label><input id="in-km" data-in="km" inputmode="numeric" autocomplete="off" data-auto="${p === 'depart' ? out : H.odometerIn}" value="${esc(m.km)}" placeholder="KM Reading"></div>` +
+    `<div class="hint" id="h-km"></div>` +
+    `<button class="btn dis" id="b-seal" style="margin-top:14px" data-a="${p === 'depart' ? 'doDepart' : 'doReceive'}">${p === 'depart' ? 'Depart' : 'Receive'}</button>`;
+}
+function sheetHTML() {
+  const s = S.sheet; if (!s) return '';
+  let inner = '', x = true;
+  if (s.t === 'vsearch') {
+    const hub = hubOf(S.key);
+    inner = `<h3>Vehicle Search</h3><div class="tog"><div class="chip ${s.mode === 'veh' ? 'on' : ''}" data-a="vmode" data-v="veh">Vehicle No.</div><div class="chip ${s.mode === 'trip' ? 'on' : ''}" data-a="vmode" data-v="trip">Trip No.</div></div>`;
+    if (s.mode === 'trip') {
+      inner += `<div class="fld ${s.q ? 'filled' : ''}"><label>Enter Trip No.</label><input id="in-vq" data-in="vq" data-auto="${TRIP.id}" autocomplete="off" value="${esc(s.q || '')}" placeholder="Enter Trip No." data-enter="vsubmit"></div>` +
+        `<button class="btn ${s.q ? '' : 'dis'}" id="b-vs" style="margin-top:12px" data-a="vsubmit">Submit</button>`;
+    } else {
+      const q = (s.vq || '').toUpperCase().replace(/\s/g, '');
+      const list = VEH[hub].filter(([v, t]) => !q || v.replace(/\s/g, '').includes(q) || t.includes(q));
+      inner += `<div style="display:flex;align-items:center;gap:8px"><div class="fld ${s.vq ? 'filled' : ''}" style="flex:1"><label>Enter Vehicle No.</label><input id="in-vv" data-in="vv" autocomplete="off" value="${esc(s.vq || '')}" placeholder="Enter Vehicle No."></div><span style="color:#0b3e81;width:40px;display:flex;justify-content:center">${ic('corners', 22, 1.8)}</span></div>` +
+        `<div class="vlist" id="vlist">${list.map(([v, t]) => `<div class="vrow" data-a="vpick" data-v="${v}"><span>${v}</span><span>${t}</span></div>`).join('')}</div>`;
+    }
+  } else if (s.t === 'selhub') {
+    inner = `<h3>Select Hub</h3><div class="fld"><input placeholder="Search Hub"></div><div class="vlist"><div class="vrow" data-a="pickHub" style="margin-top:6px"><span>${TRIP.to}</span><span></span></div></div><div style="height:250px"></div>`;
+  } else if (s.t === 'seal') {
+    inner = sealSheet();
+  } else if (s.t === 'ok') {
+    inner = `<div class="okc">${okIc(26)}<div class="m">${s.msg}</div>` + s.btns.map(([t, a, v, c]) => `<button class="btn ${c || ''}" style="margin-top:${c ? 0 : 12}px" data-a="${a}" data-v="${v}">${t}</button>`).join('') + `</div>`;
+  } else if (s.t === 'err') {
+    inner = `<div class="okc">${errIc(28)}<div class="m">${s.msg}</div><button class="btn" data-a="close">Okay</button></div>`;
+  } else if (s.t === 'confirm') {
+    inner = `<h2>Please Confirm</h2><div class="msg">${s.msg}</div>${s.warn ? `<div class="warn">${dotIc('single', 17)}<div>${s.warn}</div></div>` : ''}<div class="yn"><button data-a="close">No</button><button data-a="yes">Yes</button></div>`;
+  } else if (s.t === 'pick') {
+    inner = `<h3>${s.title}</h3>${s.search ? `<div style="display:flex;align-items:center;gap:8px"><div class="fld" style="flex:1"><input placeholder="${s.search}"></div><span style="color:#0b3e81;width:40px;display:flex;justify-content:center">${ic('corners', 22, 1.8)}</span></div>` : ''}` +
+      `<div class="vlist">${s.items.map(([v, t]) => `<div class="vrow" data-a="pickItem" data-v="${v}"><span>${v}</span><span>${t || ''}</span></div>`).join('')}</div>`;
+  } else if (s.t === 'bagpick') {
+    inner = `<h3 style="margin-top:0">Bag</h3><div style="display:flex;align-items:center;gap:8px"><div class="fld ${DS.q ? 'filled' : ''}" style="flex:1"><label>Search</label>` +
+      `<input id="in-dsq" data-in="dsq" data-auto="${H.bag}" autocomplete="off" value="${esc(DS.q)}" placeholder="Search"></div><span class="scnx" data-a="scanDsq">${ic('corners', 22, 1.8)}</span></div>` +
+      `<div class="vlist" id="dslist" style="margin-top:12px">${dsList()}</div><div style="height:150px;flex:none"></div>`;
+  } else if (s.t === 'info') {
+    inner = s.html;
+  }
+  return `<div class="scrim" data-a="${s.t === 'ok' ? 'noop' : 'close'}"></div><div class="sheet"><div class="hd"></div>${x ? `<div class="x" data-a="close">${ic('close', 22, 2)}</div>` : ''}${inner}</div>`;
+}
+function bagInfo(lab) {
+  const it = ITEMS[lab];
+  if (it && it.kind === 'bag') {
+    const cns = lab === H.bag ? BAGCN.map(c => `<div><span>${c.cn}</span><span>${c.pieces} HU · ${c.kg} kg</span></div>`).join('') : '';
+    return `<h3>${lab}</h3><div class="bagkv">` + [['Bag Type', it.type], ['Origin Hub', AS.code], ['Destination Hub', EU.code], ['Waybills', it.cns], ['Weight', fmt(it.kg, 1) + ' kg'], ['Status', 'Loaded']]
+      .map(([k, v]) => `<div class="r"><span class="k">${k}</span><span>${v}</span></div>`).join('') + `</div>` + (cns ? `<div class="cnl">${cns}</div>` : '');
+  }
+  const base = lab.replace(/-\d{3}$/, ''); const c = ITEMS[base] || {}; const bc = BAGCN.find(b => b.cn === base) || {};
+  const pieces = c.pieces || bc.pieces || 1, kg = c.kg || bc.kg || 1;
+  return `<h3>${lab}</h3><div class="bagkv">` + [['Consignment No.', base], ['Pieces (HU)', pieces], ['Weight', kg + ' kg'], ['Destination', c.dest || bc.dest || 'BESIKTAS'], ['Service', 'EXPRESS']]
+    .map(([k, v]) => `<div class="r"><span class="k">${k}</span><span>${v}</span></div>`).join('') + `</div><div style="height:8px"></div>`;
+}
+
+/* ---------------- render ---------------- */
+const app = document.getElementById('app');
+function render() {
+  const prevRows = document.getElementById('rows');
+  if (prevRows && !S.resetScroll) S.scroll[S.lastKey] = prevRows.scrollTop;
+  const sc = SCREENS[S.key]();
+  const left = sc.menu ? `<div class="ib" data-a="menu">${ic('menu', 24, 1.8)}</div>` : `<div class="ib" data-a="back">${ic('back', 23, 1.9)}</div>`;
+  let h = `<div class="sb"><span>${S.key === 'bag-scan' && BS.rows.length ? BS.rows[0].c.t : TIME[S.key]}</span><span class="dot"></span><span class="r">${sbIcons}</span></div><div id="scr">` +
+    `<div class="ab">${left}<div class="t">${sc.title}</div>${sc.search ? `<div class="ib">${ic('search', 23, 1.9)}</div>` : ''}</div>` +
+    `<div class="body ${sc.bodyCls || ''}" id="body">${sc.body}</div>` + (sc.foot ? `<div class="foot ${sc.footCls || ''}">${sc.foot}</div>` : '') +
+    sheetHTML() + drawerHTML() + (S.toast ? `<div class="toast">${S.toast}</div>` : '') + `</div>`;
+  app.className = S.nosb ? 'nosb' : '';
+  app.innerHTML = h;
+  const rows = document.getElementById('rows');
+  if (rows) rows.scrollTop = S.resetScroll ? 0 : (S.lastKey === S.key ? (S.scroll[S.key] || 0) : 0);
+  S.resetScroll = false; S.lastKey = S.key;
+  if (S.keep) { const inp = document.getElementById('in-' + S.keep[0]); if (inp) inp.value = S.keep[1]; S.keep = null; }
+  if (S.sheet && S.sheet.t === 'seal') refreshSeal(false);
+}
+function drawerHTML() {
+  if (!S.drawer) return '';
+  const hub = hubOf(S.key), name = OP[hub];
+  const ini = name.split(' ').map(x => x[0]).join('').slice(0, 2);
+  return `<div class="zscrim" data-a="drawerClose"></div><div class="drw"><div class="top"><div class="av">${ini}</div><div class="nm">${name}</div><div class="rl">Hub Operator · ${D.hubs[hub].code}</div></div>` +
+    `<div class="it" data-a="drawerClose">${ic('home', 22)}Dashboard</div><div class="it" data-a="hubToggle">${ic('hub', 22)}Change Hub</div>` +
+    (S.hubOpen ? ['AS', 'EU'].map(k => `<div class="hb" data-a="switchHub" data-v="${k}"><span class="rad ${hub === k ? 'on' : ''}"></span>${D.hubs[k].code}</div>`).join('') : '') +
+    `<div class="it">${ic('lang', 22)}Language</div><div class="it">${ic('gear', 22)}Settings</div><div class="it">${ic('logout', 22)}Logout</div><div class="ver">GLS Hub Ops · v4.18.2</div></div>`;
+}
+
+/* seal / KM validation (targeted DOM update to keep focus) */
+function sealState() {
+  const p = S.sheet.p, m = p === 'depart' ? DP : R;
+  const seal = m.seal.trim(), km = +m.km;
+  let sealErr = '', kmErr = '', ok;
+  if (p === 'depart') { ok = seal.length > 0 && km > 0; }
+  else {
+    if (seal && seal.length >= H.seal.length && seal !== H.seal) sealErr = 'Seal number does not match the seal recorded at departure';
+    if (m.km && km < H.odometerOut) kmErr = 'KM reading is less than departure reading (' + H.odometerOut + ')';
+    ok = seal === H.seal && m.km && km >= H.odometerOut;
+  }
+  return { sealErr, kmErr, ok, m, p };
+}
+function refreshSeal(fromInput) {
+  const st = sealState(); const $ = id => document.getElementById(id); if (!$('f-seal')) return;
+  $('f-seal').classList.toggle('filled', !!st.m.seal); $('f-km').classList.toggle('filled', !!st.m.km);
+  $('f-seal').classList.toggle('err', !!st.sealErr); $('h-seal').textContent = st.sealErr;
+  $('f-km').classList.toggle('err', !!st.kmErr); $('h-km').textContent = st.kmErr;
+  $('sealalert').style.display = st.sealErr ? 'flex' : 'none';
+  $('b-seal').classList.toggle('dis', !st.ok);
+  if (st.sealErr && !R.alertFired) { R.alertFired = true; post('hub.sealMismatch'); }
+  if (st.sealErr && fromInput && S.key === 'receive') { R.alerted = true; }
+}
+
+/* typing helper (presenter-friendly: tapping an empty field types the expected value) */
+function typeInto(el, val, done) {
+  if (!el) return; let i = 0; el.focus();
+  (function step() { el.value = val.slice(0, ++i); el.dispatchEvent(new Event('input', { bubbles: true })); if (i < val.length) setTimeout(step, 38); else if (done) done(); })();
+}
+
+/* ---------------- scanning ---------------- */
+function camScan(ctx, m, nextVal, apply) {
+  if (busy) return; busy = true;
+  const wasOpen = m.cam; if (!wasOpen) { m.cam = true; render(); }
+  setTimeout(() => {
+    const val = nextVal();
+    const cam = document.getElementById('cam');
+    if (val == null) { busy = false; return; }
+    if (cam) cam.classList.add('hit');
+    const inp = document.getElementById('in-' + ctx); if (inp) inp.value = val;
+    setTimeout(() => { busy = false; apply(val); }, 420);
+  }, wasOpen ? 380 : 800);
+}
+function loadApply(val) {
+  const q = QUEUE.find(x => (x.unknown || lbl(x.it, x.pc)) === val);
+  const already = L.rows.find(r => r.label === val);
+  if (already) { const inp = document.getElementById('in-load'); if (inp) inp.value = ''; toast(val + ' already scanned'); return; }
+  if (!q || q.unknown) { S.sheet = { t: 'err', msg: 'Consignment not found' }; S.keep = ['load', val]; render(); return; }
+  L.rows.unshift(mkRow(q)); L.qi = Math.max(L.qi, QUEUE.indexOf(q) + 1); S.flash = val; S.resetScroll = true; render();
+}
+const SCAN = {
+  bag() {
+    if (BS.sealed) return;
+    camScan('bag', BS, () => {
+      const t = BTOK.find(x => x.bad ? !BS.badShown : !BS.rows.some(r => r.label === x.label));
+      if (!t) { toast('All waybills for this bag scanned'); return null; }
+      if (t.bad) { BS.badShown = true; return t.bad; }
+      return t.label;
+    }, bagApply);
+  },
+  bsearch() { camScan('bsearch', SB, () => H.bag, v => { SB.cam = false; searchBag(v); }); },
+  load() {
+    if (L.frozen) return;
+    camScan('load', L, () => { const q = QUEUE[L.qi]; if (!q) return lbl(C49); if (q.unknown) L.qi++; return q.unknown || lbl(q.it, q.pc); }, loadApply);
+  },
+  unload() {
+    if (U.done) return;
+    const all = unloadOrder();
+    camScan('unload', U, () => { const n = all.find(x => !U.scanned.includes(x)); if (!n) { toast('All waybills scanned'); return null; } return n; },
+      v => { U.scanned.push(v); S.flash = v; S.resetScroll = true; render(); });
+  },
+  debag() {
+    if (DB.done) return;
+    if (!DB.open) { camScan('debag', DB, () => H.bag, () => { DB.open = true; S.flash = null; render(); }); return; }
+    camScan('debag', DB, () => { const n = debagOrder().find(x => !DB.scanned.includes(x)); if (!n) { toast('All waybills scanned'); return null; } return n; },
+      v => { DB.scanned.push(v); S.flash = v; S.resetScroll = true; render(); });
+  },
+  sort() {
+    const seq = [H.cn].concat(BAGCN.filter(c => !c.hero).map(c => c.cn));
+    camScan('sort', SRT, () => seq[SRT.n % seq.length], v => { SRT.n++; SRT.cam = false; showSort(v); });
+  }
+};
+function showSort(v) {
+  SRT.cn = v; S.flash = 'sort';
+  if (v === H.cn && !SRT.fired) { SRT.fired = true; post('hub.sorted'); go('sorted'); S.flash = 'sort'; return; }
+  render();
+}
+function bagApply(val) {
+  const inp = document.getElementById('in-bag');
+  if (val === WRONGCN) { S.sheet = { t: 'err', msg: `<b>${WRONGCN}</b> cannot be added to the bag. Destination KADIKOY does not match bag destination ${BC.dest || EU.code}` }; S.keep = ['bag', val]; render(); return; }
+  const t = BTOK.find(x => !x.bad && x.label === val);
+  if (!t) {
+    const c = BAGLIST.find(x => x.cn === val);
+    if (c && c.pieces > 1) { if (inp) inp.value = ''; toast(`Scan each piece: ${val}-001 … -${String(c.pieces).padStart(3, '0')}`); return; }
+    S.sheet = { t: 'err', msg: 'Consignment not found' }; S.keep = ['bag', val]; render(); return;
+  }
+  if (BS.rows.some(r => r.label === val)) { if (inp) inp.value = ''; toast(val + ' already scanned'); return; }
+  BS.rows.unshift(t); S.flash = val; S.resetScroll = true; render();
+}
+function searchBag(v) {
+  if (bagRec(v)) { SB.res = v; S.flash = 'bsearch'; render(); } else { S.sheet = { t: 'err', msg: 'Bag not found' }; render(); }
+}
+function plus(ctx) {
+  const inp = document.getElementById('in-' + ctx); const v = (inp && inp.value || '').trim().toUpperCase(); if (!v) return;
+  if (ctx === 'load') loadApply(v);
+  else if (ctx === 'bag') { if (!BS.sealed) bagApply(v); }
+  else if (ctx === 'bsearch') { SB.cam = false; searchBag(v); }
+  else if (ctx === 'unload') { if (U.scanned.includes(v)) toast(v + ' already scanned'); else if (unloadOrder().includes(v)) { U.scanned.push(v); S.flash = v; S.resetScroll = true; render(); } else { S.sheet = { t: 'err', msg: 'Consignment not found' }; render(); } }
+  else if (ctx === 'debag') {
+    if (!DB.open) { if (v === H.bag) { DB.open = true; render(); } else { S.sheet = { t: 'err', msg: 'Bag not found' }; render(); } return; }
+    if (DB.scanned.includes(v)) toast(v + ' already scanned'); else if (debagOrder().includes(v)) { DB.scanned.push(v); S.flash = v; S.resetScroll = true; render(); } else { S.sheet = { t: 'err', msg: 'Consignment not found' }; render(); }
+  } else if (ctx === 'sort') { const base = v.replace(/-\d{3}$/, ''); if (sortInfo(base)) showSort(base); else { S.sheet = { t: 'err', msg: 'Consignment not found' }; render(); } }
+}
+
+/* ---------------- actions ---------------- */
+const hubDash = () => hubOf(S.key) === 'AS' ? 'dash-as' : 'dash-eu';
+const ACT = {
+  noop() { },
+  grp(v) { const g = GROUPS.find(x => x[0] === v); if (!g[2]) { if (v === 'Sorting') go('sort'); return; } S.exp = S.exp === v ? null : v; render(); },
+  sub(v) {
+    const hub = hubOf(S.key);
+    if (v === 'Middle Mile Loading') { if (hub === 'AS') go('mm-load-search'); else { S.sheet = { t: 'vsearch', p: 'load', mode: 'trip', q: '' }; render(); } }
+    else if (v === 'Depart') { S.sheet = { t: 'vsearch', p: 'depart', mode: 'veh' }; render(); }
+    else if (v === 'Receive') { S.sheet = { t: 'vsearch', p: 'receive', mode: 'veh' }; render(); }
+    else if (v === 'Middle Mile Unloading') { S.sheet = { t: 'vsearch', p: 'unload', mode: 'veh' }; render(); }
+    else if (v === 'Dock Outscan') go('dock-out');
+    else if (v === 'Gate Out') go('gate-out');
+    else if (v === 'Debag') go('debag');
+    else if (v === 'Create Bag') { if (hub === 'AS') { BC = { seal: '', dest: '' }; go('bag-create'); } else { S.sheet = { t: 'err', msg: `No bag series configured for ${EU.code}` }; render(); } }
+    else if (v === 'Search Bag') { if (hub === 'AS') { SB = { res: null, cam: false }; go('bag-search'); } else { S.sheet = { t: 'err', msg: `Search Bag is not enabled for ${EU.code}` }; render(); } }
+    else if (v === 'De-Bag') { if (hub === 'EU') { DS = { q: '', bag: '' }; go('debag-select'); } else { S.sheet = { t: 'err', msg: `No inbound bags to de-bag at ${AS.code}` }; render(); } }
+  },
+  vmode(v) { S.sheet.mode = v; render(); },
+  vpick(v) { if (v !== TRIP.vehicle) { S.sheet = { t: 'err', msg: `No eligible trip found for vehicle ${v}` }; render(); return; } proceed(S.sheet.p); },
+  vsubmit() { const q = (S.sheet.q || '').trim().toUpperCase(); if (q === TRIP.id) proceed(S.sheet.p); else { S.sheet = { t: 'err', msg: 'Trip not found' }; render(); } },
+  startLoading() { S.sheet = { t: 'selhub' }; render(); },
+  pickHub() { go('mm-load'); },
+  scan(ctx) { SCAN[ctx](); },
+  plus(ctx) { plus(ctx); },
+  camx(ctx) { ({ load: L, unload: U, debag: DB, sort: SRT, bag: BS, bsearch: SB })[ctx].cam = false; render(); },
+  scanBagNo() {
+    const el = document.getElementById('in-bcseal'); if (!el) return;
+    el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); el._typing = true; typeInto(el, H.bag, () => { el._typing = false; el.blur(); });
+  },
+  bagNext() {
+    if (!(BC.seal.trim() && BC.dest)) return;
+    BS = { rows: [], cam: false, sealed: false, badShown: false };
+    post('bag.created'); go('bag-scan');
+  },
+  bagDel(v) { if (BS.sealed) return; BS.rows = BS.rows.filter(r => r.label !== v); render(); },
+  sealBag() { if (!BS.rows.length || BS.sealed) return; BS.cam = false; go('bag-confirm'); },
+  scanDsq() {
+    const el = document.getElementById('in-dsq'); if (!el) return;
+    el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); el._typing = true; typeInto(el, H.bag, () => { el._typing = false; });
+  },
+  dsPick(v) { DS.bag = v; S.sheet = null; render(); },
+  debagNext() {
+    if (!DS.bag) return;
+    if (DS.bag !== H.bag) { S.sheet = { t: 'err', msg: `Bag ${DS.bag} is not unloaded at ${EU.code} yet` }; render(); return; }
+    DB = { open: true, scanned: [], cam: false, filter: 'all', done: false };
+    post('hub.bagSelected'); go('debag');
+  },
+  filter(v) { const [ctx, f] = v.split(':'); ({ load: L, unload: U, debag: DB })[ctx].filter = f; render(); },
+  freeze() {
+    const partial = []; const seen = {};
+    L.rows.forEach(r => { if (rowStatus(r) === 'partial' && !seen[r.it.id]) { seen[r.it.id] = 1; partial.push(r.it); } });
+    const pend = EXPECTED_HU - L.rows.length - partial.reduce((a, it) => a + it.pieces - L.rows.filter(r => r.it === it).length, 0);
+    const w = [];
+    if (partial.length) w.push(partial.map(it => `${it.id}: ${L.rows.filter(r => r.it === it).length}/${it.pieces} HU scanned`).join('<br>'));
+    if (pend > 0) w.push(`${pend} planned item${pend > 1 ? 's' : ''} not scanned`);
+    S.sheet = { t: 'confirm', msg: 'Are you sure you want to freeze the trip?', warn: w.join('<br>'), yes() { L.frozen = true; L.cam = false; post('hub.frozen'); go('mm-frozen'); } };
+    render();
+  },
+  yes() { S.sheet.yes(); },
+  close() { const no = S.sheet && S.sheet.no; S.sheet = null; if (no) { no(); return; } render(); const inp = document.getElementById('in-load'); if (inp) inp.value = ''; },
+  go(v) { go(v); },
+  goDash(v) { go(hubDash(), { exp: v || null }); },
+  openSeal() { go(S.key === 'depart-trip' || S.key === 'depart' ? 'depart' : 'receive'); },
+  scanSeal() {
+    const el = document.getElementById('in-seal'); if (!el) return;
+    el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true }));
+    typeInto(el, H.seal, () => { const km = document.getElementById('in-km'); if (km && !km.value) km.focus(); });
+  },
+  doDepart() { if (!sealState().ok) return; post('hub.departed'); go('departed'); },
+  doReceive() { if (!sealState().ok) return; post('hub.received'); go('received'); },
+  dd(v) {
+    const hub = hubOf(S.key);
+    if (v === 'dveh' || v === 'gveh') S.sheet = { t: 'pick', f: v, title: 'Select Vehicle', search: 'Search Vehicle', items: VEH[hub].map(([a, b]) => [a, b]) };
+    if (v === 'dock') S.sheet = { t: 'pick', f: v, title: 'Select Dock', items: AS.docks.map(d => [d, d === TRIP.dock ? TRIP.vehicle : '']) };
+    if (v === 'gate') S.sheet = { t: 'pick', f: v, title: 'Select Gate', items: AS.gates.map(g => [g, '']) };
+    if (v === 'bdest') S.sheet = { t: 'pick', f: v, title: 'Select Destination Bag Hub', search: 'Search Hub', items: BAGHUBS };
+    if (v === 'dsbag') S.sheet = { t: 'bagpick' };
+    render();
+  },
+  pickItem(v) {
+    const f = S.sheet.f;
+    if (f === 'dveh') { DO.veh = v; if (v === TRIP.vehicle) DO.dock = TRIP.dock; }
+    if (f === 'bdest') BC.dest = v;
+    if (f === 'gveh') GO.veh = v; if (f === 'dock') DO.dock = v; if (f === 'gate') GO.gate = v;
+    S.sheet = null; render();
+  },
+  doDockOut() { post('hub.dockedOut'); go('docked-out'); },
+  doGateOut() { post('hub.gatedOut'); go('gated-out'); },
+  unloadBtn() {
+    const n = unloadOrder().length, k = U.scanned.length;
+    S.sheet = { t: 'confirm', msg: 'Are you sure want to complete scanning?', warn: k < n ? `${n - k} of ${n} waybills not scanned` : '', yes() { U.done = true; U.cam = false; post('hub.unloaded'); go('unloaded'); } };
+    render();
+  },
+  debagBtn() {
+    const n = debagOrder().length, k = DB.scanned.length;
+    S.sheet = { t: 'confirm', msg: 'Are you sure want to complete debagging?', warn: k < n ? `${n - k} of ${n} HUs not scanned` : '', yes() { DB.done = true; DB.cam = false; post('hub.debagged'); go('debagged'); } };
+    render();
+  },
+  rowmenu(v) { S.sheet = { t: 'info', html: bagInfo(v) }; render(); },
+  menu() { S.drawer = true; render(); },
+  drawerClose() { S.drawer = false; render(); },
+  hubToggle() { S.hubOpen = !S.hubOpen; render(); },
+  switchHub(v) { go(v === 'AS' ? 'dash-as' : 'dash-eu'); },
+  back() {
+    const k = S.key;
+    if (S.sheet) { ACT.close(); return; }
+    if (k === 'bag-scan' && BS.rows.length && !BS.sealed) {
+      S.sheet = { t: 'confirm', msg: 'Are you sure you want to go back? All your progress would be lost', yes() { go('bag-menu'); } }; render(); return;
+    }
+    if (k.indexOf('bag-') === 0) { go('bag-menu'); return; }
+    if (k === 'debag-select') { go('dash-eu', { exp: 'Bags' }); return; }
+    if (k === 'mm-load' || (k === 'unload' && U.scanned.length)) {
+      S.sheet = { t: 'confirm', msg: 'Are you sure you want to go back? All your progress would be lost', yes() { go(hubDash()); } }; render(); return;
+    }
+    go(hubDash());
+  }
+};
+function proceed(p) {
+  if (p === 'load') { if (hubOf(S.key) === 'AS') go('mm-trip'); else { S.sheet = { t: 'err', msg: 'Trip not found' }; render(); } }
+  else if (p === 'depart') { if (hubOf(S.key) === 'AS') go('depart-trip'); else { S.sheet = { t: 'err', msg: 'No trip to depart for this vehicle' }; render(); } }
+  else if (p === 'receive') { if (hubOf(S.key) === 'EU') go('receive-trip'); else { S.sheet = { t: 'err', msg: `Trip ${TRIP.id} is not inbound to ${AS.code}` }; render(); } }
+  else if (p === 'unload') { if (hubOf(S.key) === 'EU') go('unload-trip'); else { S.sheet = { t: 'err', msg: 'No trip to unload for this vehicle' }; render(); } }
+}
+
+/* ---------------- DOM events ---------------- */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const f = ACT[el.dataset.a]; if (f) f(el.dataset.v, el, e);
+});
+document.addEventListener('input', e => {
+  const el = e.target, k = el.dataset.in; if (!k) return;
+  const v = el.value;
+  if (k === 'seal' || k === 'km') { const m = S.sheet && S.sheet.p === 'depart' ? DP : R; m[k] = v; refreshSeal(true); return; }
+  if (k === 'vq') { S.sheet.q = v; el.parentNode.classList.toggle('filled', !!v); const b = document.getElementById('b-vs'); if (b) b.classList.toggle('dis', !v); return; }
+  if (k === 'vv') {
+    S.sheet.vq = v; el.parentNode.classList.toggle('filled', !!v);
+    const q = v.toUpperCase().replace(/\s/g, ''); const list = VEH[hubOf(S.key)].filter(([a, t]) => !q || a.replace(/\s/g, '').includes(q) || t.includes(q));
+    document.getElementById('vlist').innerHTML = list.map(([a, t]) => `<div class="vrow" data-a="vpick" data-v="${a}"><span>${a}</span><span>${t}</span></div>`).join(''); return;
+  }
+  if (k === 'bcseal') { BC.seal = v; el.parentNode.classList.toggle('filled', !!v); const b = document.getElementById('b-next'); if (b) b.classList.toggle('dis', !(v.trim() && BC.dest)); return; }
+  if (k === 'dsq') { DS.q = v; el.parentNode.classList.toggle('filled', !!v); const l = document.getElementById('dslist'); if (l) l.innerHTML = dsList(); return; }
+  if (k === 'net') DO.net = v; if (k === 'dcmt') DO.cmt = v; if (k === 'gcmt') GO.cmt = v;
+  el.parentNode.classList.toggle('filled', !!v);
+});
+document.addEventListener('focusin', e => {
+  const el = e.target; if (el.tagName !== 'INPUT' || !el.dataset.auto || el.value || el._typing) return;
+  el._typing = true; setTimeout(() => typeInto(el, el.dataset.auto, () => { el._typing = false; }), 120);
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return; const el = e.target; if (!el.dataset || !el.dataset.enter) return;
+  if (el.dataset.enter === 'plus') plus(el.dataset.v); else if (ACT[el.dataset.enter]) ACT[el.dataset.enter]();
+});
+window.addEventListener('hashchange', onHash);
+onHash();
+})();
+</script>
+</body>
+</html>

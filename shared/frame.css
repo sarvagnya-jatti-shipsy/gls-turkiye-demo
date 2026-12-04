@@ -1,0 +1,57 @@
+/* GLS Türkiye demo: shared tokens + device frames (used by index.html).
+   Screens may link this file for the tokens; they don't have to. */
+:root {
+  --gls-navy: #061ab1;
+  --gls-navy-deep: #0a1460;
+  --gls-yellow: #ffd100;
+  --shipsy-blue: #1565d8;
+  --portal-bar: #0d1b3e;
+  --portal-page: #f4f4f2;
+  --ok: #1f9d55;
+  --warn: #e8a317;
+  --bad: #d64545;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* ---------- browser window (web screens, native 1440×860 + 34px bar) ---------- */
+.device-web {
+  width: 1440px; height: 894px;
+  border-radius: 12px; overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 80px rgba(0,0,0,.55), 0 8px 24px rgba(0,0,0,.35);
+}
+.device-web .win-bar {
+  height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 14px;
+  background: linear-gradient(#eceef2, #e2e5ea); border-bottom: 1px solid #cfd3da;
+  font: 500 13px var(--font-ui); color: #5a6270; position: relative;
+}
+.device-web .win-bar i { width: 12px; height: 12px; border-radius: 50%; background: #d3d6dc; display: block; }
+.device-web .win-bar i:nth-child(1) { background: #ff5f57; }
+.device-web .win-bar i:nth-child(2) { background: #febc2e; }
+.device-web .win-bar i:nth-child(3) { background: #28c840; }
+.device-web .win-title { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; letter-spacing: .01em; }
+.device-web .win-body { position: relative; width: 1440px; height: 860px; background: var(--portal-page); }
+.device-web iframe { width: 1440px; height: 860px; border: 0; display: block; background: var(--portal-page); }
+
+/* ---------- phone (native 380×800 screen, 12px bezel) ---------- */
+.device-phone {
+  width: 404px; height: 824px; padding: 12px; border-radius: 58px; position: relative;
+  background: linear-gradient(145deg, #2b2e35, #101115 55%, #24262c);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255,255,255,.14),
+    inset 0 0 0 4px #07080a,
+    0 30px 80px rgba(0,0,0,.6), 0 8px 24px rgba(0,0,0,.4);
+}
+.device-phone::before, .device-phone::after { /* side buttons */
+  content: ""; position: absolute; width: 4px; border-radius: 2px; background: #1c1e23;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.device-phone::before { left: -3px; top: 150px; height: 64px; }
+.device-phone::after { right: -3px; top: 190px; height: 96px; }
+.device-phone .phone-screen {
+  width: 380px; height: 800px; border-radius: 46px; overflow: hidden; position: relative; background: #fff;
+  /* keeps rounded clipping on the iframe in Chromium */
+  isolation: isolate; transform: translateZ(0);
+}
+.device-phone iframe { width: 380px; height: 800px; border: 0; display: block; background: #fff; }

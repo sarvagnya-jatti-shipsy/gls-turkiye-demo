@@ -1,0 +1,626 @@
+<!doctype html>
+<!--
+  GLS Türkiye demo · web/consignments.html
+  Shipsy Consignments Dashboard + Consignment Details (copy of the real ops portal layout).
+
+  STATES (#s=<key>, optional &upto=N = index into DEMO.heroTimeline, limits what has happened so far)
+    list-kdk    Kadıköy branch scope. Hero GLSTR10421 row "Pickup Awaited" (highlighted). Chapter 2.
+    list-ashub  Asia hub (IST_AS_HUB) scope. Hero "Bagged"; Inscan at Hub / Bagged tabs filled. Chapter 5.
+    list-euhub  Europe hub (IST_EU_HUB) hub-manager scope. Hero "De-bagged"; every tab has a count. Chapter 8.
+    list-bsk    Beşiktaş branch scope. Hero "Out For Delivery" on BESIKTAS000087. Chapter 9/10.
+    detail      Hero Consignment Details tab (header status follows &upto=, default = full history).
+    tracking    Hero CN Tracking tab (rows = heroTimeline[0..upto], newest first). Chapter 11.
+
+  Extra hash params: &tab=<status tab id> (list), &cn=<CN> (detail of another CN), &from=<list state> (back arrow target).
+  EVENTS: none (no postMessage needed by the shell).
+-->
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consignments Dashboard</title>
+<style>
+:root{
+  --nav:#0e1a3c; --nav-2:#1b2a52; --nav-line:rgba(255,255,255,.16); --nav-ink:#e8ecf7; --nav-ink-2:#aab3cc;
+  --bg:#f4f4f2; --panel:#fff; --line:#e6e8ec; --line-2:#d9dde4; --th:#f3f6fa;
+  --ink:#1f1f1f; --ink-2:#3d3d3d; --ink-3:#6b7080; --ink-4:#a0a4ae;
+  --blue:#1565d8; --blue-2:#0f52b8; --blue-weak:#eef5ff; --blue-line:#7eaaf0;
+  --green:#22a447; --orange:#e8890c; --red:#e0362c; --grey-pill:#8d8f95;
+  --sun:#ffd100; --hero:#fffbe8;
+  --font:"Open Sans","Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:var(--font);font-size:13px;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;min-width:1240px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--blue);text-decoration:none}
+svg{flex:none}
+
+/* ---------- top bar ---------- */
+.topbar{height:54px;background:var(--nav);color:#fff;display:flex;align-items:center;gap:10px;padding:0 14px 0 12px;position:sticky;top:0;z-index:20}
+.gls-chip{background:var(--sun);color:#0a1c6b;font-weight:800;font-size:12.5px;letter-spacing:.02em;border-radius:4px;padding:3px 6px;line-height:1.1;flex:none}
+.hamb{background:none;border:0;color:#fff;padding:4px;display:grid;place-items:center}
+.tb-title{font-size:15.5px;font-weight:500;white-space:nowrap;margin-right:auto;padding-left:2px}
+.tb-grp{display:flex;align-items:stretch;height:34px;border-radius:2px;overflow:hidden;flex:none}
+.tb-grp>*{display:flex;align-items:center;gap:8px;padding:0 11px;font-size:12.5px;white-space:nowrap;border:0;color:#fff}
+.tb-dd{background:var(--nav-2)}
+.tb-dd svg{opacity:.75}
+.tb-in{background:#24345e;min-width:0}
+.tb-in input{background:transparent;border:0;outline:0;color:#fff;width:150px;font-size:12.5px}
+.tb-in input::placeholder{color:#a9b3cd}
+.tb-hub{background:#24345e;max-width:250px;cursor:pointer}
+.tb-hub .k{background:var(--nav-2);align-self:stretch;display:flex;align-items:center;padding:0 10px;margin-left:-11px}
+.tb-hub .v{overflow:hidden;text-overflow:ellipsis;max-width:170px}
+.tb-date{background:#24345e;gap:12px}
+.tb-date u{text-decoration:none;border-bottom:1px solid transparent;padding:2px 0}
+.tb-ic{display:flex;align-items:center;gap:12px;margin-left:4px;flex:none}
+.tb-ic .bell{position:relative;display:grid}
+.tb-ic .bell b{position:absolute;top:-8px;right:-9px;background:var(--blue);color:#fff;font-size:10px;font-weight:600;border-radius:9px;min-width:17px;height:17px;display:grid;place-items:center;padding:0 4px;border:1.5px solid var(--nav)}
+.ava{width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600}
+.hub-menu{position:absolute;top:50px;background:#fff;color:var(--ink);border-radius:4px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:4px 0;min-width:280px;z-index:40}
+.hub-menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 14px;font-size:13px}
+.hub-menu button:hover{background:#f2f6fd}
+.hub-menu button.on{background:#e8f1ff;font-weight:600}
+.hub-menu small{color:var(--ink-3);margin-left:6px}
+
+/* ---------- KPI strip ---------- */
+.kpis{display:flex;background:#fff;border-bottom:1px solid var(--line);height:48px}
+.kpi{flex:1 1 0;min-width:0;padding:6px 12px 0;border-right:1px solid var(--line);overflow:hidden}
+.kpi b{display:block;font-size:16px;font-weight:700;line-height:1.2}
+.kpi span{display:block;font-size:9px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi-x{flex:none;width:44px;display:grid;place-items:center}
+.kpi-x i{width:22px;height:22px;border:1px solid var(--ink-2);border-radius:4px;display:grid;place-items:center}
+
+/* ---------- status tabs ---------- */
+.stabs{display:flex;gap:2px;background:#fff;margin:12px 8px 0;padding:0 8px;border-bottom:1px solid var(--line);overflow:hidden}
+.stab{background:none;border:0;padding:12px 13px 10px;display:flex;align-items:center;gap:8px;white-space:nowrap;color:var(--ink-2);font-size:13px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.stab .pill{background:var(--grey-pill);color:#fff;font-size:10.5px;font-weight:600;border-radius:10px;min-width:20px;height:18px;display:inline-grid;place-items:center;padding:0 6px}
+.stab.on{color:var(--blue);border-bottom-color:var(--blue)}
+.stab.on .pill{background:var(--blue)}
+.stab:hover{color:var(--blue)}
+
+/* ---------- filters + actions ---------- */
+.panel{background:#fff;margin:0 8px}
+.filters{display:flex;align-items:center;gap:22px;padding:11px 14px;border-bottom:1px solid var(--line-2)}
+.filters label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-2)}
+.filters input{border:1px solid var(--line-2);border-radius:2px;height:26px;padding:0 7px;font-size:11.5px;width:130px;outline:0}
+.filters input:focus{border-color:var(--blue)}
+.fdd{background:none;border:0;display:flex;align-items:center;gap:8px;font-size:12.5px;padding:0}
+.fmore{color:var(--blue)}
+.freset{color:var(--red);background:none;border:0;font-size:12.5px;padding:0}
+.acts{display:flex;align-items:center;gap:7px;padding:9px 14px 9px 10px}
+.acts .lbl{display:flex;align-items:center;gap:5px;font-size:12.5px;margin-right:4px}
+.ob{background:var(--blue-weak);border:1px solid var(--blue-line);color:var(--blue);border-radius:3px;height:28px;padding:0 12px;font-size:12px;white-space:nowrap}
+.ob:hover{background:#dfeaff}
+.ob.icon{width:30px;padding:0;display:grid;place-items:center}
+.pager{display:flex;align-items:center;gap:6px;margin-left:auto;color:var(--ink-4);font-size:12px}
+.pager .cur{color:var(--blue);padding:0 4px}
+.pp{border:1px solid var(--line-2);border-radius:3px;height:28px;display:flex;align-items:center;gap:22px;padding:0 9px;color:var(--ink-2);font-size:12px;margin-left:8px;background:#fff}
+.sq{border:1px solid var(--blue-line);border-radius:3px;height:28px;width:30px;display:grid;place-items:center;color:var(--blue);background:#fff}
+.cv{border:1px solid var(--blue-line);border-radius:3px;height:28px;padding:0 12px;display:flex;align-items:center;gap:9px;color:var(--blue);background:var(--blue-weak);font-size:12px;white-space:nowrap}
+.gear{color:var(--blue);display:grid;place-items:center;margin-left:4px;background:none;border:0}
+
+/* ---------- table ---------- */
+.twrap{margin:0 8px 16px;background:#fff;overflow:hidden}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th{background:var(--th);font-size:12px;font-weight:600;text-align:left;padding:0 10px;height:34px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid #e9edf2}
+th:last-child{border-right:0}
+td{font-size:12px;padding:0 10px;height:33px;border-bottom:1px solid #eef0f3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
+tr.r:hover td{background:#f7f9fc}
+tr.hero td{background:var(--hero)}
+tr.hero td:first-child{box-shadow:inset 3px 0 0 var(--sun)}
+tr.hero:hover td{background:#fff6d1}
+.cb{width:14px;height:14px;border:1px solid #c5c9d2;border-radius:2px;display:inline-block;vertical-align:middle;background:#fff;cursor:pointer;position:relative}
+.cb.on{background:var(--blue);border-color:var(--blue)}
+.cb.on::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.cn-link{color:var(--blue);cursor:pointer}
+.cn-link:hover{text-decoration:underline}
+.info-i{display:inline-grid;place-items:center;width:13px;height:13px;border:1.2px solid var(--blue);color:var(--blue);border-radius:50%;font-size:9px;font-weight:700;margin-left:6px;vertical-align:-1px;font-style:normal}
+.kebab{background:none;border:0;padding:2px 6px;color:var(--ink-2);font-weight:700;letter-spacing:-1px}
+.empty-t{padding:46px 0;text-align:center;color:var(--ink-4);font-size:12.5px}
+.empty-t svg{display:block;margin:0 auto 8px}
+
+/* ---------- detail ---------- */
+.dv-h{display:flex;align-items:center;gap:10px;padding:14px 16px 6px}
+.dv-h .back{background:none;border:0;padding:2px;display:grid}
+.dv-h h2{font-size:14.5px;font-weight:600;margin:0;flex:1}
+.pb{background:var(--blue);color:#fff;border:0;border-radius:3px;height:32px;padding:0 16px;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:8px}
+.pb:hover{background:var(--blue-2)}
+.amenu{position:absolute;right:16px;top:44px;background:#fff;border-radius:4px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:4px 0;min-width:200px;z-index:30}
+.amenu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 14px;font-size:12.5px}
+.amenu button:hover{background:#f2f6fd}
+.hcard{margin:4px 10px 0;background:#fff;border-radius:4px;box-shadow:0 1px 6px rgba(0,0,0,.14);display:flex;gap:0;padding:14px 18px 16px;overflow:hidden}
+.hf{padding-right:22px;min-width:0}
+.hf small{display:block;font-size:10px;color:var(--ink-3);white-space:nowrap;margin-bottom:2px}
+.hf b{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.sdot{width:10px;height:10px;border-radius:50%;background:var(--green);display:inline-block}
+.sdot.o{background:var(--orange)}.sdot.r{background:var(--red)}
+.dtabs{display:flex;margin:14px 10px 0;background:#fff;padding:0 6px;border-bottom:1px solid var(--line)}
+.dtab{background:none;border:0;padding:11px 16px 10px;font-size:12.5px;color:var(--ink-2);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.dtab.on{color:var(--blue);border-bottom-color:var(--blue);font-weight:600}
+.dbody{padding:10px 10px 30px}
+.sbar{display:flex;justify-content:flex-end;align-items:center;gap:12px;padding:4px 6px 8px}
+.sec{background:#fff;margin-bottom:10px}
+.sec-h{background:#f6f7f9;padding:12px 18px;font-size:13.5px;font-weight:600;color:var(--ink)}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 24px;padding:6px 18px 10px}
+.fv{padding:7px 0 6px}
+.fv small{display:block;font-size:10.5px;color:var(--ink-3);margin-bottom:2px}
+.fv b{display:block;font-size:12.5px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fv b.wrap{white-space:normal}
+.fv .unmask{color:var(--blue);font-weight:600}
+.dt td{height:34px}
+.dt td.n{color:var(--ink-3)}
+.na{color:var(--ink-4)}
+.ev-tbl td{vertical-align:middle;height:58px}
+.thumbs{display:flex;gap:8px}
+.thumb{width:62px;height:46px;border:1px solid var(--line-2);border-radius:3px;overflow:hidden;cursor:zoom-in;background:#fff;display:block;padding:0}
+.thumb svg{width:100%;height:100%;display:block}
+.pod{display:grid;grid-template-columns:260px 260px minmax(0,1fr);gap:18px;padding:14px 18px 18px;align-items:start}
+.pod figure{margin:0}
+.pod figure .img{width:100%;height:178px;border:1px solid var(--line-2);border-radius:4px;overflow:hidden;cursor:zoom-in;padding:0;background:#fff;display:block}
+.pod figure .img svg{width:100%;height:100%;display:block}
+.pod figcaption{font-size:11px;color:var(--ink-3);margin-top:5px}
+.kv{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 12px;font-size:12.5px}
+.kv span{color:var(--ink-3)}
+.ok-chip{display:inline-flex;align-items:center;gap:5px;background:#e8f7ec;color:#167a35;border:1px solid #b9e3c6;border-radius:10px;padding:0 8px;font-size:11.5px;font-weight:600}
+
+/* ---------- overlays ---------- */
+.msg{position:fixed;top:66px;left:50%;transform:translateX(-50%);background:#fff;border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.16);padding:9px 16px;font-size:13px;display:flex;align-items:center;gap:9px;z-index:90;animation:mi .18s ease-out}
+@keyframes mi{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:80}
+.modal{background:#fff;border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.3);width:560px;max-width:calc(100% - 40px)}
+.modal-h{display:flex;align-items:center;padding:13px 18px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px}
+.modal-h button{margin-left:auto;background:none;border:0;font-size:18px;color:var(--ink-3)}
+.modal-b{padding:16px 18px}
+.modal-b svg{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:3px}
+.chat{position:fixed;right:22px;bottom:22px;width:44px;height:44px;border-radius:50%;background:var(--blue);display:grid;place-items:center;box-shadow:0 4px 12px rgba(21,101,216,.35);z-index:10}
+
+@media (max-width:1380px){
+  .tb-in input{width:110px}
+  .tb-hub .v{max-width:130px}
+  .tb-dd.dtype{display:none}
+  .stab{padding:12px 9px 10px}
+  .grid4{gap:0 16px}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="ovl"></div>
+<button class="chat" aria-label="Help chat"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="1.6"><path d="M4 4h12v9H8l-4 3z" stroke-linejoin="round"/></svg></button>
+
+<script src="../shared/data.js"></script>
+<script>
+(function () {
+"use strict";
+var D = window.DEMO, H = D.hero, TL = D.heroTimeline, P = D.people;
+var $ = function (s, el) { return (el || document).querySelector(s); };
+var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+
+/* ---------------- icons ---------------- */
+var IC = {
+  menu: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg>',
+  down: '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>',
+  search: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5 14 14"/></svg>',
+  cal: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="3" width="12" height="11" rx="1"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3"/></svg>',
+  target: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="5.2"/><circle cx="8" cy="8" r="1.8"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2"/></svg>',
+  help: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.3"/><path d="M6.2 6.2a1.9 1.9 0 0 1 3.6.6c0 1.3-1.8 1.6-1.8 2.7M8 11.6h.01" stroke-linecap="round"/></svg>',
+  bell: '<svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.2 1.5H2.8zM6.5 14h3" stroke-linejoin="round"/></svg>',
+  doc: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3.5 1.8h6l3 3v9.4h-9z" stroke-linejoin="round"/><path d="M5.8 9.5l1.6 1.6 3-3.2"/></svg>',
+  filter: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 3h12l-4.5 5.5V13l-3 1.3V8.5z" stroke-linejoin="round"/></svg>',
+  refresh: '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  grid: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>',
+  gear: '<svg width="17" height="17" viewBox="0 0 20 20" fill="currentColor"><path d="M11.4 1.5l.4 2.3c.6.2 1.1.5 1.6.9l2.2-.8 1.4 2.4-1.8 1.5c.1.6.1 1.2 0 1.8l1.8 1.5-1.4 2.4-2.2-.8c-.5.4-1 .7-1.6.9l-.4 2.3H8.6l-.4-2.3c-.6-.2-1.1-.5-1.6-.9l-2.2.8-1.4-2.4 1.8-1.5a5.4 5.4 0 0 1 0-1.8L3 6.3l1.4-2.4 2.2.8c.5-.4 1-.7 1.6-.9l.4-2.3zM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" transform="translate(0 0.6)"/></svg>',
+  back: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10H4M9 5l-5 5 5 5"/></svg>',
+  ok: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="#52c41a"/><path d="M4.8 8.2l2.2 2.1 4.2-4.4" fill="none" stroke="#fff" stroke-width="1.6"/></svg>',
+  info: '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="#1565d8"/><path d="M8 7v4.2M8 4.6h.01" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  collapse: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8.5 8 4.5l4 4M4 12.5l4-4 4 4"/></svg>',
+  empty: '<svg width="64" height="41" viewBox="0 0 64 41"><g fill="none" fill-rule="evenodd" transform="translate(0 1)"><ellipse cx="32" cy="33" fill="#f5f5f5" rx="32" ry="7"/><g fill-rule="nonzero" stroke="#d9d9d9"><path d="M55 12.76 44.854 1.258C44.367.474 43.656 0 42.907 0H21.093c-.749 0-1.46.474-1.947 1.257L9 12.761V22h46v-9.24z"/><path fill="#fafafa" d="M41.613 15.931c0-1.605.994-2.93 2.227-2.931H55v18.137C55 33.26 53.68 35 52.05 35h-40.1C10.32 35 9 33.259 9 31.137V13h11.16c1.233 0 2.227 1.323 2.227 2.928v.022c0 1.605 1.005 2.901 2.237 2.901h14.752c1.232 0 2.237-1.308 2.237-2.913v-.007z"/></g></g></svg>'
+};
+
+/* ---------------- dates ---------------- */
+var MON = { Jan: 0 };
+function evDate(t) { /* "12 Jan 09:05" → {d:12, hh:9, mm:5} */ var m = /^(\d+) (\w+) (\d+):(\d+)/.exec(t); return { d: +m[1], hh: +m[3], mm: +m[4] }; }
+function pad(n) { return String(n).padStart(2, "0"); }
+function fmtSlash(t) { var e = evDate(t); return pad(e.d) + "/01/2027, " + pad(e.hh) + ":" + pad(e.mm); }
+function fmtLong(t) { var e = evDate(t), h = e.hh % 12 || 12; return pad(e.d) + " Jan 2027, " + pad(h) + ":" + pad(e.mm) + " " + (e.hh < 12 ? "AM" : "PM"); }
+
+/* ---------------- status model ---------------- */
+function listLabel(s) { return s === "Added to Bag" ? "Bagged" : s; }
+function tabOf(s, hubScope) {
+  switch (s) {
+    case "Softdata Received": case "Pickup Awaited": return "unplanned";
+    case "Reached at Hub": return hubScope ? "inbound" : "unplanned";
+    case "Pickup Scheduled": case "Delivery Scheduled": return "planned";
+    case "Out For Pickup": case "Pickup Completed": case "Out For Delivery": case "Delivery Arrival": case "In Transit": return "intransit";
+    case "Delivered": return "success";
+    case "Undelivered": case "Pickup Failed": return "failed";
+    case "Inscan at Hub": case "De-bagged": return "inscan";
+    case "Bagged": case "Added to Bag": return "bagged";
+    case "Loaded": return "loaded";
+    case "Unloaded": return "inbound";
+    case "RTO Initiated": return "rto";
+    default: return "exception";
+  }
+}
+function dotCls(s) { return /Undelivered|Failed|Shortage|Damaged|RTO/.test(s) ? "r" : /Awaited|Softdata/.test(s) ? "o" : ""; }
+var TABS = [["all", "All"], ["unplanned", "Unplanned"], ["planned", "Planned"], ["intransit", "In Transit"], ["success", "Success"], ["failed", "Failed"], ["inscan", "Inscan at Hub"], ["bagged", "Bagged"], ["loaded", "Loaded"], ["inbound", "Inbound"], ["rto", "RTO"], ["exception", "Exception"]];
+
+/* hero trip by journey index */
+function heroTrip(i) {
+  if (i >= 2 && i <= 4) return H.fmTrip;
+  if (i >= 8 && i <= 9) return H.mmTrip;
+  if (i === 13) return H.hubToBranchTrip;
+  if (i >= 14) return H.lmTrip;
+  return "";
+}
+
+/* ---------------- scopes ---------------- */
+var SCOPES = {
+  "list-kdk":   { hub: "Kadıköy, KADIKOY", hubScope: false, heroIdx: 1, from: "11/01/2027", to: "12/01/2027", kpi: [0, 94, 100, 7, 12, 0, 7, 12, 91] },
+  "list-ashub": { hub: "Asia Hub – Sancaktepe, IST_AS_HUB", hubScope: true, heroIdx: 7, from: "12/01/2027", to: "12/01/2027", kpi: [96, 0, 4, 0, 0, 0, 0, 0, 0] },
+  "list-euhub": { hub: "Europe Hub – İkitelli, IST_EU_HUB", hubScope: true, heroIdx: 12, from: "12/01/2027", to: "13/01/2027", kpi: [97, 92, 3, 0, 0, 88, 0, 0, 86] },
+  "list-bsk":   { hub: "Beşiktaş, BESIKTAS", hubScope: false, heroIdx: 15, from: "12/01/2027", to: "13/01/2027", kpi: [0, 93, 0, 9, 14, 41, 9, 14, 38] }
+};
+var KPI_LBL = ["Pickup %", "First Attempt Delivery %", "Not picked up %", "Num Riders", "Num Areas Serviced", "Attempted %", "Num Riders - Retail", "Num Areas Serviced - Retail", "Delivered %"];
+var HUB_LIST = [["list-kdk", "Kadıköy", "KADIKOY"], ["list-ashub", "Asia Hub – Sancaktepe", "IST_AS_HUB"], ["list-euhub", "Europe Hub – İkitelli", "IST_EU_HUB"], ["list-bsk", "Beşiktaş", "BESIKTAS"]];
+
+var CREATE_KDK = ["11 Jan 09:12", "11 Jan 09:40", "11 Jan 10:05", "11 Jan 10:31", "11 Jan 11:02", "11 Jan 11:47", "11 Jan 12:20", "11 Jan 13:08", "11 Jan 13:55", "11 Jan 14:16", "11 Jan 14:49", "11 Jan 15:21", "11 Jan 15:58", "11 Jan 16:10", "11 Jan 16:27", "11 Jan 16:55", "11 Jan 17:12", "11 Jan 17:30", "11 Jan 17:44", "11 Jan 17:59"];
+function created(i) { var t = CREATE_KDK[i % CREATE_KDK.length]; return t; }
+
+function buildRows(scope, upto) {
+  var S = SCOPES[scope], rows = [], parcels = D.parcels;
+  var hi = upto != null ? upto : S.heroIdx, hs = listLabel(TL[hi].status);
+  rows.push({ cn: H.cn, hero: true, created: "11 Jan 16:42", status: hs, idx: hi,
+    type: hi <= 4 ? "Pickup" : "Delivery", trip: heroTrip(hi), pieces: H.pieces, customer: P.shipper.name, dest: "Ihlamurdere Cad. No:38 D:5, Beşiktaş" });
+  function add(p, i, status, trip, type) {
+    rows.push({ cn: p.cn, created: created(i), status: status, type: type || p.type, trip: trip || "", pieces: p.pieces, customer: p.customer, dest: p.address, p: p });
+  }
+  if (scope === "list-kdk") {
+    var pickPool = ["Pickup Awaited", "Pickup Awaited", "Pickup Scheduled", "Pickup Awaited", "Out For Pickup", "Pickup Awaited", "Pickup Scheduled"];
+    var delPool = ["Out For Delivery", "Delivered", "Reached at Hub", "Delivered", "Out For Delivery", "Delivery Scheduled", "Undelivered", "Delivered", "Reached at Hub", "Out For Delivery", "Delivered", "Delivery Scheduled", "Delivered"];
+    var pi = 0, di = 0;
+    parcels.filter(function (p) { return p.branch === "KDK"; }).forEach(function (p, i) {
+      if (p.type === "Pickup") { var s = pickPool[pi++ % pickPool.length]; add(p, i, s, s === "Pickup Awaited" ? "" : "KADIKOY000040"); }
+      else { var s2 = delPool[di++ % delPool.length]; add(p, i, s2, /Out For|Delivered/.test(s2) ? (di % 2 ? "KADIKOY000038" : "KADIKOY000039") : s2 === "Delivery Scheduled" ? "KADIKOY000042" : ""); }
+    });
+  } else if (scope === "list-ashub") {
+    var pool = ["Bagged", "Inscan at Hub", "Bagged", "Loaded", "Bagged", "Reached at Hub", "Inscan at Hub", "Bagged", "Loaded", "Inscan at Hub"];
+    parcels.filter(function (p) { return p.branch === "KDK"; }).forEach(function (p, i) {
+      var s = pool[i % pool.length]; add(p, i, s, s === "Loaded" ? "IST_AS_HUB000311" : s === "Reached at Hub" ? H.branchToHubTrip : "", "Delivery");
+    });
+  } else if (scope === "list-euhub") {
+    var pool2 = ["Reached at Hub", "Unloaded", "De-bagged", "Inscan at Hub", "Bagged", "Loaded", "Out For Delivery", "Delivery Scheduled", "Delivered", "In Transit", "De-bagged", "Undelivered", "Pickup Awaited", "Inscan at Hub", "RTO Initiated", "Bagged", "Shortage", "Reached at Hub", "Delivered"];
+    parcels.forEach(function (p, i) {
+      var s = pool2[i % pool2.length];
+      var trip = s === "Loaded" ? H.hubToBranchTrip : s === "In Transit" ? H.mmTrip : s === "Reached at Hub" || s === "Unloaded" ? H.mmTrip : /Out For|Delivered|Scheduled/.test(s) ? "SISLI000052" : "";
+      add(p, i, s, trip, "Delivery");
+    });
+  } else {
+    var pool3 = ["Out For Delivery", "Out For Delivery", "Delivered", "Reached at Hub", "Out For Delivery", "Delivery Scheduled", "Delivered", "Out For Delivery", "Undelivered"];
+    var fe = D.failedExample;
+    rows.push({ cn: fe.cn, created: "12 Jan 10:22", status: hi >= 15 && hi < 17 ? "Out For Delivery" : hi >= 17 ? "Undelivered" : "Delivery Scheduled", type: "Delivery", trip: H.lmTrip, pieces: 1, customer: "Boyner", dest: fe.address });
+    parcels.filter(function (p) { return p.branch === "BSK"; }).forEach(function (p, i) {
+      var s = pool3[i % pool3.length];
+      add(p, i, s, s === "Out For Delivery" ? (i % 3 === 0 ? "BESIKTAS000086" : H.lmTrip) : s === "Delivered" ? "BESIKTAS000085" : s === "Delivery Scheduled" ? "BESIKTAS000088" : "", "Delivery");
+    });
+  }
+  /* creation-time sort, newest first, hero kept near the top as in the real (Created At) sort */
+  rows.sort(function (a, b) { return a.created === b.created ? (a.hero ? -1 : b.hero ? 1 : 0) : a.created < b.created ? 1 : -1; });
+  rows.forEach(function (r) { r.tab = tabOf(r.status, S.hubScope); });
+  return rows;
+}
+
+/* ---------------- state ---------------- */
+var ST = { key: "", rows: [], tab: "all", q: "", sel: {}, dtab: "details", unmasked: false };
+function parseHash() {
+  var o = {}; location.hash.replace(/^#/, "").split("&").forEach(function (p) { if (!p) return; var i = p.indexOf("="); o[decodeURIComponent(i < 0 ? p : p.slice(0, i))] = i < 0 ? "" : decodeURIComponent(p.slice(i + 1)); });
+  return o;
+}
+function upto(h) { if (h.upto == null || h.upto === "") return null; var n = Math.max(0, Math.min(TL.length - 1, parseInt(h.upto, 10))); return isNaN(n) ? null : n; }
+function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+
+/* ---------------- top bar ---------------- */
+function topbarList(S, scope) {
+  return '<header class="topbar"><span class="gls-chip">GLS</span><button class="hamb" aria-label="Menu">' + IC.menu + '</button><div class="tb-title">Consignments Dashboard</div>' +
+    '<div class="tb-grp"><button class="tb-dd">Reference Number ' + IC.down + '</button><label class="tb-in"><input id="gq" placeholder="Search Reference Nu..."><span style="opacity:.85">' + IC.search + "</span></label></div>" +
+    '<div class="tb-grp"><button class="tb-hub" id="hubBtn"><span class="k">Hub</span><span class="v">' + esc(S.hub) + "</span>" + IC.down + "</button></div>" +
+    '<div class="tb-grp"><button class="tb-dd dtype">Created At ' + IC.down + '</button><div class="tb-date"><u>' + S.from + "</u><span>→</span><u>" + S.to + "</u>" + IC.cal + "</div></div>" +
+    tbIcons() + "</header>";
+}
+function tbIcons() { return '<div class="tb-ic"><span>' + IC.target + "</span><span>" + IC.help + '</span><span class="bell">' + IC.bell + '<b>6</b></span><span class="ava">C</span></div>'; }
+
+/* ---------------- list view ---------------- */
+function renderList(scope, h) {
+  var S = SCOPES[scope], up = upto(h);
+  var key = scope + "|" + (up == null ? "" : up);
+  if (ST.key !== key) { ST.key = key; ST.rows = buildRows(scope, up); ST.tab = h.tab || "all"; ST.q = ""; ST.sel = {}; }
+  var rows = ST.rows, cnt = {};
+  TABS.forEach(function (t) { cnt[t[0]] = 0; });
+  rows.forEach(function (r) { cnt.all++; cnt[r.tab]++; });
+  var vis = rows.filter(function (r) { return (ST.tab === "all" || r.tab === ST.tab) && (!ST.q || r.cn.toLowerCase().indexOf(ST.q.toLowerCase()) >= 0); });
+  var nSel = Object.keys(ST.sel).filter(function (k) { return ST.sel[k]; }).length;
+  var allOn = vis.length && vis.every(function (r) { return ST.sel[r.cn]; });
+
+  var html = topbarList(S, scope) +
+    '<div class="kpis">' + S.kpi.map(function (v, i) { return '<div class="kpi"><b>' + v + "</b><span>" + KPI_LBL[i] + "</span></div>"; }).join("") + '<div class="kpi" style="flex:.55"><b>' + (scope === "list-euhub" ? 0 : S.kpi[5]) + '</b><span>First Attempt %</span></div><div class="kpi-x"><i>' + IC.collapse + "</i></div></div>" +
+    '<nav class="stabs">' + TABS.map(function (t) { return '<button class="stab' + (ST.tab === t[0] ? " on" : "") + '" data-tab="' + t[0] + '">' + t[1] + ' <span class="pill">' + cnt[t[0]] + "</span></button>"; }).join("") + "</nav>" +
+    '<div class="panel"><div class="filters"><label>CN Reference Number : <input id="fq" placeholder="CN Reference Number" value="' + esc(ST.q) + '"></label>' +
+      '<button class="fdd">Service Type ' + IC.down + '</button><button class="fdd">Status ' + IC.down + '</button><button class="fdd">Customer Code ' + IC.down + '</button>' +
+      '<button class="fdd fmore" data-msg="More Filters: Destination, Pincode, Trip, Bag">' + IC.filter + ' More Filters</button><button class="freset" id="reset">Reset All</button></div>' +
+    '<div class="acts"><span class="lbl">' + IC.doc + " Actions</span>" +
+      ["Add Consignments", "Update Consignments", "Print Label", "Inscan At Hub", "Outscan at hub", "Arrival"].map(function (b) { return '<button class="ob" data-act="' + b + '">' + b + "</button>"; }).join("") +
+      '<button class="ob icon" data-act="more">⋮</button>' +
+      '<div class="pager"><span>|&lt;</span><span>&lt;</span><span class="cur">1</span><span>&gt;</span><div class="pp">50/page ' + IC.down + '</div></div><button class="sq" id="refresh" title="Refresh">' + IC.refresh + '</button><button class="cv">' + IC.grid + " Custom view " + IC.down + '</button><button class="gear">' + IC.gear + "</button></div></div>" +
+    '<div class="twrap"><table><colgroup><col style="width:44px"><col style="width:9.5%"><col style="width:8%"><col style="width:12.5%"><col style="width:11%"><col style="width:9.5%"><col style="width:11.5%"><col style="width:9%"><col style="width:11%"><col><col style="width:56px"></colgroup>' +
+    '<thead><tr><th><span class="cb' + (allOn ? " on" : "") + '" id="cbAll"></span></th><th>CN #</th><th>CPR Number</th><th>Creation Time</th><th>Status</th><th>Consignment Type</th><th>Trip Assigned</th><th>Number of Pieces</th><th>Customer Name</th><th>Destination</th><th>Actions</th></tr></thead><tbody>' +
+    (vis.length ? vis.map(function (r) {
+      return '<tr class="r' + (r.hero ? " hero" : "") + '"><td><span class="cb' + (ST.sel[r.cn] ? " on" : "") + '" data-sel="' + r.cn + '"></span></td>' +
+        '<td><span class="cn-link" data-cn="' + r.cn + '">' + r.cn + "</span></td><td></td><td>" + fmtLong(r.created).replace(" 2027", " 2027") + "</td><td>" + esc(r.status) + "</td><td>" + r.type + "</td>" +
+        "<td>" + (r.trip ? '<a href="javascript:void 0" data-trip="' + r.trip + '">' + r.trip + "</a>" : "Unassigned") + "</td>" +
+        "<td>" + r.pieces + ' <i class="info-i">i</i></td><td>' + esc(r.customer) + '</td><td title="' + esc(r.dest) + '">' + esc(r.dest) + '</td><td><button class="kebab" data-cn="' + r.cn + '">⋮</button></td></tr>';
+    }).join("") : '<tr><td colspan="11" class="empty-t">' + IC.empty + "No Data</td></tr>") +
+    "</tbody></table></div>";
+  $("#app").innerHTML = html;
+  if (nSel) {} /* selection count is used by actions */
+
+  $$(".stab").forEach(function (b) { b.onclick = function () { ST.tab = b.getAttribute("data-tab"); renderList(scope, h); }; });
+  var fq = $("#fq"); fq.oninput = function () { var pos = fq.selectionStart; ST.q = fq.value; renderList(scope, h); var n = $("#fq"); n.focus(); n.setSelectionRange(pos, pos); };
+  $("#reset").onclick = function () { ST.q = ""; ST.tab = "all"; ST.sel = {}; renderList(scope, h); };
+  $("#refresh").onclick = function () { msg("Data refreshed", "ok"); };
+  $$("[data-sel]").forEach(function (c) { c.onclick = function (e) { e.stopPropagation(); var k = c.getAttribute("data-sel"); ST.sel[k] = !ST.sel[k]; renderList(scope, h); }; });
+  $("#cbAll").onclick = function () { var on = !allOn; vis.forEach(function (r) { ST.sel[r.cn] = on; }); renderList(scope, h); };
+  $$(".cn-link").forEach(function (a) { a.onclick = function () { openCn(a.getAttribute("data-cn"), scope, h); }; });
+  $$("[data-trip]").forEach(function (a) { a.onclick = function () { msg("Trip " + a.getAttribute("data-trip") + " opens in Trip Manager", "info"); }; });
+  $$(".kebab").forEach(function (b) { b.onclick = function () { openCn(b.getAttribute("data-cn"), scope, h); }; });
+  $$("[data-msg]").forEach(function (b) { b.onclick = function () { msg(b.getAttribute("data-msg"), "info"); }; });
+  $$("[data-act]").forEach(function (b) { b.onclick = function () { doAct(b.getAttribute("data-act"), scope, h); }; });
+  $("#gq").onkeydown = function (e) { if (e.key === "Enter") { var v = this.value.trim().toUpperCase(); var r = ST.rows.filter(function (x) { return x.cn === v; })[0]; if (r) openCn(r.cn, scope, h); else msg("No consignment found for " + (v || "empty reference"), "info"); } };
+  $("#hubBtn").onclick = function (e) { e.stopPropagation(); hubMenu(scope); };
+}
+function selected() { return Object.keys(ST.sel).filter(function (k) { return ST.sel[k]; }); }
+function doAct(a, scope, h) {
+  var s = selected();
+  if (a === "Add Consignments") { msg("Add Consignments: single or bulk upload (Excel)", "info"); return; }
+  if (a === "more") { msg("More: Mark RTO · Assign Bag · Download · Bulk Update", "info"); return; }
+  if (!s.length) { msg("Please select at least one consignment", "info"); return; }
+  var n = s.length + " consignment" + (s.length > 1 ? "s" : "");
+  var t = { "Update Consignments": "Update requested for " + n, "Print Label": "Label generated for " + n, "Inscan At Hub": n + " inscanned at hub", "Outscan at hub": n + " outscanned at hub", "Arrival": "Arrival marked for " + n }[a];
+  msg(t, "ok");
+}
+function hubMenu(scope) {
+  closeOv();
+  var b = $("#hubBtn").getBoundingClientRect();
+  var m = document.createElement("div"); m.className = "hub-menu"; m.style.left = b.left + "px";
+  m.innerHTML = HUB_LIST.map(function (x) { return '<button data-h="' + x[0] + '" class="' + (x[0] === scope ? "on" : "") + '">' + x[1] + "<small>" + x[2] + "</small></button>"; }).join("");
+  document.body.appendChild(m);
+  $$("button", m).forEach(function (x) { x.onclick = function () { m.remove(); go("#s=" + x.getAttribute("data-h")); }; });
+  setTimeout(function () { document.addEventListener("click", function f() { m.remove(); document.removeEventListener("click", f); }); }, 0);
+}
+function openCn(cn, scope, h) {
+  var r = ST.rows.filter(function (x) { return x.cn === cn; })[0];
+  var hash = "#s=detail";
+  if (cn === H.cn) hash += "&upto=" + (r ? r.idx : SCOPES[scope].heroIdx);
+  else hash += "&cn=" + cn + "&st=" + encodeURIComponent(r ? r.status : "");
+  hash += "&from=" + scope;
+  go(hash);
+}
+
+/* ---------------- detail data ---------------- */
+var CHAIN = TL.map(function (e) { return e.status; });
+function eventsFor(cn, h) {
+  if (cn === H.cn) { var u = upto(h); if (u == null) u = TL.length - 1; return TL.slice(0, u + 1); }
+  /* another CN: same journey template, truncated at its current status */
+  var st = h.st || "Pickup Awaited", p = D.parcels.filter(function (x) { return x.cn === cn; })[0] || D.failedExample;
+  var map = { "Bagged": "Added to Bag", "Undelivered": "Delivery Arrival", "RTO Initiated": "Delivery Arrival", "Shortage": "Unloaded" };
+  var target = map[st] || st, idx = CHAIN.lastIndexOf(target);
+  if (target === "Reached at Hub") idx = st && h.from === "list-kdk" ? 5 : h.from === "list-ashub" ? 5 : h.from === "list-euhub" ? 10 : 13;
+  if (idx < 0) idx = 1;
+  var bsk = p.branch === "BSK" || h.from === "list-bsk";
+  var ev = TL.slice(0, idx + 1).map(function (e) {
+    var c = {}; for (var k in e) c[k] = e[k];
+    if (e.source === "Rider App" && e.hub === "BESIKTAS") c.by = "Ozan Çelik";
+    if (/Customer Portal/.test(e.source)) c.by = "";
+    c.notes = e.notes && /Trip|Bag/.test(e.notes) ? "" : e.notes;
+    c.geo = e.geo ? (p.lat ? p.lat.toFixed(4) + ", " + p.lng.toFixed(4) : e.geo) : "";
+    return c;
+  });
+  if (st === "Undelivered") ev.push({ t: "13 Jan 10:24", status: "Undelivered", hub: "BESIKTAS", source: "Rider App", by: "Ozan Çelik", otpGenerated: "Yes", otpVerified: "No", notes: "Customer not available", geo: p.lat ? p.lat.toFixed(4) + ", " + p.lng.toFixed(4) : "", accuracy: "11 m" });
+  if (st === "RTO Initiated") ev.push({ t: "13 Jan 18:10", status: "RTO Initiated", hub: bsk ? "BESIKTAS" : "IST_EU_HUB", source: "Ops Dashboard", by: "Selin Kaya", notes: "Refused by consignee" });
+  if (st === "Shortage") ev.push({ t: "13 Jan 04:10", status: "Shortage", hub: "IST_EU_HUB", source: "Hub Ops App", by: "Levent Koç", notes: "Not found at unload" });
+  return ev;
+}
+
+/* ---------------- detail view ---------------- */
+var DTABS = [["details", "Consignment Details"], ["pieces", "Piece Details"], ["tracking", "CN Tracking"], ["logs", "Consignment Logs"], ["calls", "Call Logs"], ["claims", "Claim Requests"], ["rider", "Rider Events"], ["invoice", "Invoice Details"], ["job", "Job Tracking"], ["tickets", "Support Tickets"]];
+function has(ev, s) { return ev.some(function (e) { return e.status === s; }); }
+
+function renderDetail(h, defTab) {
+  var cn = h.cn || H.cn, isHero = cn === H.cn, ev = eventsFor(cn, h), last = ev[ev.length - 1];
+  var dkey = location.hash.replace(/&?dt=[^&]*/, "");
+  if (ST.key !== "D|" + dkey) { ST.key = "D|" + dkey; ST.dtab = h.dt || defTab; ST.unmasked = false; }
+  var p = isHero ? null : (D.parcels.filter(function (x) { return x.cn === cn; })[0] || null);
+  var status = listLabel(last.status);
+  var delAtt = ev.filter(function (e) { return e.status === "Delivery Arrival"; }).length, pickAtt = has(ev, "Pickup Completed") ? 1 : 0;
+  var sched = has(ev, "Delivery Scheduled") ? "13 Jan 2027, 09:30 AM" : has(ev, "Pickup Scheduled") ? "12 Jan 2027, 09:30 AM" : "Not Available";
+  var hf = function (l, v) { return '<div class="hf"><small>' + l + "</small><b>" + v + "</b></div>"; };
+
+  var html = '<header class="topbar"><span class="gls-chip">GLS</span><button class="hamb" aria-label="Menu">' + IC.menu + '</button><div class="tb-title">Consignment Details</div>' +
+    '<div class="tb-ic"><span>' + IC.help + '</span><span class="bell">' + IC.bell + '<b>6</b></span><span class="ava">C</span></div></header>' +
+    '<div class="dv-h" style="position:relative"><button class="back" id="back" aria-label="Back">' + IC.back + '</button><h2>Detail View</h2><button class="pb" id="actBtn">Actions</button></div>' +
+    '<div class="hcard">' + hf("CN#", cn) + hf("Carrier AWB Number", "Not Available") + hf("Status", '<span class="sdot ' + dotCls(status) + '"></span>' + esc(status)) +
+      hf("Is Partial", "No") + hf("Partial Pickedup", "No") + hf("Partial Delivery", "No") + hf("Delivery Attempts", delAtt) + hf("Pickup Attempts", pickAtt) +
+      hf("Created At", fmtLong(ev[0].t)) + hf("Last Updated", fmtLong(last.t)) + hf("Scheduled At", sched) + "</div>" +
+    '<nav class="dtabs">' + DTABS.map(function (t) { return '<button class="dtab' + (ST.dtab === t[0] ? " on" : "") + '" data-dt="' + t[0] + '">' + t[1] + "</button>"; }).join("") + "</nav>" +
+    '<div class="dbody">' + detailBody(ST.dtab, cn, isHero, p, ev, status) + "</div>";
+  $("#app").innerHTML = html;
+
+  $$(".dtab").forEach(function (b) { b.onclick = function () { ST.dtab = b.getAttribute("data-dt"); renderDetail(h, defTab); }; });
+  $("#back").onclick = function () { go("#s=" + (SCOPES[h.from] ? h.from : isHero ? scopeForIdx(ev.length - 1) : "list-bsk")); };
+  $("#actBtn").onclick = function (e) { e.stopPropagation(); actionsMenu(h, defTab); };
+  $$("[data-zoom]").forEach(function (b) { b.onclick = function () { zoom(b.getAttribute("data-zoom")); }; });
+  $$("[data-unmask]").forEach(function (b) { b.onclick = function () { ST.unmasked = true; renderDetail(h, defTab); msg("Masked data shown for " + cn + " · access logged", "ok"); }; });
+  if (ST.scrollAddr) { ST.scrollAddr = false; var a = $("#addrSec"); if (a) window.scrollTo(0, a.getBoundingClientRect().top + window.scrollY - 70); }
+}
+function scopeForIdx(i) { return i <= 5 ? "list-kdk" : i <= 9 ? "list-ashub" : i <= 12 ? "list-euhub" : "list-bsk"; }
+function actionsMenu(h, defTab) {
+  closeOv();
+  var m = document.createElement("div"); m.className = "amenu";
+  m.innerHTML = ["View Masked Data", "Print Label", "Update Consignment", "Mark Consignment as RTO", "Create Support Ticket"].map(function (x) { return "<button>" + x + "</button>"; }).join("");
+  $(".dv-h").appendChild(m);
+  $$("button", m).forEach(function (b) { b.onclick = function (e) {
+    e.stopPropagation(); m.remove();
+    if (b.textContent === "View Masked Data") { ST.unmasked = true; ST.scrollAddr = true; if (ST.dtab !== "details") ST.dtab = "details"; renderDetail(h, defTab); msg("Masked data shown · access logged against your user", "ok"); }
+    else msg(b.textContent + ": opened", "info");
+  }; });
+  setTimeout(function () { document.addEventListener("click", function f() { m.remove(); document.removeEventListener("click", f); }); }, 0);
+}
+
+function fvs(list) { return list.map(function (x) { return '<div class="fv"><small>' + x[0] + "</small><b" + (x[2] ? ' class="wrap"' : "") + ">" + (x[1] === "" || x[1] == null ? "Not Available" : x[1]) + "</b></div>"; }).join(""); }
+function phone(masked, real) { return ST.unmasked ? real : masked + ' <span class="unmask" data-unmask="1" style="cursor:pointer;font-weight:500;font-size:11.5px">View</span>'; }
+
+function detailBody(tab, cn, isHero, p, ev, status) {
+  if (tab === "details") return detailsTab(cn, isHero, p, ev, status);
+  if (tab === "pieces") return piecesTab(cn, isHero, p, status);
+  if (tab === "tracking") return trackingTab(ev);
+  if (tab === "rider") return riderTab(cn, isHero, ev);
+  if (tab === "logs") return logsTab(ev, isHero);
+  if (tab === "calls") return callsTab(ev, isHero);
+  return '<div class="sec"><div class="empty-t" style="padding:70px 0">' + IC.empty + "No Data</div></div>";
+}
+function detailsTab(cn, isHero, p, ev, status) {
+  var cons = isHero ? P.consignee : { name: p ? p.consignee : D.failedExample.consignee, phone: "+90 5" + (30 + (cn.charCodeAt(9) % 9)) + " *** ** " + cn.slice(-2), address: p ? p.address + ", İstanbul" : D.failedExample.address };
+  var consReal = isHero ? "+90 533 418 62 47" : cons.phone.replace("*** **", "604 3" + cn.slice(-1));
+  var shipperName = isHero ? P.shipper.name : (p ? p.customer : "Boyner");
+  var actionType = (has(ev, "Pickup Completed") || !isHero) ? "Delivery" : "Pickup";
+  var cur = ev[ev.length - 1].hub;
+  var bag = has(ev, "Added to Bag") && !has(ev, "De-bagged") ? H.bag : "";
+  var info = [
+    ["Service Type", isHero ? H.service : (p ? p.service : "EXPRESS")], ["Load Type", "NON-DOCUMENT"], ["Reverse Reference Number", ""], ["Forward Reference Number", ""],
+    ["International", "No"], ["Is COD", "No"], ["Customer Reference Number", isHero ? H.customerRef : ""], ["Customer Code", isHero ? P.shipper.customerCode : "CUST_" + shipperName.split(" ")[0].toUpperCase().replace(/[^A-Z]/g, "")],
+    ["Consignment Type", "Forward"], ["Movement Type", "Forward"], ["Notes", ""], ["Shipment Description", isHero ? H.description : "1"],
+    ["Parent Reference Number", ""], ["Type Of Delivery", ""], ["QC Status", ""], ["Is Dangerous Good", "No"],
+    ["Is Cold Storage", "No"], ["Allocation Tags", ""], ["Movement Classification", ""], ["Customer Name", esc(shipperName)],
+    ["Account Type", ""], ["Segment", ""], ["Business ID", ""], ["Sub Business Id", ""],
+    ["Purchase Order Number", ""], ["Action Type", actionType]
+  ];
+  var wt = [
+    ["Weight", (isHero ? H.weightKg : p ? p.weightKg : 1.2) + " kg"], ["Volumetric Weight (desi)", isHero ? H.desi : (p ? Math.max(1, Math.round(p.weightKg * 1.3)) : 2)], ["Number of Pieces", isHero ? H.pieces : (p ? p.pieces : 1)], ["Declared Value", isHero ? "3,850 TRY" : ""],
+    ["Origin Hub", isHero ? "KADIKOY" : (p && p.branch === "BSK" ? "SISLI" : "KADIKOY")], ["Destination Hub", isHero ? "BESIKTAS" : (p && p.branch === "KDK" ? "KADIKOY" : "BESIKTAS")], ["Current Hub", cur], ["Bag Number", bag],
+    ["Promised Delivery Date", isHero ? "13 Jan 2027" : "13 Jan 2027"], ["Service Promise", isHero ? H.promise : "Next day (Istanbul)"], ["Trip Assigned", isHero ? (heroTrip(ev.length - 1) || "Unassigned") : ""], ["Cut-off", "18:00"]
+  ];
+  var addr = [
+    ["Origin Name", esc(shipperName)], ["Origin Phone", isHero ? phone(P.shipper.phone, "+90 532 761 40 18") : phone("+90 212 *** ** 30", "+90 212 455 20 30")], ["Origin Address", esc(isHero ? P.shipper.address : "İstanbul"), true], ["Origin Pincode", isHero ? "34710" : "34000"],
+    ["Destination Name", esc(cons.name)], ["Destination Phone", phone(cons.phone, consReal)], ["Destination Address", esc(cons.address), true], ["Destination Pincode", isHero ? "34353" : (p && p.branch === "KDK" ? "34710" : "34353")]
+  ];
+  return '<div class="sbar"><button class="gear">' + IC.gear + "</button></div>" +
+    '<div class="sec"><div class="sec-h">Shipment Info</div><div class="grid4">' + fvs(info) + "</div></div>" +
+    '<div class="sec"><div class="sec-h">Weight, Hub and Promise</div><div class="grid4">' + fvs(wt) + "</div></div>" +
+    '<div class="sec" id="addrSec"><div class="sec-h">Address Details</div><div class="grid4">' + fvs(addr) + "</div></div>";
+}
+function piecesTab(cn, isHero, p, status) {
+  var pcs = isHero ? [["GLSTR10421-001", 3.8, "40 × 30 × 12.5", 5], ["GLSTR10421-002", 2.6, "30 × 25 × 16", 4]]
+    : (function () { var n = p ? p.pieces : 1, w = p ? p.weightKg : 1.2, a = []; for (var i = 0; i < n; i++) a.push([cn + "-00" + (i + 1), +(w / n).toFixed(1), "30 × 20 × 15", 3]); return a; })();
+  return '<div class="sbar"><button class="cv">' + IC.grid + " Custom view " + IC.down + '</button><button class="gear">' + IC.gear + "</button></div>" +
+    '<div class="sec"><table class="dt"><thead><tr><th style="width:44px">#</th><th>Piece Reference Number</th><th>Description</th><th>Weight (kg)</th><th>Dimensions L × W × H (cm)</th><th>Volumetric (desi)</th><th>Declared Value</th><th>Status</th><th>Current Hub</th></tr></thead><tbody>' +
+    pcs.map(function (x, i) { return '<tr><td class="n">' + (i + 1) + "</td><td>" + x[0] + "</td><td>" + (isHero ? (i ? "Textile samples · box 2" : "Textile samples · box 1") : "Parcel") + "</td><td>" + x[1] + "</td><td>" + x[2] + "</td><td>" + x[3] + "</td><td>" + (isHero ? (i ? "1,550 TRY" : "2,300 TRY") : '<span class="na">Not Available</span>') + "</td><td>" + esc(status) + "</td><td>" + (ST.curHub || "") + "</td></tr>"; }).join("") +
+    "</tbody></table></div>";
+}
+function splitGeo(g) { if (!g) return ["", ""]; var a = g.split(","); return [a[0].trim(), a[1].trim()]; }
+function trackingTab(ev) {
+  var cols = ["Status", "Time", "Hub Code", "Source", "Employee", "Worker", "Notes", "OTP Generated", "OTP Verified", "Lat", "Lng", "Location accuracy", "Carrier"];
+  var w = ["10.5%", "9.5%", "8%", "8%", "8%", "7.5%", "15%", "6.5%", "6.5%", "5.5%", "5.5%", "5.5%", "4.5%"];
+  var rows = ev.slice().reverse();
+  return '<div class="sbar"><button class="cv">' + IC.grid + " Custom view " + IC.down + '</button><button class="gear">' + IC.gear + "</button></div>" +
+    '<div class="sec"><table class="dt"><colgroup>' + w.map(function (x) { return '<col style="width:' + x + '">'; }).join("") + "</colgroup><thead><tr>" + cols.map(function (c) { return '<th title="' + c + '">' + c + "</th>"; }).join("") + "</tr></thead><tbody>" +
+    rows.map(function (e) {
+      var rider = e.source === "Rider App", g = splitGeo(e.geo);
+      if (e.status === "Delivered" && !e.geo) g = [P.consignee.lat.toFixed(4), P.consignee.lng.toFixed(4)];
+      return '<tr><td title="' + esc(e.status) + '">' + esc(e.status) + "</td><td>" + fmtSlash(e.t) + "</td><td>" + e.hub + "</td><td>" + e.source + "</td><td>" + (rider ? "" : esc(e.by)) + "</td><td>" + (rider ? esc(e.by) : "") + '</td><td title="' + esc(e.notes || "") + '">' + esc(e.notes || "") + "</td><td>" + (e.otpGenerated || "") + "</td><td>" + (e.otpVerified || "") + "</td><td>" + g[0] + "</td><td>" + g[1] + "</td><td>" + (e.accuracy || (e.status === "Delivered" ? "8 m" : "")) + "</td><td>SELF</td></tr>";
+    }).join("") + "</tbody></table></div>";
+}
+function logsTab(ev, isHero) {
+  var L = [["11 Jan 16:42", "Consignment created", "", "Created via Customer Portal", "Elif Aydın"]];
+  if (has(ev, "Pickup Scheduled")) L.push(["12 Jan 09:05", "Trip Assigned", "Unassigned", H.fmTrip, "Burak Demir"]);
+  if (has(ev, "Added to Bag")) L.push(["12 Jan 19:40", "Bag Number", "", H.bag, "Murat Ertaş"]);
+  if (has(ev, "De-bagged")) L.push(["13 Jan 04:16", "Bag Number", H.bag, "", "Levent Koç"]);
+  if (has(ev, "Reached at Hub") && ev.length > 13) L.push(["13 Jan 08:30", "Current Hub", "IST_EU_HUB", "BESIKTAS", "Selin Kaya"]);
+  if (has(ev, "Delivery Scheduled")) L.push(["13 Jan 08:52", "Trip Assigned", "Unassigned", H.lmTrip, "Selin Kaya"]);
+  return '<div class="sbar"><button class="gear">' + IC.gear + "</button></div>" +
+    '<div class="sec"><table class="dt"><thead><tr><th>Time</th><th>Field</th><th>Old Value</th><th>New Value</th><th>Updated By</th></tr></thead><tbody>' +
+    L.reverse().map(function (r) { return "<tr><td>" + fmtSlash(r[0]) + "</td><td>" + r[1] + "</td><td>" + (r[2] || '<span class="na">–</span>') + "</td><td>" + (r[3] || '<span class="na">–</span>') + "</td><td>" + esc(r[4]) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+}
+function callsTab(ev, isHero) {
+  if (!has(ev, "Out For Delivery") || !isHero) return '<div class="sec"><div class="empty-t" style="padding:70px 0">' + IC.empty + "No Data</div></div>";
+  return '<div class="sec"><table class="dt"><thead><tr><th>Call Time</th><th>Caller</th><th>Receiver</th><th>Type</th><th>Duration</th><th>Status</th></tr></thead><tbody>' +
+    "<tr><td>13/01/2027, 10:58</td><td>Ozan Çelik (BSK_C04)</td><td>Can Yılmaz · +90 533 *** ** 47</td><td>Masked call</td><td>00:32</td><td>Answered</td></tr></tbody></table></div>";
+}
+
+/* ---------------- POD imagery (SVG placeholders) ---------------- */
+var SVG = {
+  pod: '<svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8cfc0"/><stop offset="1" stop-color="#bfb3a1"/></linearGradient></defs><rect width="320" height="220" fill="url(#wall)"/><rect x="0" y="176" width="320" height="44" fill="#8f8472"/><rect x="96" y="22" width="122" height="160" fill="#6d4a2c" stroke="#4b321d" stroke-width="5"/><rect x="108" y="36" width="98" height="56" fill="#7c5634"/><rect x="108" y="102" width="98" height="66" fill="#7c5634"/><circle cx="198" cy="104" r="4" fill="#e6c27a"/><text x="157" y="16" font-family="Arial" font-size="10" fill="#5b5145" text-anchor="middle">D:5</text><g><rect x="118" y="146" width="64" height="40" fill="#c49a5a" stroke="#8d6a36" stroke-width="2"/><rect x="146" y="146" width="8" height="40" fill="#e0c690"/><rect x="128" y="154" width="22" height="12" fill="#fff"/><rect x="186" y="160" width="44" height="28" fill="#b98c4c" stroke="#8d6a36" stroke-width="2"/><rect x="204" y="160" width="7" height="28" fill="#e0c690"/></g><rect x="0" y="196" width="320" height="24" fill="rgba(0,0,0,.55)"/><text x="8" y="212" font-family="Menlo,monospace" font-size="10.5" fill="#fff">13/01/2027 11:05 · 41.0449, 29.0021 · ±8 m</text></svg>',
+  sig: '<svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg"><rect width="320" height="220" fill="#fff"/><line x1="30" y1="160" x2="290" y2="160" stroke="#c9ccd3" stroke-dasharray="4 4"/><path d="M42 140c14-38 26-66 34-62 9 4-14 62-6 64 9 2 18-38 30-36 10 2-2 30 8 31 12 1 16-22 26-20 8 2 2 18 12 18 14 0 22-30 36-28 10 2-4 24 6 24 18 0 30-22 46-22 12 0 6 14 18 12 12-2 22-12 30-16" fill="none" stroke="#1b2c6b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 118c40-6 110-10 200-4" fill="none" stroke="#1b2c6b" stroke-width="2" stroke-linecap="round"/><text x="30" y="182" font-family="Arial" font-size="11" fill="#7a7f8c">Can Yılmaz · 13/01/2027 11:05</text></svg>',
+  pickup: '<svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg"><rect width="320" height="220" fill="#e7e2d9"/><rect x="0" y="150" width="320" height="70" fill="#a99f8e"/><rect x="40" y="96" width="110" height="70" fill="#c49a5a" stroke="#8d6a36" stroke-width="2"/><rect x="88" y="96" width="12" height="70" fill="#e0c690"/><rect x="52" y="108" width="30" height="20" fill="#fff"/><rect x="170" y="110" width="96" height="56" fill="#b98c4c" stroke="#8d6a36" stroke-width="2"/><rect x="212" y="110" width="10" height="56" fill="#e0c690"/><rect x="180" y="120" width="26" height="16" fill="#fff"/><rect x="0" y="196" width="320" height="24" fill="rgba(0,0,0,.55)"/><text x="8" y="212" font-family="Menlo,monospace" font-size="10.5" fill="#fff">12/01/2027 11:18 · 40.9862, 29.0275 · 2 pcs</text></svg>'
+};
+function thumb(k) { return '<button class="thumb" data-zoom="' + k + '" title="View">' + SVG[k] + "</button>"; }
+function zoom(k) {
+  var t = { pod: "POD photo · GLSTR10421", sig: "Signature · Can Yılmaz", pickup: "Pickup photo · GLSTR10421" }[k];
+  $("#ovl").innerHTML = '<div class="modal-bg" id="mbg"><div class="modal"><div class="modal-h">' + t + '<button id="mx">×</button></div><div class="modal-b">' + SVG[k] + "</div></div></div>";
+  $("#mx").onclick = closeOv; $("#mbg").onclick = function (e) { if (e.target.id === "mbg") closeOv(); };
+}
+function riderTab(cn, isHero, ev) {
+  var rev = ev.filter(function (e) { return e.source === "Rider App"; });
+  if (!rev.length) return '<div class="sec"><div class="empty-t" style="padding:70px 0">' + IC.empty + "No Data</div></div>";
+  var delivered = isHero && has(ev, "Delivered");
+  var html = "";
+  if (delivered) {
+    var d = ev.filter(function (e) { return e.status === "Delivered"; })[0];
+    html += '<div class="sec"><div class="sec-h">Proof of Delivery</div><div class="pod">' +
+      '<figure><button class="img" data-zoom="pod">' + SVG.pod + "</button><figcaption>POD photo · taken in app at the door</figcaption></figure>" +
+      '<figure><button class="img" data-zoom="sig">' + SVG.sig + "</button><figcaption>Consignee signature</figcaption></figure>" +
+      '<div class="kv"><span>Event</span><b>Delivered</b><span>Event Time</span><b>' + fmtLong(d.t) + "</b><span>Worker</span><b>" + P.courierLM.name + " (" + P.courierLM.id + ")</b><span>Vehicle</span><b>" + P.courierLM.vehicle + " · " + P.courierLM.make + "</b><span>Trip</span><b>" + H.lmTrip + " · stop " + H.lmStop + "</b><span>Received By</span><b>" + P.consignee.name + " (Self)</b>" +
+      '<span>OTP</span><b><span class="ok-chip">' + IC.ok.replace('width="16" height="16"', 'width="12" height="12"') + " Generated · Verified</span></b><span>Location</span><b>41.0449, 29.0021 · accuracy 8 m</b><span>Pieces scanned</span><b>2 / 2 (GLSTR10421-001, -002)</b></div></div></div>";
+  }
+  var att = function (e) {
+    if (e.status === "Delivered") return '<div class="thumbs">' + thumb("pod") + thumb("sig") + "</div>";
+    if (e.status === "Pickup Completed") return '<div class="thumbs">' + thumb("pickup") + "</div>";
+    return '<span class="na">–</span>';
+  };
+  html += '<div class="sec"><div class="sec-h">Rider Events</div><table class="dt ev-tbl"><thead><tr><th style="width:14%">Event</th><th style="width:13%">Event Time</th><th style="width:14%">Worker</th><th style="width:11%">Vehicle</th><th style="width:9%">Lat</th><th style="width:9%">Lng</th><th style="width:8%">Accuracy</th><th style="width:7%">OTP</th><th>Attachments</th></tr></thead><tbody>' +
+    rev.slice().reverse().map(function (e) {
+      var g = splitGeo(e.geo); if (e.status === "Delivered" && !e.geo) g = [P.consignee.lat.toFixed(4), P.consignee.lng.toFixed(4)];
+      var c = e.hub === "BESIKTAS" ? P.courierLM : P.courierFM;
+      return "<tr><td>" + esc(e.status) + "</td><td>" + fmtSlash(e.t) + "</td><td>" + esc(e.by) + "</td><td>" + c.vehicle + "</td><td>" + g[0] + "</td><td>" + g[1] + "</td><td>" + (e.accuracy || (e.status === "Delivered" ? "8 m" : "")) + "</td><td>" + (e.otpVerified ? "Verified" : "") + "</td><td>" + att(e) + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
+  return html;
+}
+
+/* ---------------- overlays ---------------- */
+var msgT;
+function msg(text, kind) {
+  var old = $(".msg"); if (old) old.remove();
+  var m = document.createElement("div"); m.className = "msg"; m.innerHTML = (kind === "ok" ? IC.ok : IC.info) + "<span>" + esc(text) + "</span>";
+  document.body.appendChild(m); clearTimeout(msgT); msgT = setTimeout(function () { m.remove(); }, 2600);
+}
+function closeOv() { $("#ovl").innerHTML = ""; $$(".hub-menu,.amenu").forEach(function (x) { x.remove(); }); }
+
+/* ---------------- router ---------------- */
+function render() {
+  closeOv();
+  var h = parseHash(), s = h.s || "list-kdk";
+  if (SCOPES[s]) { document.title = "Consignments Dashboard"; renderList(s, h); }
+  else if (s === "detail" || s === "tracking") {
+    var ev = eventsFor(h.cn || H.cn, h); ST.curHub = ev[ev.length - 1].hub;
+    document.title = "Consignment Details"; renderDetail(h, s === "tracking" ? "tracking" : "details");
+  } else { renderList("list-kdk", h); }
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", render);
+document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeOv(); });
+render();
+})();
+</script>
+</body>
+</html>

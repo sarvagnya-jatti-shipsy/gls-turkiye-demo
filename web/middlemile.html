@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<!--
+  GLS Türkiye demo · web/middlemile.html
+  Shipsy Middle Mile web screens: MM Trips (origin hub), Vehicle (inbound at destination hub),
+  Middle Mile Overview (hub manager) and the Setup masters for the middle mile.
+
+  STATES  (#s=<key>; unknown or empty = trips-as-loading)
+    trips-as-loading      MM Trips at Asia Hub – Sancaktepe; hero IST_AS_HUB000312 (34 GLS 712) in the Loading tab
+    trips-as-loaded       same, hero frozen and in the Loaded tab
+    trips-as-departed     same, hero in the Departed tab (seal 9100457, 22:00)
+    trip-detail           hero MM trip detail: header + Bags / Waybills / Trip Tracking
+                          (&phase=loading|loaded|departed|expected|arrived|unloading|completed, or &upto=N
+                           into DEMO.heroTimeline; default departed. &tab=bags|waybills|tracking)
+    inbound-eu-expected   Vehicle (inbound) at Europe Hub – İkitelli; hero in Expected
+    inbound-eu-arrived    hero in Arrived (gated in, seal verified)
+    inbound-eu-unloading  hero in Unloading (vacancy rising)
+    inbound-eu-completed  hero unloaded (100% vacancy), moved to the Loading tab
+    overview-eu           Middle Mile Overview for the Europe hub manager (Serkan Aydoğan) + last-mile trips per branch
+    setup-route           Setup › Network › Route (View = Additional Details modal; Add New = Upload Routes modal)
+    setup-connection      Setup › Network › Connection
+    setup-vehicle-make    Setup › Transport › Vehicle Make
+    setup-bagging         Setup › Network › Bagging › Bagging Master
+    setup-tat             Setup › Booking Masters › TAT Master
+    setup-serviceability  Setup › Booking Masters › Serviceability Master
+  EXTRA STATES
+    create-trip           Create Trip form (Vehicle + Route Code, + Add Market Vehicle, Navigations panel)
+    setup-routing · setup-exception · setup-bagging-series · setup-vehicle · setup-docks · setup-gates · setup-hubs
+  Optional params: &hub=AS|EU switches the hub selector on Trips / Vehicle / Overview.
+
+  EVENTS: none emitted. Listens to hashchange.
+-->
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Middle Mile · GLS Türkiye</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:13px;color:#262626;background:#f4f4f2;overflow:hidden}
+button{font-family:inherit;font-size:inherit;cursor:pointer}
+input{font-family:inherit}
+a{color:#1565d8;text-decoration:none;cursor:pointer}
+svg{display:block}
+/* ---------- top bar ---------- */
+.tb{height:54px;background:#0e1a38;color:#fff;display:flex;align-items:center;padding:0 14px 0 10px;gap:8px;position:relative;z-index:20}
+.gls{background:#ffd100;color:#0e1a38;font-weight:800;font-size:13px;letter-spacing:.5px;padding:3px 7px;border-radius:4px;margin-right:4px}
+.tb-ham{background:none;border:0;color:#fff;padding:4px;opacity:.9;display:flex}
+.tb-ham svg{width:19px;height:19px}
+.tb-title{font-size:15px;margin-left:4px;white-space:nowrap}
+.tb-sp{flex:1}
+.tb-f{display:flex;align-items:center;height:30px;margin-left:10px;position:relative}
+.tb-sel{background:#28355a;height:30px;display:flex;align-items:center;gap:7px;padding:0 10px;font-size:12.5px;white-space:nowrap;cursor:pointer}
+.tb-sel svg{width:11px;height:11px;opacity:.75}
+.tb-in{background:#18254a;border:0;height:30px;width:150px;color:#fff;padding:0 10px;font-size:12.5px;outline:none}
+.tb-in::placeholder{color:#8d97b3}
+.tb-ib{background:#18254a;border:0;height:30px;width:32px;color:#fff;display:flex;align-items:center;justify-content:center}
+.tb-ib svg{width:14px;height:14px}
+.tb-lbl{background:#33416a;height:30px;display:flex;align-items:center;padding:0 10px;font-size:12.5px}
+.tb-hub{background:#18254a;height:30px;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px;cursor:pointer;max-width:200px}
+.tb-hub span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-hub svg{width:11px;height:11px;opacity:.75;flex:none}
+.tb-date{background:#18254a;height:30px;display:flex;align-items:center;gap:12px;padding:0 10px;font-size:12.5px;white-space:nowrap}
+.tb-date i{font-style:normal;opacity:.7}
+.tb-date svg{width:13px;height:13px;opacity:.8}
+.tb-ico{width:28px;height:28px;display:flex;align-items:center;justify-content:center;margin-left:4px;position:relative;opacity:.95}
+.tb-ico svg{width:17px;height:17px}
+.tb-ico b{position:absolute;top:-3px;right:-3px;background:#1d5ad6;color:#fff;font-size:10px;border-radius:9px;padding:1px 5px;font-weight:600}
+.tb-av{width:26px;height:26px;border-radius:50%;background:#1d5ad6;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:600;margin-left:8px}
+.hub-dd{position:absolute;top:34px;left:0;background:#fff;color:#262626;min-width:260px;box-shadow:0 6px 18px rgba(0,0,0,.18);border-radius:4px;padding:4px 0;z-index:40}
+.hub-dd div{padding:8px 12px;cursor:pointer;font-size:12.5px}
+.hub-dd div:hover{background:#f0f5ff}
+.hub-dd div.on{background:#e6f0ff;font-weight:600}
+/* ---------- frame ---------- */
+.frame{display:flex;height:calc(100vh - 54px)}
+.rail{width:50px;flex:none;background:#eceef1;border-right:1px solid #e0e2e6;padding-top:8px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.rail a{width:42px;padding:7px 0 5px;border-radius:6px;color:#7a8191;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px}
+.rail a svg{width:17px;height:17px}
+.rail a:hover{background:#e2e5ea;color:#4a5160}
+.rail a.on{background:#dfe8fa;color:#1565d8}
+main{flex:1;min-width:0;overflow:auto;position:relative}
+/* ---------- status tabs ---------- */
+.stabs{background:#fff;display:flex;padding:0 8px;margin:0 0 8px;border-bottom:1px solid #eee}
+.stab{padding:17px 16px 14px;color:#262626;cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:2px solid transparent;font-size:13px;white-space:nowrap}
+.stab .pill{background:#8f8f8f;color:#fff;border-radius:9px;font-size:10.5px;min-width:19px;height:17px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;font-weight:600}
+.stab.on{color:#1557c0;border-bottom-color:#1557c0}
+.stab.on .pill{background:#1557c0}
+.stab:hover{color:#1557c0}
+/* ---------- toolbar / buttons ---------- */
+.toolbar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fff;border-bottom:1px solid #eee}
+.toolbar .sp{flex:1}
+.btn{height:30px;padding:0 15px;border-radius:3px;border:1px solid #1565d8;background:#fff;color:#1565d8;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.lt{background:#e8f1ff}
+.btn.pri{background:#1557c0;border-color:#1557c0;color:#fff}
+.btn.pri:hover{background:#1a63d8}
+.btn:hover{border-color:#3b82f6}
+.btn-ic{width:34px;height:30px;border-radius:3px;border:1px solid #1565d8;background:#fff;color:#1565d8;display:inline-flex;align-items:center;justify-content:center}
+.btn-ic.lt{background:#e8f1ff}
+.btn-ic svg{width:15px;height:15px}
+.gear{color:#1557c0;display:flex}
+.gear svg{width:18px;height:18px}
+.pager{display:flex;align-items:center;gap:6px;color:#bfbfbf;font-size:12px}
+.pager b{color:#1565d8;font-weight:600;padding:0 2px}
+.pager .pg{color:#595959;cursor:pointer;padding:0 3px}
+.pager .pg.on{color:#1565d8;font-weight:700}
+.pp{height:30px;border:1px solid #d9d9d9;border-radius:3px;padding:0 9px;display:flex;align-items:center;gap:8px;font-size:12.5px;color:#262626;background:#fff}
+.pp svg{width:10px;height:10px;color:#999}
+.ddwrap{position:relative}
+.dd{position:absolute;top:34px;left:0;background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.14);border-radius:4px;padding:4px 0;min-width:84px;z-index:30}
+.dd div{padding:7px 14px;cursor:pointer}
+.dd div:hover{background:#f5f5f5}
+/* ---------- tables ---------- */
+.tw{margin:0 8px 8px;background:#fff;border-radius:2px;overflow:auto}
+table.t{width:100%;border-collapse:collapse;table-layout:fixed}
+.t th{background:#f0f4f7;font-weight:600;text-align:left;padding:11px 12px;font-size:12.5px;color:#1f1f1f;border-bottom:1px solid #e8e8e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.t th+th:before{content:"";position:absolute;left:0;top:30%;height:40%;border-left:1px solid #e1e5e9}
+.t td{padding:9px 12px;border-bottom:1px solid #f0f0f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+.t tr:hover td{background:#fafcff}
+.t tr.hero td{background:#fffbe6}
+.t tr.hero:hover td{background:#fff6cc}
+.t td.c,.t th.c{text-align:center}
+.t .cb{width:14px;height:14px;border:1px solid #d9d9d9;border-radius:2px;display:inline-block;vertical-align:middle;background:#fff}
+.t .empty{text-align:center;color:#595959;padding:20px}
+.t.setup td{padding:8px 12px}
+.t.setup th{padding:10px 12px}
+.st{display:inline-flex;align-items:center;gap:6px}
+.st i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.tag{display:inline-block;border-radius:3px;padding:1px 7px;font-size:11.5px;border:1px solid}
+.tag.pos{color:#389e0d;border-color:#b7eb8f;background:#f6ffed}
+.tag.con{color:#d46b08;border-color:#ffd591;background:#fff7e6}
+.acts{display:flex;gap:12px;color:#1565d8;align-items:center}
+.acts svg{width:15px;height:15px}
+.acts .x{color:#1565d8}
+.lnk{color:#1565d8;cursor:pointer}
+/* ---------- filters row (vehicle page / setup) ---------- */
+.frow{display:flex;align-items:center;gap:8px;padding:12px 14px;background:#fff;flex-wrap:nowrap}
+.frow .fl{font-size:10.5px;color:#262626;white-space:nowrap}
+.fin{height:28px;border:1px solid #d9d9d9;border-radius:3px;padding:0 9px;font-size:12px;color:#262626;width:140px;outline:none;background:#fff}
+.fin::placeholder{color:#bfbfbf}
+.fsel{height:28px;border:1px solid #d9d9d9;border-radius:3px;padding:0 9px;font-size:12px;color:#bfbfbf;width:140px;display:flex;align-items:center;justify-content:space-between;background:#fff;white-space:nowrap;overflow:hidden}
+.fsel.v{color:#262626}
+.fsel svg{width:10px;height:10px;color:#999;flex:none}
+.flink{color:#1565d8;display:flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer;margin-left:10px}
+.flink svg{width:13px;height:13px}
+.freset{color:#f5222d;font-size:12.5px;margin-left:14px;cursor:pointer}
+/* ---------- setup ---------- */
+.sband{height:54px;background:#f4f4f2;border-bottom:1px solid #e3e3e0;display:flex;align-items:stretch;justify-content:flex-end;padding:0 6px}
+.sband.left{justify-content:flex-start;background:#f4f4f2}
+.sband .s{display:flex;align-items:center;padding:0 13px;font-size:13.5px;color:#262626;border-left:1px dashed #cfcfcf;cursor:pointer;white-space:nowrap}
+.sband .s:first-child{border-left:0}
+.sband .s.on{font-weight:700}
+.sband .s.inert{cursor:default}
+.sband .s:not(.inert):hover{color:#1557c0}
+.subtabs{display:flex;background:#fff;margin:8px 8px 0;padding:0 8px}
+.subtabs div{padding:14px 16px 12px;cursor:pointer;border-bottom:2px solid transparent}
+.subtabs div.on{color:#1557c0;border-bottom-color:#1557c0;font-weight:600}
+.seg{display:flex}
+.seg div{height:30px;padding:0 15px;display:flex;align-items:center;border:1px solid #1565d8;color:#1565d8;cursor:pointer;font-size:12.5px}
+.seg div:first-child{border-radius:3px 0 0 3px}
+.seg div:last-child{border-radius:0 3px 3px 0;border-left:0}
+.seg div.on{background:#1557c0;color:#fff}
+.smsg{padding:80px;text-align:center;color:#8c8c8c}
+/* ---------- overview ---------- */
+.ov{padding:16px 12px 24px;display:grid;grid-template-columns:1fr 340px;gap:16px}
+.ov h3{font-size:15px;font-weight:600;margin:4px 0 10px;color:#262626}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{background:#fff;border:1px solid #e6e6e6;border-bottom:3px solid #1d5ad6;padding:14px 12px 12px;cursor:pointer;min-height:76px}
+.card.or{border-bottom-color:#f08a4b}
+.card .n{font-size:19px;font-weight:600;color:#434343}
+.card .l{font-size:12.5px;color:#434343;margin-top:6px}
+.card:hover{box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.dock{background:#fff;border:1px solid #e6e6e6;padding:16px 16px 18px}
+.dock .tot{font-size:17px;font-weight:600}
+.dock .row{display:flex;align-items:center;gap:18px;margin-top:10px}
+.leg div{display:flex;align-items:center;gap:7px;font-size:12.5px;margin:6px 0;color:#434343}
+.leg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.dock-list{margin-top:14px;border-top:1px solid #f0f0f0;padding-top:8px}
+.dock-list div{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;color:#595959}
+.dock-list b{font-weight:500;color:#262626}
+.lm{grid-column:1 / span 2}
+.lmt{background:#fff;border:1px solid #e6e6e6}
+.bar{height:6px;background:#f0f0f0;border-radius:3px;width:90px;display:inline-block;vertical-align:middle;margin-right:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:#52c41a}
+/* ---------- detail ---------- */
+.dhead{display:flex;align-items:center;padding:18px 14px 6px;gap:10px}
+.back{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px;cursor:pointer;color:#262626}
+.back svg{width:16px;height:16px}
+.dcard{background:#fff;margin:12px 12px 14px;border:1px solid #e3e3e3;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.06);padding:16px 22px 6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:4px 18px}
+.kv{margin-bottom:14px;min-width:0}
+.kv .k{font-size:11px;color:#595959;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kv .v{font-size:13px;font-weight:600;color:#1f1f1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kv .v.na{color:#8c8c8c;font-weight:500}
+.dtabs{display:flex;align-items:center;background:#fff;margin:0 12px;padding:0 8px}
+.dtabs .tb2{padding:15px 16px 13px;cursor:pointer;border-bottom:2px solid transparent}
+.dtabs .tb2.on{color:#1557c0;border-bottom-color:#1557c0}
+.dtabs .sp{flex:1}
+.dtw{margin:0 12px 12px}
+/* ---------- create trip ---------- */
+.ct{background:#fff;display:flex;padding:16px 14px 40px;gap:20px}
+.ct .form{flex:1}
+.ct .row{display:flex;align-items:center;margin:20px 0 0}
+.ct label{width:210px;font-size:13px}
+.ct label i{color:#f5222d;font-style:normal}
+.csel{width:300px;height:32px;border:1px solid #d9d9d9;border-radius:3px;display:flex;align-items:center;justify-content:space-between;padding:0 11px;color:#bfbfbf;font-size:12.5px;position:relative;cursor:pointer;background:#fff}
+.csel.v{color:#262626}
+.csel.err{border-color:#ff4d4f}
+.csel svg{width:11px;height:11px;color:#999}
+.csel .opts{position:absolute;top:34px;left:-1px;right:-1px;background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.14);border-radius:3px;z-index:20;max-height:230px;overflow:auto;padding:4px 0}
+.csel .opts div{padding:7px 11px;color:#262626}
+.csel .opts div small{color:#8c8c8c;margin-left:6px}
+.csel .opts div:hover{background:#f0f5ff}
+.cerr{color:#ff4d4f;font-size:11.5px;margin:4px 0 0 210px}
+.addmv{margin:14px 0 0 210px;color:#1565d8;cursor:pointer;display:inline-flex;gap:6px;align-items:center;font-size:12.5px;font-weight:500}
+.mv{margin:10px 0 0 210px;display:grid;grid-template-columns:150px 150px;gap:8px;width:308px}
+.mv input{height:30px;border:1px solid #d9d9d9;border-radius:3px;padding:0 9px;font-size:12px}
+.navs{width:400px;background:#fdf6b5;padding:16px 20px;align-self:flex-start}
+.navs h4{margin:0 0 10px;font-size:13px;display:flex;align-items:center;gap:6px}
+.navs ul{margin:0;padding-left:20px;line-height:1.9;font-size:13px}
+.navs ul ul{list-style:circle;padding-left:22px}
+.navs a{font-size:11.5px;font-weight:600}
+/* ---------- modal / toast / drawer ---------- */
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:flex-start;justify-content:center}
+.mdl{background:#fff;border-radius:6px;margin-top:98px;box-shadow:0 8px 30px rgba(0,0,0,.25);overflow:hidden}
+.mdl .mh{display:flex;align-items:center;justify-content:space-between;padding:16px 16px;border-bottom:1px solid #eee;font-size:15px;font-weight:600}
+.mdl .mh span{cursor:pointer;display:flex}
+.mdl .mh svg{width:16px;height:16px}
+.mdl .mb{padding:16px}
+.drop{background:#f5f5f5;border:1px dashed transparent;padding:30px 20px 26px;text-align:center;cursor:pointer}
+.drop:hover{border-color:#1565d8}
+.drop svg{width:48px;height:40px;margin:0 auto 10px;color:#bdbdbd}
+.drop p{margin:0;font-size:12.5px;font-weight:600;line-height:1.5}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.16);border-radius:4px;padding:10px 16px;display:flex;gap:8px;align-items:center;z-index:200;font-size:13px;transition:opacity .25s}
+.toast svg{width:16px;height:16px}
+.drawer{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.3)}
+.drawer .p{position:absolute;left:0;top:0;bottom:0;width:270px;background:#fff;box-shadow:2px 0 10px rgba(0,0,0,.15);overflow:auto;padding:10px 0}
+.drawer .g{padding:10px 18px;font-weight:600;color:#262626;display:flex;justify-content:space-between}
+.drawer .g svg{width:11px;height:11px;color:#999}
+.drawer .it{padding:8px 18px 8px 34px;color:#434343;cursor:pointer}
+.drawer .it.dim{color:#9a9a9a;cursor:default}
+.drawer .it:not(.dim):hover{background:#f0f5ff;color:#1557c0}
+.drawer .it.on{color:#1557c0;background:#e6f0ff}
+@media (max-width:1360px){.t th,.t td{padding-left:9px;padding-right:9px;font-size:12px}.stab{padding-left:13px;padding-right:13px}}
+.chat{position:fixed;right:22px;bottom:22px;width:46px;height:46px;border-radius:50%;background:#1565d8;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 4px 12px rgba(21,101,216,.35);z-index:10}
+.chat svg{width:20px;height:20px}
+</style>
+</head>
+<body>
+<div id="top"></div>
+<div class="frame"><nav class="rail" id="rail"></nav><main id="main"></main></div>
+<div class="chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg></div>
+<div id="layer"></div>
+<script src="../shared/data.js"></script>
+<script>
+(function(){
+const D = window.DEMO, H = D.hero;
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const DAY = '12/01/2027', DAYD = '12-01-2027';
+
+/* ---------- icons ---------- */
+const sv = (p, f) => `<svg viewBox="0 0 24 24" fill="${f?'currentColor':'none'}" stroke="${f?'none':'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const I = {
+  ham: sv('<path d="M4 6h16M4 12h16M4 18h16"/>'),
+  chev: sv('<path d="M6 9l6 6 6-6"/>'),
+  search: sv('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
+  cal: sv('<rect x="4" y="5" width="16" height="15" rx="1"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
+  grid: sv('<rect x="4" y="4" width="4" height="4"/><rect x="10" y="4" width="4" height="4"/><rect x="16" y="4" width="4" height="4"/><rect x="4" y="10" width="4" height="4"/><rect x="10" y="10" width="4" height="4"/><rect x="16" y="10" width="4" height="4"/><rect x="4" y="16" width="4" height="4"/><rect x="10" y="16" width="4" height="4"/><rect x="16" y="16" width="4" height="4"/>', 1),
+  help: sv('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>'),
+  bell: sv('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>'),
+  clock: sv('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  dl: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
+  ref: sv('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>'),
+  gear: sv('<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7 7 0 0 1-2 1.2L14.8 21h-4l-.3-2.4a7 7 0 0 1-2-1.2l-2 .7-2-3.4 1.7-1.2a7 7 0 0 1 0-3l-1.7-1.2 2-3.4 2 .7a7 7 0 0 1 2-1.2L10.8 3h4l.3 2.4a7 7 0 0 1 2 1.2l1.9-.7 2 3.4-1.6 1.2a7 7 0 0 1 0 3z"/>', 0),
+  eye: sv('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  print: sv('<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"/>'),
+  x: sv('<path d="M6 6l12 12M18 6L6 18"/>'),
+  pen: sv('<path d="M4 20h4L19 9l-4-4L4 16zM4 22h16"/>'),
+  trash: sv('<path d="M5 7h14l-1.2 13H6.2zM9 7V4h6v3M3 7h18"/>', 0),
+  cloud: '<svg viewBox="0 0 48 40" fill="currentColor"><path d="M38.5 16.2A14 14 0 0 0 11.3 12 10.5 10.5 0 0 0 12 33h25a8.5 8.5 0 0 0 1.5-16.8zM27 22v8h-6v-8h-6l9-9 9 9z"/></svg>',
+  info: sv('<circle cx="12" cy="12" r="10" fill="#1f1f1f" stroke="none"/><path d="M12 11v6M12 7.5h.01" stroke="#fff"/>'),
+  left: sv('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+  filt: sv('<path d="M4 5h16l-6 7v6l-4 2v-8z"/>'),
+  ok: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#52c41a"/><path d="M7 12.5l3.2 3L17 9" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
+  err: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ff4d4f"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  truck: sv('<path d="M2 6h12v10H2zM14 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>'),
+  inb: sv('<path d="M4 14h4l2 3h4l2-3h4M4 14l2-9h12l2 9v6H4z"/>'),
+  dash: sv('<rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="5"/><rect x="13" y="10" width="8" height="11"/><rect x="3" y="13" width="8" height="8"/>'),
+  cog: sv('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'),
+  plus: sv('<path d="M12 5v14M5 12h14"/>')
+};
+
+/* ---------- hubs / people ---------- */
+const HUB = { AS: D.hubs.AS, EU: D.hubs.EU };
+const hubKey = code => code === 'IST_EU_HUB' ? 'EU' : 'AS';
+const USER = { AS: { n: 'Murat Ertaş', c: 'M' }, EU: { n: 'Levent Koç', c: 'L' } };
+const pName = s => String(s).split(' (')[0];
+
+/* ---------- phase clock ---------- */
+const PH = ['loading','loaded','departed','expected','arrived','unloading','completed'];
+const PHASE_OF = { 'trips-as-loading':0, 'trips-as-loaded':1, 'trips-as-departed':2, 'inbound-eu-expected':3, 'inbound-eu-arrived':4, 'inbound-eu-unloading':5, 'inbound-eu-completed':6, 'overview-eu':5 };
+
+/* ---------- middle-mile trips (DEMO.mmTrips + fillers so lists aren't empty) ---------- */
+const mt = id => D.mmTrips.find(t => t.id === id) || {};
+const hero = mt(H.mmTrip), t311 = mt('IST_AS_HUB000311'), tKdk = mt(H.branchToHubTrip), t327 = mt(H.hubToBranchTrip);
+const rep = (v, n) => Array(n).fill(v);
+// per trip & hub: tab per phase [0..6], label per phase, last-updated per phase, #waybills to unload per phase, vacancy per phase
+const TRIPS = [
+  /* clock: phases 0–2 = Asia hub evening 12 Jan (~21:15–22:06); phases 3–6 = Europe hub night 13 Jan (~03:40–04:15). upd 'DD HH:MM' pins a day. */
+  { ...hero, make: 'TAUTLINER_136', sched: '03:50', dockAt: { AS: hero.dock, EU: 'IST_EU_HUB_DOCK_3' }, gateAt: { AS: hero.gate, EU: 'GATE_1' }, linger: true,
+    AS: { tab: ['Loading','Loaded','Departed','Departed','Departed','Departed','Completed'], upd: ['21:15','21:46','22:06','22:06','22:06','22:06','04:12'] },
+    EU: { tab: ['Expected','Expected','Expected','Expected','Arrived','Unloading','Completed'], lbl: ['Loading','Loaded','In Transit','In Transit','Arrived','Unloading','Unloading Completed'],
+          upd: ['21:15','21:46','22:06','22:06','03:53','03:58','04:12'], wb: [612,612,612,612,612,263,0], vac: [52,18,18,18,18,57,100], post: rep(100,7) } },
+  { ...t311, make: 'TAUTLINER_136', sched: '03:20', dockAt: { AS: t311.dock, EU: 'IST_EU_HUB_DOCK_1' }, gateAt: { AS: t311.gate, EU: 'GATE_2' }, linger: true,
+    AS: { tab: ['Departed','Departed','Departed','Departed','Completed','Completed','Completed'], upd: ['21:34','21:34','21:34','21:34','03:38','03:38','03:38'] },
+    EU: { tab: ['Expected','Expected','Expected','Unloading','Completed','Completed','Completed'], lbl: ['In Transit','In Transit','In Transit','Unloading','Unloading Completed','Unloading Completed','Unloading Completed'],
+          upd: ['21:34','21:34','21:34','03:24','03:38','03:38','03:38'], wb: [540,540,540,138,0,0,0], vac: [21,21,21,74,100,100,100], post: rep(100,7) } },
+  { id: 'IST_AS_HUB000313', vehicle: '34 GLS 718', route: 'IST_AS_EU_LH', connection: '22:30', from: 'IST_AS_HUB', to: 'IST_EU_HUB', make: 'TAUTLINER_136', sched: '04:20', waybills: 0, bags: 0,
+    dockAt: { AS: 'IST_AS_HUB_DOCK_3', EU: '' }, gateAt: { AS: 'GATE_1', EU: '' },
+    AS: { tab: ['Loading','Loading','Loading','Departed','Departed','Departed','Departed'], upd: ['21:20','21:41','22:04','22:36','22:36','22:36','22:36'] },
+    EU: { tab: rep('Expected',7), lbl: ['Loading','Loading','Loading','In Transit','In Transit','In Transit','In Transit'], upd: ['21:20','21:41','22:04','22:36','22:36','22:36','22:36'], wb: [212,388,455,498,498,498,498], vac: [74,52,44,38,38,38,38], post: rep(100,7) } },
+  { id: 'IST_EU_HUB000326', vehicle: '34 GLS 730', route: 'IST_EU_AS_LH', connection: '21:45', from: 'IST_EU_HUB', to: 'IST_AS_HUB', make: 'TAUTLINER_136', sched: '03:40',
+    dockAt: { EU: ['IST_EU_HUB_DOCK_2','IST_EU_HUB_DOCK_2','','','','',''], AS: ['','','','','IST_AS_HUB_DOCK_1','IST_AS_HUB_DOCK_1','IST_AS_HUB_DOCK_1'] }, gateAt: { EU: 'GATE_2', AS: 'GATE_2' },
+    EU: { tab: ['Loading','Loaded','Departed','Departed','Departed','Departed','Departed'], upd: ['21:12','21:38','21:52','21:52','21:52','21:52','21:52'], vac: [31,22,22,22,22,22,22], post: rep(null,7) },
+    AS: { tab: ['Expected','Expected','Expected','Expected','Arrived','Unloading','Unloading'], lbl: ['Loading','Loaded','In Transit','In Transit','Arrived','Unloading','Unloading'], upd: ['21:12','21:38','21:52','21:52','03:44','03:58','04:09'], wb: [486,486,486,486,486,402,311] } },
+  { id: 'IST_AS_HUB000314', vehicle: '34 GLS 721', route: 'AS_KDK_FEED', connection: '07:30', from: 'IST_AS_HUB', to: 'KADIKOY', make: 'GLS_VAN', dockAt: { AS: '' }, gateAt: { AS: '' },
+    AS: { tab: rep('Created',7), upd: rep('16:20',7) } },
+  { id: 'IST_AS_HUB000315', vehicle: '34 GLS 724', route: 'AS_UMR_FEED', connection: '07:30', from: 'IST_AS_HUB', to: 'UMRANIYE', make: 'GLS_VAN', dockAt: { AS: '' }, gateAt: { AS: '' },
+    AS: { tab: rep('Created',7), upd: rep('16:22',7) } },
+  { id: 'ATASEHIR_AS_000017', vehicle: '34 ATS 118', route: 'ATS_AS_FEED', connection: '19:00', from: 'ATASEHIR', to: 'IST_AS_HUB', make: 'GLS_VAN', sched: '19:35',
+    dockAt: { AS: ['IST_AS_HUB_DOCK_4','','','',  '','',''] }, gateAt: { AS: 'GATE_2' },
+    AS: { tab: ['Unloading','Completed','Completed','Completed','Completed','Completed','Completed'], upd: ['21:08','21:24','21:24','21:24','21:24','21:24','21:24'], wb: [31,0,0,0,0,0,0] } },
+  { id: 'UMRANIYE_AS_000022', vehicle: '34 UMR 305', route: 'UMR_AS_FEED', connection: '18:30', from: 'UMRANIYE', to: 'IST_AS_HUB', make: 'GLS_VAN', sched: '19:05',
+    dockAt: { AS: ['','','','','','',''] }, gateAt: { AS: 'GATE_2' },
+    AS: { tab: rep('Completed',7), upd: rep('19:58',7), wb: rep(0,7) } },
+  { ...tKdk, make: 'GLS_VAN', sched: '19:12', dockAt: { AS: tKdk.dock }, gateAt: { AS: tKdk.gate },
+    AS: { tab: rep('Completed',7), upd: rep('19:31',7), wb: rep(0,7) } },
+  { id: 'IST_AS_HUB000310', vehicle: '34 GLS 727', route: 'AS_ATS_FEED', connection: '07:30', from: 'IST_AS_HUB', to: 'ATASEHIR', make: 'GLS_VAN', dockAt: { AS: 'IST_AS_HUB_DOCK_3' }, gateAt: { AS: 'GATE_2' }, AS: { tab: rep('Completed',7), upd: rep('12 08:18',7) } },
+  { id: 'IST_AS_HUB000309', vehicle: '34 GLS 724', route: 'AS_UMR_FEED', connection: '07:30', from: 'IST_AS_HUB', to: 'UMRANIYE', make: 'GLS_VAN', dockAt: { AS: 'IST_AS_HUB_DOCK_2' }, gateAt: { AS: 'GATE_2' }, AS: { tab: rep('Completed',7), upd: rep('12 08:06',7) } },
+  { id: 'IST_AS_HUB000308', vehicle: '34 GLS 721', route: 'AS_KDK_FEED', connection: '07:30', from: 'IST_AS_HUB', to: 'KADIKOY', make: 'GLS_VAN', dockAt: { AS: 'IST_AS_HUB_DOCK_1' }, gateAt: { AS: 'GATE_2' }, AS: { tab: rep('Completed',7), upd: rep('12 08:12',7) } },
+  { id: 'SISLI_EU_000018', vehicle: '34 SSL 221', route: 'SSL_EU_FEED', connection: '18:50', from: 'SISLI', to: 'IST_EU_HUB', make: 'GLS_VAN', sched: '19:30',
+    dockAt: { EU: '' }, gateAt: { EU: 'GATE_2' },
+    EU: { tab: rep('Completed',7), lbl: rep('Unloading Completed',7), upd: rep('20:41',7), wb: rep(0,7), vac: rep(100,7), post: rep(100,7) } },
+  { ...t327, make: 'GLS_VAN', dockAt: { EU: t327.dock }, gateAt: { EU: t327.gate },
+    EU: { tab: ['Created','Created','Created','Created','Created','Loading','Loading'], upd: ['17:10','17:10','17:10','17:10','17:10','04:05','04:14'], vac: [100,100,100,100,100,64,51], post: rep(null,7) } },
+  { id: 'IST_EU_HUB000328', vehicle: '34 GLS 735', route: 'EU_SSL_FEED', connection: '07:30', from: 'IST_EU_HUB', to: 'SISLI', make: 'GLS_VAN', dockAt: { EU: '' }, gateAt: { EU: '' },
+    EU: { tab: rep('Created',7), upd: rep('17:12',7), vac: rep(100,7), post: rep(null,7) } },
+  { id: 'BESIKTAS_EU_000021', vehicle: '34 BSK 310', route: 'BSK_EU_FEED', connection: '18:40', from: 'BESIKTAS', to: 'IST_EU_HUB', make: 'GLS_VAN', sched: '19:20', dockAt: { EU: 'IST_EU_HUB_DOCK_2' }, gateAt: { EU: 'GATE_2' },
+    EU: { tab: rep('Completed',7), upd: rep('19:48',7), wb: rep(0,7) } },
+  { id: 'IST_EU_HUB000323', vehicle: '34 GLS 735', route: 'EU_SSL_FEED', connection: '07:30', from: 'IST_EU_HUB', to: 'SISLI', make: 'GLS_VAN', dockAt: { EU: 'IST_EU_HUB_DOCK_4' }, gateAt: { EU: 'GATE_2' }, EU: { tab: rep('Completed',7), upd: rep('12 08:21',7) } },
+  { id: 'IST_EU_HUB000322', vehicle: '34 GLS 733', route: 'EU_BSK_FEED', connection: '07:30', from: 'IST_EU_HUB', to: 'BESIKTAS', make: 'GLS_VAN', dockAt: { EU: 'IST_EU_HUB_DOCK_4' }, gateAt: { EU: 'GATE_2' }, EU: { tab: rep('Completed',7), upd: rep('12 08:34',7) } }
+];
+const at = (v, p) => Array.isArray(v) ? v[p] : v;
+function tripAt(t, hk, p) {
+  const s = t[hk]; if (!s) return null;
+  const tab = s.tab[p];
+  return { t, tab, label: (s.lbl && s.lbl[p]) || tab, upd: s.upd[p], wb: s.wb ? s.wb[p] : 0,
+    vac: s.vac ? s.vac[p] : null, post: s.post ? s.post[p] : null, dock: at(t.dockAt[hk], p) || '', gate: t.gateAt[hk] || '' };
+}
+const MM_TABS = ['Created','Expected','Arrived','Unloading','Loading','Loaded','Departed','Completed'];
+const VEH_TABS = ['Expected','Arrived','Unloading','Loading','Outbound'];
+function vehTab(r, hk) {
+  const t = r.t, here = HUB[hk].code;
+  if (r.tab === 'Expected') return 'Expected';
+  if (r.tab === 'Arrived') return 'Arrived';
+  if (r.tab === 'Unloading') return 'Unloading';
+  if (['Created','Loading','Loaded'].includes(r.tab) && t.from === here) return 'Loading';
+  if (r.tab === 'Departed' && t.from === here) return 'Outbound';
+  if (r.tab === 'Completed' && t.to === here && t.linger) return 'Loading';
+  return null;
+}
+
+/* ---------- routing / masters (DEMO + GLS fillers) ---------- */
+const ROUTES = D.routes.concat([
+  { code: 'AS_KDK_FEED', origin: 'IST_AS_HUB', destination: 'KADIKOY', nodes: 2, name: 'Asia hub → Kadıköy', make: 'GLS_VAN' },
+  { code: 'AS_UMR_FEED', origin: 'IST_AS_HUB', destination: 'UMRANIYE', nodes: 2, name: 'Asia hub → Ümraniye', make: 'GLS_VAN' },
+  { code: 'AS_ATS_FEED', origin: 'IST_AS_HUB', destination: 'ATASEHIR', nodes: 2, name: 'Asia hub → Ataşehir', make: 'GLS_VAN' },
+  { code: 'UMR_AS_FEED', origin: 'UMRANIYE', destination: 'IST_AS_HUB', nodes: 2, name: 'Ümraniye → Asia hub', make: 'GLS_VAN' },
+  { code: 'ATS_AS_FEED', origin: 'ATASEHIR', destination: 'IST_AS_HUB', nodes: 2, name: 'Ataşehir → Asia hub', make: 'GLS_VAN' },
+  { code: 'EU_SSL_FEED', origin: 'IST_EU_HUB', destination: 'SISLI', nodes: 2, name: 'Europe hub → Şişli', make: 'GLS_VAN' },
+  { code: 'SSL_EU_FEED', origin: 'SISLI', destination: 'IST_EU_HUB', nodes: 2, name: 'Şişli → Europe hub', make: 'GLS_VAN' },
+  { code: 'BSK_EU_FEED', origin: 'BESIKTAS', destination: 'IST_EU_HUB', nodes: 2, name: 'Beşiktaş → Europe hub', make: 'GLS_VAN' }
+]);
+const ROUTE_MAKE_COUNT = { TAUTLINER_136: 4, GLS_VAN: 2 };
+function connCode(c) {
+  const map = { 'IST_AS_EU_LH|IST_AS_HUB|21:30': '2130', 'IST_AS_EU_LH|IST_AS_HUB|22:00': '2200', 'IST_AS_EU_LH|IST_EU_HUB|03:50': '2200', 'KDK_AS_FEED|KADIKOY|18:45': '1845', 'EU_BSK_FEED|IST_EU_HUB|07:30': '0730', 'EU_BSK_FEED|BESIKTAS|08:30': '0730' };
+  return c.route + '_' + (c.code || map[c.route + '|' + c.hub + '|' + (c.dep !== '—' ? c.dep : c.arr)] || '01');
+}
+const CONNS = D.connections.concat([
+  { route: 'IST_AS_EU_LH', hub: 'IST_EU_HUB', arr: '03:20', dep: '—', mode: 'SURFACE', code: '2130' },
+  { route: 'IST_AS_EU_LH', hub: 'IST_AS_HUB', arr: '—', dep: '22:30', mode: 'SURFACE', code: '2230' },
+  { route: 'IST_AS_EU_LH', hub: 'IST_EU_HUB', arr: '04:20', dep: '—', mode: 'SURFACE', code: '2230' },
+  { route: 'IST_EU_AS_LH', hub: 'IST_EU_HUB', arr: '—', dep: '21:45', mode: 'SURFACE', code: '2145' },
+  { route: 'IST_EU_AS_LH', hub: 'IST_AS_HUB', arr: '03:40', dep: '—', mode: 'SURFACE', code: '2145' },
+  { route: 'KDK_AS_FEED', hub: 'IST_AS_HUB', arr: '19:12', dep: '—', mode: 'SURFACE', code: '1845' },
+  { route: 'UMR_AS_FEED', hub: 'UMRANIYE', arr: '—', dep: '18:30', mode: 'SURFACE', code: '1830' },
+  { route: 'UMR_AS_FEED', hub: 'IST_AS_HUB', arr: '19:05', dep: '—', mode: 'SURFACE', code: '1830' },
+  { route: 'ATS_AS_FEED', hub: 'ATASEHIR', arr: '—', dep: '19:00', mode: 'SURFACE', code: '1900' },
+  { route: 'ATS_AS_FEED', hub: 'IST_AS_HUB', arr: '19:35', dep: '—', mode: 'SURFACE', code: '1900' },
+  { route: 'AS_KDK_FEED', hub: 'IST_AS_HUB', arr: '—', dep: '07:30', mode: 'SURFACE', code: '0730' },
+  { route: 'AS_KDK_FEED', hub: 'KADIKOY', arr: '08:10', dep: '—', mode: 'SURFACE', code: '0730' },
+  { route: 'SSL_EU_FEED', hub: 'SISLI', arr: '—', dep: '18:50', mode: 'SURFACE', code: '1850' },
+  { route: 'SSL_EU_FEED', hub: 'IST_EU_HUB', arr: '19:30', dep: '—', mode: 'SURFACE', code: '1850' },
+  { route: 'EU_SSL_FEED', hub: 'IST_EU_HUB', arr: '—', dep: '07:30', mode: 'SURFACE', code: '0730' },
+  { route: 'EU_SSL_FEED', hub: 'SISLI', arr: '08:20', dep: '—', mode: 'SURFACE', code: '0730' }
+]).map(c => ({ ...c, cc: connCode(c) }));
+const ROUTE_ORDER = ROUTES.map(r => r.code);
+CONNS.sort((a, b) => ROUTE_ORDER.indexOf(a.route) - ROUTE_ORDER.indexOf(b.route) || a.cc.localeCompare(b.cc) || ((a.dep !== '—' ? 0 : 1) - (b.dep !== '—' ? 0 : 1)));
+const MAKE_BY_CODE = Object.fromEntries(D.vehicleMakes.map(m => [m.code, m]));
+const ADMIN = 'GLS_ADMIN@GLS-TR', ADMIN_T = '05-01-2027 11:42:18';
+
+/* ---------- bags & waybills on the hero trip ---------- */
+const bskParcels = D.parcels.filter(p => p.branch === 'BSK');
+const HERO_BAGS = (() => {
+  const b45 = D.bags.find(b => b.id === H.bag), b44 = D.bags.find(b => b.id === 'GLSBAG044');
+  const list = [b45, b44];
+  const dests = ['BESIKTAS','SISLI','BESIKTAS','SISLI','IST_EU_HUB','BESIKTAS','SISLI','BESIKTAS'];
+  let total = b45.cns + b44.cns, totalKg = 0;
+  for (let i = 0; i < hero.bags - 2; i++) {
+    const n = 47 + i, cns = 9 + ((n * 7) % 9);
+    total += cns;
+    list.push({ id: 'GLSBAG0' + String(n).padStart(2, '0'), cns, kg: +(cns * 2.6 + (n % 5)).toFixed(1), origin: 'IST_AS_HUB', destination: 'IST_EU_HUB',
+      cnDestination: dests[n % dests.length], type: n % 4 === 0 ? 'Premium Service Bag' : 'Express Service Bag', tag: n % 6 === 0 ? 'Console' : 'Positive' });
+  }
+  // scale the last bag so the trip adds up to its waybill count
+  list[list.length - 1].cns += hero.waybills - total;
+  return list;
+})();
+const BAG_LOAD_TIME = i => { if (i === 0) return '21:44'; if (i === 1) return '21:43'; return '21:' + String(15 + Math.floor(i * 27 / 46)).padStart(2,'0'); };
+function bagStatus(i, b, p) {
+  if (p === 0) return (b.id === H.bag || b.id === 'GLSBAG044' || i >= 33) ? 'Sealed' : 'Loaded';
+  if (p === 1) return 'Loaded';
+  if (p <= 3) return 'In Transit';
+  if (p === 4) return 'Reached at Hub';
+  if (p === 5) return (b.id === H.bag || i < 2 || i > 26) ? 'Reached at Hub' : 'Unloaded';
+  return 'Unloaded';
+}
+const WAYBILLS = (() => {
+  const rows = [{ cn: H.cn, bag: H.bag, service: H.service, pieces: H.pieces, kg: H.weightKg, branch: 'BESIKTAS', hero: true },
+                { cn: D.failedExample.cn, bag: H.bag, service: 'EXPRESS', pieces: 1, kg: 3.2, branch: 'BESIKTAS' }];
+  bskParcels.forEach((p, i) => rows.push({ cn: p.cn, bag: i < 12 ? H.bag : 'GLSBAG047', service: p.service, pieces: p.pieces, kg: p.weightKg, branch: 'BESIKTAS' }));
+  for (let i = 0; i < 6; i++) rows.push({ cn: 'GLSTR' + (10436 + i), bag: 'GLSBAG044', service: i % 3 ? 'EXPRESS' : 'PREMIUM', pieces: 1, kg: +(1.2 + i * 1.7).toFixed(1), branch: 'SISLI' });
+  return rows.sort((a, b) => (b.hero ? 1 : 0) - (a.hero ? 1 : 0) || (a.bag === H.bag ? 0 : 1) - (b.bag === H.bag ? 0 : 1));
+})();
+function wbStatus(w, p) {
+  if (p === 0) return w.bag === H.bag || w.bag === 'GLSBAG044' ? 'Added to Bag' : 'Loaded';
+  return ['', 'Loaded', 'In Transit', 'In Transit', 'Reached at Hub', 'Reached at Hub', 'Unloaded'][p];
+}
+
+/* ---------- hero trip tracking ---------- */
+const OPS = { AS: { id: 'IST_AS_OPS01', n: pName(D.people.hubOpAS) }, EU: { id: 'IST_EU_OPS02', n: pName(D.people.hubOpEU) } };
+const HERO_EVENTS = [
+  { p: 0, t: '20:40', hub: 'AS', src: 'Ops Dashboard', ev: 'Created', notes: 'Route ' + H.mmRoute + ' · Vehicle ' + H.mmVehicle },
+  { p: 0, t: '21:05', hub: 'AS', src: 'Ops Dashboard', ev: 'Dock Assigned', notes: hero.dock },
+  { p: 0, t: '21:15', hub: 'AS', src: 'Hub Ops App', ev: 'Loading Started', notes: hero.dock },
+  { p: 1, t: '21:46', hub: 'AS', src: 'Hub Ops App', ev: 'Trip Frozen', notes: hero.bags + ' bags · ' + hero.waybills + ' waybills', add: 'Scan gap: 0' },
+  { p: 2, t: '22:00', hub: 'AS', src: 'Hub Ops App', ev: 'Departed', notes: 'Seal ' + H.seal + ' · Odometer ' + H.odometerOut.toLocaleString('en-US') + ' km', add: 'Driver: ' + D.people.lineHaulDriver.name },
+  { p: 2, t: '22:02', hub: 'AS', src: 'Hub Ops App', ev: 'Docked Out', notes: hero.dock },
+  { p: 2, t: '22:06', hub: 'AS', src: 'Hub Ops App', ev: 'Gated Out', notes: hero.gate },
+  { p: 4, t: '03:49', hub: 'EU', src: 'Hub Ops App', ev: 'Gated In', notes: 'GATE_1' },
+  { p: 4, t: '03:52', hub: 'EU', src: 'Hub Ops App', ev: 'Arrived', notes: 'Odometer ' + H.odometerIn.toLocaleString('en-US') + ' km', add: 'Distance: ' + (H.odometerIn - H.odometerOut) + ' km' },
+  { p: 4, t: '03:53', hub: 'EU', src: 'Hub Ops App', ev: 'Seal Verified', notes: 'Seal ' + H.seal + ' matched' },
+  { p: 5, t: '03:56', hub: 'EU', src: 'Hub Ops App', ev: 'Docked In', notes: 'IST_EU_HUB_DOCK_3' },
+  { p: 5, t: '03:58', hub: 'EU', src: 'Hub Ops App', ev: 'Unloading Started', notes: 'IST_EU_HUB_DOCK_3' },
+  { p: 6, t: '04:12', hub: 'EU', src: 'Hub Ops App', ev: 'Completed', notes: hero.waybills + ' waybills unloaded', add: 'Short: 0 · Excess: 0' }
+];
+
+/* ---------- overview numbers ---------- */
+const OVERVIEW = {
+  EU: { veh: [['Departed', 9], ['Dock Assigned', 3], ['Docked In', 3], ['Docked Out', 6], ['Gated In', 8], ['Gated Out', 7], ['Loaded', 2]], bags: [['At Hub', 137], ['Loaded', 22]],
+        docks: [['IST_EU_HUB_DOCK_1', '34 GLS 709 · ' + t311.id], ['IST_EU_HUB_DOCK_2', ''], ['IST_EU_HUB_DOCK_3', H.mmVehicle + ' · ' + H.mmTrip], ['IST_EU_HUB_DOCK_4', t327.vehicle + ' · ' + t327.id]],
+        lm: [['Beşiktaş','BESIKTAS',14,0,14,486,458,28], ['Şişli','SISLI',12,1,11,431,402,22], ['Bakırköy','BAKIRKOY',11,0,11,377,361,16], ['Beyoğlu','BEYOGLU',9,1,8,298,270,19], ['Sarıyer','SARIYER',8,0,8,241,229,12], ['Kağıthane','KAGITHANE',10,0,10,352,333,19]] },
+  AS: { veh: [['Departed', 11], ['Dock Assigned', 2], ['Docked In', 2], ['Docked Out', 9], ['Gated In', 7], ['Gated Out', 10], ['Loaded', 1]], bags: [['At Hub', 64], ['Loaded', 46]],
+        docks: [['IST_AS_HUB_DOCK_1', '34 GLS 730 · IST_EU_HUB000326'], ['IST_AS_HUB_DOCK_2', '34 GLS 718 · IST_AS_HUB000313'], ['IST_AS_HUB_DOCK_3', ''], ['IST_AS_HUB_DOCK_4', '']],
+        lm: [['Kadıköy','KADIKOY',15,0,15,512,489,23], ['Ümraniye','UMRANIYE',12,0,12,404,383,21], ['Ataşehir','ATASEHIR',11,1,10,366,341,18], ['Üsküdar','USKUDAR',10,0,10,322,309,13], ['Maltepe','MALTEPE',9,0,9,287,271,16]] }
+};
+
+/* ---------- state ---------- */
+const STATE_KEYS = ['trips-as-loading','trips-as-loaded','trips-as-departed','trip-detail','inbound-eu-expected','inbound-eu-arrived','inbound-eu-unloading','inbound-eu-completed','overview-eu',
+  'setup-route','setup-connection','setup-vehicle-make','setup-bagging','setup-tat','setup-serviceability',
+  'create-trip','setup-routing','setup-exception','setup-bagging-series','setup-vehicle','setup-docks','setup-gates','setup-hubs'];
+let S = {}, ui = {};
+function parse() {
+  const p = new URLSearchParams(location.hash.replace(/^#/, ''));
+  let s = p.get('s'); if (!STATE_KEYS.includes(s)) s = STATE_KEYS[0];
+  let phase = PHASE_OF[s];
+  if (s === 'trip-detail') {
+    const ph = p.get('phase'), upto = p.get('upto');
+    if (ph && PH.includes(ph)) phase = PH.indexOf(ph);
+    else if (upto != null && upto !== '') { const u = +upto; phase = u <= 7 ? 0 : u === 8 ? 1 : u === 9 ? 2 : u === 10 ? 4 : 6; }
+    else phase = 2;
+  }
+  if (phase == null) phase = +(sessionStorage.getItem('mmPhase') || 2);
+  else sessionStorage.setItem('mmPhase', phase);
+  const page = s.startsWith('trips-') ? 'trips' : s.startsWith('inbound-') ? 'vehicle' : s === 'overview-eu' ? 'overview' : s === 'trip-detail' ? 'detail' : s === 'create-trip' ? 'create' : 'setup';
+  let hub = p.get('hub'); if (hub !== 'AS' && hub !== 'EU') hub = (page === 'vehicle' || page === 'overview') ? 'EU' : 'AS';
+  return { s, page, phase, hub, tab: p.get('tab') };
+}
+const go = (s, extra) => { location.hash = 's=' + s + (extra || ''); };
+const tripsStateFor = p => p <= 0 ? 'trips-as-loading' : p === 1 ? 'trips-as-loaded' : 'trips-as-departed';
+const vehStateFor = p => p <= 3 ? 'inbound-eu-expected' : p === 4 ? 'inbound-eu-arrived' : p === 5 ? 'inbound-eu-unloading' : 'inbound-eu-completed';
+
+/* ---------- chrome ---------- */
+function topbar(title, opt) {
+  opt = opt || {};
+  const hk = S.hub, u = opt.user || USER[hk];
+  let f = '';
+  if (opt.filters) {
+    f = `<div class="tb-f"><div class="tb-sel">Vehicle No. ${I.chev}</div><input class="tb-in" id="vsearch" placeholder="Search Vehicle No." autocomplete="off"><button class="tb-ib">${I.search}</button></div>
+      <div class="tb-f" id="hubbox"><span class="tb-lbl">Hub</span><div class="tb-hub" data-act="hubdd"><span>${esc(HUB[hk].name)}, ${HUB[hk].code}</span>${I.chev}</div></div>
+      ${opt.noDate ? '' : `<div class="tb-f"><div class="tb-sel">Last Updated ${I.chev}</div><div class="tb-date">${DAY} <i>→</i> ${S.phase >= 3 || S.page === 'overview' ? '13/01/2027' : DAY} ${I.cal}</div></div>`}`;
+  }
+  return `<div class="tb"><span class="gls">GLS</span><button class="tb-ham" data-act="menu">${sv('<path d="M4 6h16M4 12h16M4 18h16"/>')}</button>
+    <div class="tb-title">${esc(title)}</div><div class="tb-sp"></div>${f}
+    ${opt.filters ? `<span class="tb-ico">${I.grid}</span>` : ''}<span class="tb-ico">${I.help}</span>${opt.filters ? `<span class="tb-ico">${I.clock}</span>` : ''}<span class="tb-ico">${I.bell}<b>6</b></span>
+    <span class="tb-av" title="${esc(u ? u.n : '')}">${u ? u.c : 'G'}</span></div>`;
+}
+function rail() {
+  const items = [['trips', 'Trips', I.truck, tripsStateFor(S.phase)], ['vehicle', 'Vehicle', I.inb, vehStateFor(S.phase)], ['overview', 'Overview', I.dash, 'overview-eu'], ['setup', 'Setup', I.cog, 'setup-route']];
+  const cur = S.page === 'detail' || S.page === 'create' ? 'trips' : S.page;
+  return items.map(([k, l, ic, st]) => `<a class="${cur === k ? 'on' : ''}" data-go="${st}" title="${l}">${ic}<span>${l}</span></a>`).join('');
+}
+
+/* ---------- small helpers ---------- */
+const pcols = w => { const t = w.reduce((a, b) => a + b, 0); return `<colgroup>${w.map(x => `<col style="width:${(x / t * 100).toFixed(2)}%">`).join('')}</colgroup>`; };
+const pill = n => `<span class="pill">${n}</span>`;
+const pager = (txt) => `<div class="pager">${sv('<path d="M7 6v12M18 6l-6 6 6 6"/>')}${sv('<path d="M15 6l-6 6 6 6"/>')}<b>1</b>${sv('<path d="M9 6l6 6-6 6"/>')}${txt ? '<span style="color:#595959;margin-left:6px">' + txt + '</span>' : ''}</div>`.replace(/<svg /g, '<svg style="width:11px;height:11px" ');
+const pp = (t) => `<div class="pp">${t || '50/page'} ${I.chev}</div>`;
+const fsel = (ph, v) => `<div class="fsel ${v ? 'v' : ''}">${esc(v || ph)} ${I.chev}</div>`;
+const STC = { Created: '#8c8c8c', Expected: '#faad14', Arrived: '#1890ff', Unloading: '#722ed1', Loading: '#13c2c2', Loaded: '#2f54eb', Departed: '#52c41a', Completed: '#52c41a', 'In Transit': '#52c41a', 'Unloading Completed': '#52c41a' };
+const stDot = l => `<span class="st"><i style="background:${STC[l] || '#8c8c8c'}"></i>${esc(l)}</span>`;
+/* 'HH:MM' before noon = 13 Jan (overnight line-haul / Europe hub); evening = 12 Jan. 'DD HH:MM' pins the day. */
+const dt = t => { if (!t) return ''; const m = /^(\d\d) (\d\d:\d\d)$/.exec(t); if (m) return m[1] + '/01/2027, ' + m[2]; return (parseInt(t, 10) < 12 ? '13' : '12') + '/01/2027, ' + t; };
+const vacCell = v => v == null ? '<span style="color:#bfbfbf">—</span>' : v + ' %';
+
+/* ---------- TRIPS (origin hub) ---------- */
+function renderTrips() {
+  const hk = S.hub, p = S.phase;
+  const rows = TRIPS.map(t => tripAt(t, hk, p)).filter(Boolean);
+  const counts = Object.fromEntries(MM_TABS.map(k => [k, rows.filter(r => r.tab === k).length]));
+  if (!ui.tab) { const h = rows.find(r => r.t.hero); ui.tab = h ? h.tab : 'Created'; }
+  const list = rows.filter(r => r.tab === ui.tab);
+  const cols = ['', 'MM Trip No.', 'Vehicle No.', 'Route Code', 'Connection Time', 'Dock No.', 'Gate No.', 'Current Status', '#Waybills to Unload', 'Last Updated Time', 'Actions'];
+  const w = [38, 160, 110, 130, 132, 165, 82, 140, 145, 150, 80];
+  const here = HUB[hk].code;
+  const body = list.length ? list.map(r => `<tr class="${r.t.hero ? 'hero' : ''}" data-veh="${esc(r.t.vehicle)}">
+      <td class="c"><span class="cb"></span></td>
+      <td><a data-trip="${r.t.id}">${r.t.id}</a></td><td>${esc(r.t.vehicle)}</td><td>${r.t.route}</td><td>${r.t.connection}</td>
+      <td>${r.dock || '<span style="color:#bfbfbf">—</span>'}</td><td>${r.gate || '<span style="color:#bfbfbf">—</span>'}</td>
+      <td>${stDot(r.label)}</td><td>${r.t.to === here ? r.wb : 0}</td><td>${dt(r.upd)}</td>
+      <td><div class="acts"><span title="View" data-trip="${r.t.id}" class="lnk">${I.eye}</span><span title="Print Manifest" class="lnk" data-act="print">${I.print}</span></div></td></tr>`).join('')
+    : `<tr><td colspan="11" class="empty">No trips found</td></tr>`;
+  return topbar('Trips', { filters: true }) + `<div class="body">
+    <div class="stabs">${MM_TABS.map(k => `<div class="stab ${ui.tab === k ? 'on' : ''}" data-tab="${k}">${k}${pill(counts[k])}</div>`).join('')}</div>
+    <div class="toolbar"><div class="sp"></div>
+      <div class="ddwrap"><button class="btn lt" data-act="createdd">Create Trip</button>${ui.dd ? `<div class="dd"><div data-act="single">Single</div><div data-act="bulk">Bulk</div></div>` : ''}</div>
+      ${pager()}${pp()}<button class="btn-ic">${I.dl}</button><button class="btn-ic" data-act="refresh">${I.ref}</button><span class="gear">${I.gear}</span></div>
+    <div class="tw" style="margin-top:8px"><table class="t">${pcols(w)}
+      <thead><tr>${cols.map((c, i) => `<th class="${i === 0 ? 'c' : ''}">${i === 0 ? '<span class="cb"></span>' : c}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+}
+
+/* ---------- VEHICLE (inbound at destination hub) ---------- */
+function renderVehicle() {
+  const hk = S.hub, p = S.phase;
+  const rows = TRIPS.map(t => tripAt(t, hk, p)).filter(Boolean).map(r => ({ ...r, vt: vehTab(r, hk) })).filter(r => r.vt);
+  const counts = Object.fromEntries(VEH_TABS.map(k => [k, rows.filter(r => r.vt === k).length]));
+  if (!ui.tab) { const h = rows.find(r => r.t.hero); ui.tab = h ? h.vt : 'Expected'; }
+  const list = rows.filter(r => r.vt === ui.tab);
+  const here = HUB[hk].code;
+  const cols = ['Vehicle No.', 'MM Trip No.', 'Route Code', 'Connection Time', 'Scheduled Arrival', 'Current Vacancy (%)', 'Post Unload Vacancy (%)', 'Origin', 'Current Status', 'Actions'];
+  const w = [115, 165, 130, 132, 145, 165, 190, 110, 165, 75];
+  const body = list.length ? list.map(r => {
+    const inbound = r.t.to === here;
+    return `<tr class="${r.t.hero ? 'hero' : ''}" data-veh="${esc(r.t.vehicle)}"><td>${esc(r.t.vehicle)}</td><td><a data-trip="${r.t.id}">${r.t.id}</a></td><td>${r.t.route}</td><td>${r.t.connection}</td>
+      <td>${inbound && r.t.sched ? dt(r.t.sched) : '<span style="color:#bfbfbf">—</span>'}</td><td>${vacCell(r.vac)}</td><td>${vacCell(inbound ? r.post : null)}</td><td>${r.t.from}</td><td>${stDot(r.label)}</td>
+      <td><div class="acts"><span title="View" data-trip="${r.t.id}" class="lnk">${I.eye}</span></div></td></tr>`; }).join('')
+    : `<tr><td colspan="10" class="empty">No vehicles found</td></tr>`;
+  return topbar('Vehicle', { filters: true }) + `<div class="body">
+    <div class="stabs">${VEH_TABS.map(k => `<div class="stab ${ui.tab === k ? 'on' : ''}" data-tab="${k}">${k}${pill(counts[k])}</div>`).join('')}</div>
+    <div class="frow" style="padding:16px 14px"><span class="fl">Vehicle No. :</span><input class="fin" id="fveh" placeholder="Vehicle No."><span class="fl" style="margin-left:10px">MM Trip No. :</span><input class="fin" id="ftrip" placeholder="MM Trip No.">
+      <span class="flink">${I.filt}More Filters</span><span class="freset" data-act="reset">Reset All</span><div style="flex:1"></div>
+      ${pager()}${pp()}<button class="btn-ic lt">${I.dl}</button><button class="btn-ic lt" data-act="refresh">${I.ref}</button><span class="gear" style="margin-left:6px">${I.gear}</span></div>
+    <div class="tw" style="margin-top:8px"><table class="t">${pcols(w)}
+      <thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+}
+
+/* ---------- OVERVIEW (hub manager) ---------- */
+function donut(a, u) {
+  const r = 46, c = 2 * Math.PI * r, tot = a + u, fa = tot ? a / tot : 0;
+  return `<svg width="128" height="128" viewBox="0 0 128 128"><g transform="rotate(-90 64 64)">
+    <circle cx="64" cy="64" r="${r}" fill="none" stroke="#7a1f5c" stroke-width="20"/>
+    <circle cx="64" cy="64" r="${r}" fill="none" stroke="#f26b5b" stroke-width="20" stroke-dasharray="${(fa * c).toFixed(1)} ${c.toFixed(1)}"/></g>
+    <text x="64" y="61" text-anchor="middle" font-size="18" font-weight="600" fill="#262626">${a}/${tot}</text><text x="64" y="78" text-anchor="middle" font-size="10.5" fill="#8c8c8c">assigned</text></svg>`;
+}
+function renderOverview() {
+  const hk = S.hub, O = OVERVIEW[hk];
+  const assigned = O.docks.filter(d => d[1]).length, un = O.docks.length - assigned;
+  const user = hk === 'EU' ? { n: pName(D.people.hubMgrEU), c: 'S' } : USER.AS;
+  const lmTot = O.lm.reduce((a, r) => [a[0] + r[2], a[1] + r[3], a[2] + r[4], a[3] + r[5], a[4] + r[6], a[5] + r[7]], [0,0,0,0,0,0]);
+  const lmRow = (r, tot) => { const pct = Math.round(r[6] / r[5] * 100); return `<tr${tot ? ' style="font-weight:600"' : ''}><td>${esc(r[0])}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td>${r[6]}</td><td>${r[7]}</td><td><span class="bar"><i style="width:${pct}%"></i></span>${pct} %</td></tr>`; };
+  return topbar('Overview', { filters: true, user }) + `<div class="ov">
+    <div><h3>Vehicle Summary</h3><div class="cards">${O.veh.map(([l, n]) => `<div class="card" data-go="${vehStateFor(S.phase)}${hk === 'AS' ? '&hub=AS' : ''}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('')}</div>
+      <h3 style="margin-top:22px">Bag Summary</h3><div class="cards">${O.bags.map(([l, n]) => `<div class="card or"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('')}</div></div>
+    <div><h3>Dock Summary</h3><div class="dock"><div class="tot">Total Dock: ${O.docks.length}</div>
+      <div class="row">${donut(assigned, un)}<div class="leg"><div><i style="background:#f26b5b"></i>Assigned Dock : ${assigned}</div><div><i style="background:#7a1f5c"></i>Unassigned Dock : ${un}</div></div></div>
+      <div class="dock-list">${O.docks.map(d => `<div><span>${d[0]}</span><b>${d[1] ? esc(d[1].split(' · ')[0]) : '<span style="color:#bfbfbf;font-weight:400">Free</span>'}</b></div>`).join('')}</div></div></div>
+    <div class="lm"><h3>Last Mile Trip Summary <span style="font-weight:400;color:#8c8c8c;font-size:12.5px;margin-left:6px">${DAY} · branches under ${HUB[hk].code}</span></h3>
+      <div class="lmt"><table class="t"><colgroup><col style="width:15%"><col style="width:13%"><col><col><col><col><col><col><col style="width:16%"></colgroup>
+      <thead><tr><th>Branch</th><th>Hub Code</th><th>Trips Planned</th><th>Out For Delivery</th><th>Completed</th><th>#CNs</th><th>Delivered</th><th>Undelivered</th><th>Delivery %</th></tr></thead>
+      <tbody>${O.lm.map(r => lmRow(r)).join('')}${lmRow(['Total', '', ...lmTot], true)}</tbody></table></div></div>
+  </div>`;
+}
+
+/* ---------- TRIP DETAIL ---------- */
+function renderDetail() {
+  const p = S.phase, tab = ui.dtab || (S.tab && ['bags','waybills','tracking'].includes(S.tab) ? S.tab : 'bags');
+  ui.dtab = tab;
+  const status = ['Loading','Loaded','Departed','In Transit','Arrived','Unloading','Completed'][p];
+  const atEU = p >= 4;
+  const na = '<span class="v na">Not Available</span>';
+  const kv = (k, v, raw) => `<div class="kv"><div class="k">${k}</div>${v == null || v === '' ? na : `<div class="v">${raw ? v : esc(v)}</div>`}</div>`;
+  const make = D.vehicleMakes.find(m => m.code === 'TAUTLINER_136');
+  const head = [
+    kv('MM Trip No.', H.mmTrip), kv('Current Status', `<span class="st"><i style="background:${STC[status]}"></i>${status}</span>`, 1), kv('Vehicle No.', H.mmVehicle), kv('Vehicle Make', H.mmVehicleMake),
+    kv('Route Code', H.mmRoute), kv('Origin', hero.from), kv('Destination', hero.to), kv('Connection Time', hero.connection),
+    kv('Dock No.', atEU && p >= 5 ? 'IST_EU_HUB_DOCK_3' : atEU ? '' : hero.dock), kv('Gate No.', atEU ? 'GATE_1' : hero.gate), kv('Seal No.', p >= 2 ? H.seal : ''),
+    kv('Odometer Start (km)', p >= 2 ? H.odometerOut.toLocaleString('en-US') : ''), kv('Odometer End (km)', p >= 4 ? H.odometerIn.toLocaleString('en-US') : ''),
+    kv('Departed At', p >= 2 ? dt('22:00') : ''), kv('Arrived At', p >= 4 ? dt('03:52') : ''), kv('Driver', D.people.lineHaulDriver.name),
+    kv('No. of Bags', p === 0 ? '31 / ' + hero.bags : hero.bags), kv('No. of Waybills', p === 0 ? '441 / ' + hero.waybills : hero.waybills), kv('Capacity Used', p === 0 ? '48 %' : '82 %'), kv('Created At', dt('20:40'))
+  ].join('');
+  let table = '';
+  if (tab === 'bags') {
+    const pg = ui.bpage || 1, per = 20, start = (pg - 1) * per, slice = HERO_BAGS.slice(start, start + per);
+    const pages = Math.ceil(HERO_BAGS.length / per);
+    table = `<div class="toolbar" style="margin:0 12px;border-top:1px solid #f0f0f0"><span style="color:#595959">${HERO_BAGS.length} bags</span><div class="sp"></div>
+      <div class="pager">${Array.from({ length: pages }, (_, i) => `<span class="pg ${i + 1 === pg ? 'on' : ''}" data-bpage="${i + 1}">${i + 1}</span>`).join('')}</div>${pp('20/page')}</div>
+      <div class="tw dtw"><table class="t"><colgroup><col style="width:52px"><col style="width:120px"><col style="width:170px"><col style="width:100px"><col style="width:90px"><col style="width:100px"><col><col><col><col style="width:130px"><col style="width:150px"></colgroup>
+      <thead><tr><th>S.N.</th><th>Bag No.</th><th>Bag Type</th><th>Bag Tag</th><th># of CNs</th><th>Weight (Kg)</th><th>Origin</th><th>Bag Destination</th><th>CN Destination</th><th>Status</th><th>Loaded At</th></tr></thead><tbody>
+      ${slice.map((b, j) => { const i = start + j, st = bagStatus(i, b, p); return `<tr class="${b.id === H.bag ? 'hero' : ''}"><td>${i + 1}.</td><td><a>${b.id}</a></td><td>${esc(b.type)}</td><td><span class="tag ${b.tag === 'Console' ? 'con' : 'pos'}">${b.tag}</span></td><td>${b.cns}</td><td>${b.kg}</td><td>${b.origin}</td><td>${b.destination}</td><td>${b.cnDestination}</td><td>${st}</td><td>${st === 'Sealed' ? '<span style="color:#bfbfbf">—</span>' : dt(BAG_LOAD_TIME(i))}</td></tr>`; }).join('')}
+      </tbody></table></div>`;
+  } else if (tab === 'waybills') {
+    table = `<div class="toolbar" style="margin:0 12px;border-top:1px solid #f0f0f0"><span style="color:#595959">${hero.waybills} waybills</span><div class="sp"></div>${pager('of 25')}${pp('25/page')}</div>
+      <div class="tw dtw"><table class="t"><colgroup><col style="width:52px"><col><col><col><col style="width:110px"><col style="width:110px"><col><col><col><col style="width:150px"></colgroup>
+      <thead><tr><th>S.N.</th><th>Waybill No.</th><th>Bag No.</th><th>Service Type</th><th>No. of Pieces</th><th>Weight (Kg)</th><th>Origin Hub</th><th>Destination Hub</th><th>Destination Branch</th><th>Status</th></tr></thead><tbody>
+      ${WAYBILLS.map((w, i) => `<tr class="${w.hero ? 'hero' : ''}"><td>${i + 1}.</td><td><a>${w.cn}</a></td><td>${w.bag}</td><td>${w.service}</td><td>${w.pieces}</td><td>${w.kg}</td><td>IST_AS_HUB</td><td>IST_EU_HUB</td><td>${w.branch}</td><td>${wbStatus(w, p)}</td></tr>`).join('')}
+      </tbody></table></div>`;
+  } else {
+    const evs = HERO_EVENTS.filter(e => e.p <= p).slice().reverse();
+    table = `<div class="tw dtw" style="margin-top:0"><table class="t"><colgroup><col style="width:150px"><col style="width:115px"><col style="width:120px"><col style="width:130px"><col style="width:130px"><col style="width:140px"><col><col style="width:90px"><col></colgroup>
+      <thead><tr><th>Event Time</th><th>Location</th><th>Updated By</th><th>Updated By Name</th><th>Updated By Source</th><th>Event</th><th>Notes</th><th>Reason</th><th>Additional Info</th></tr></thead><tbody>
+      ${evs.map(e => `<tr><td>${dt(e.t)}</td><td>${HUB[e.hub].code}</td><td>${OPS[e.hub].id}</td><td>${esc(OPS[e.hub].n)}</td><td>${e.src}</td><td>${e.ev}</td><td title="${esc(e.notes)}">${esc(e.notes)}</td><td></td><td>${esc(e.add || '')}</td></tr>`).join('')}
+      </tbody></table></div>`;
+  }
+  const backTo = p >= 3 ? vehStateFor(p) : tripsStateFor(p);
+  return topbar('Middle Mile Trip Details', { user: p >= 3 ? USER.EU : USER.AS }) + `
+    <div class="dhead"><span class="back" data-go="${backTo}">${I.left}Back To Summary</span><div style="flex:1"></div>
+      <button class="btn pri" data-act="print">Print Manifest</button><button class="btn pri" data-act="sheet">Download Trip Sheet</button><button class="btn-ic" data-act="refresh">${I.ref}</button></div>
+    <div class="dcard">${head}</div>
+    <div class="dtabs">${[['bags','Bags'],['waybills','Waybills'],['tracking','Trip Tracking']].map(([k, l]) => `<div class="tb2 ${tab === k ? 'on' : ''}" data-dtab="${k}">${l}</div>`).join('')}<div class="sp"></div><span class="gear">${I.gear}</span></div>
+    ${table}`;
+}
+
+/* ---------- CREATE TRIP ---------- */
+const VEH_OPTS = [['34 GLS 718','Tautliner 13.6m'],['34 GLS 709','Tautliner 13.6m'],['34 GLS 712','Tautliner 13.6m'],['34 GLS 730','Tautliner 13.6m'],['34 GLS 721','GLS Delivery Van'],['34 GLS 724','GLS Delivery Van'],['34 GLS 727','GLS Delivery Van']];
+function renderCreate() {
+  const c = ui.ct || (ui.ct = { veh: '', route: '', open: '', mv: false, err: {} });
+  const routes = ROUTES.filter(r => r.origin === 'IST_AS_HUB');
+  return topbar('Create Trip', { filters: true, noDate: true }) + `<div class="ct"><div class="form">
+    <div style="font-size:13px">Please fill in the details to create trip</div>
+    <div class="row"><label>Vehicle: <i>*</i></label><div class="csel ${c.veh ? 'v' : ''} ${c.err.veh ? 'err' : ''}" data-act="open-veh">${esc(c.veh || 'Vehicle No')} ${I.chev}
+      ${c.open === 'veh' ? `<div class="opts">${VEH_OPTS.map(v => `<div data-pick-veh="${v[0]}">${v[0]}<small>${v[1]}</small></div>`).join('')}</div>` : ''}</div></div>
+    ${c.err.veh ? '<div class="cerr">Please select a vehicle</div>' : ''}
+    <div class="addmv" data-act="mv">${sv('<path d="M12 5v14M5 12h14"/>').replace('<svg ', '<svg style="width:12px;height:12px" ')}Add Market Vehicle</div>
+    ${c.mv ? `<div class="mv"><input placeholder="Vehicle No."><input placeholder="Vehicle Make"><input placeholder="Driver Name"><input placeholder="Driver Phone"></div>` : ''}
+    <div class="row" style="margin-top:26px"><label>Route Code: <i>*</i></label><div class="csel ${c.route ? 'v' : ''} ${c.err.route ? 'err' : ''}" data-act="open-route">${esc(c.route || 'Route Code')} ${I.chev}
+      ${c.open === 'route' ? `<div class="opts">${routes.map(r => `<div data-pick-route="${r.code}">${r.code}<small>${esc(r.name)}</small></div>`).join('')}</div>` : ''}</div></div>
+    ${c.err.route ? '<div class="cerr">Please select a route code</div>' : ''}
+    <div style="margin-top:22px;display:flex;gap:22px"><button class="btn pri" data-act="ct-next" style="padding:0 18px">Next</button><button class="btn lt" data-go="${tripsStateFor(S.phase)}" style="padding:0 18px">Cancel</button></div>
+  </div>
+  <div class="navs"><h4>${I.info.replace('<svg ', '<svg style="width:14px;height:14px" ')}Navigations</h4><ul><li>While creating middle mile trip please setup below masters
+    <ul><li><a data-go="setup-route">Upload</a> Route Master</li><li><a data-go="setup-connection">Upload</a> Connection Master</li><li><a data-go="setup-vehicle">Upload</a> Vehicle Master</li><li><a data-go="setup-vehicle-make">Upload</a> Transport/Vendor Master</li></ul></li>
+    <li><a data-go="setup-route">View All</a> Masters in Setup.</li></ul></div></div>`;
+}
+
+/* ---------- SETUP ---------- */
+const NETWORK = [['Route','setup-route'],['Connection','setup-connection'],['Routing','setup-routing'],['Exception','setup-exception'],['Bagging','setup-bagging']];
+const BOOKING = [['TAT Master','setup-tat'],['Serviceability Master','setup-serviceability'],['Destination Master'],['Holiday Master'],['Polygon Master']];
+const TRANSPORT = [['Optimizer Tags'],['Vehicle Category'],['Vendor'],['Vehicle Make','setup-vehicle-make'],['Vehicle Documents'],['Vehicle','setup-vehicle'],['Vehicle Compartment'],['FLM Route Master'],['EWB Threshold Master'],['Moveable Assets'],['Downloads']];
+const ASSETS = [['Docks','setup-docks'],['Gates','setup-gates'],['Hub Category'],['Hubs','setup-hubs']];
+function band(list, active, left) {
+  return `<div class="sband ${left ? 'left' : ''}">${list.map(([l, st]) => `<div class="s ${st ? '' : 'inert'} ${active === l ? 'on' : ''}" ${st ? `data-go="${st}"` : ''}>${l}</div>`).join('')}</div>`;
+}
+const stdTools = (extra) => `<div style="flex:1"></div><button class="btn lt" data-act="update">Update</button><button class="btn lt" data-act="addnew">Add New</button>${extra || ''}<button class="btn-ic lt">${I.dl}</button>${pager()}${pp()}<button class="btn-ic lt" data-act="refresh">${I.ref}</button>`;
+function stable(cols, rows, opt) {
+  opt = opt || {};
+  return `<div class="tw" style="margin-top:${opt.mt == null ? 8 : opt.mt}px"><table class="t setup">${opt.w ? `<colgroup>${opt.w.map(x => `<col${x ? ` style="width:${x}px"` : ''}>`).join('')}</colgroup>` : ''}
+    <thead><tr>${cols.map(c => `<th class="${opt.center ? 'c' : ''}">${c}</th>`).join('')}</tr></thead>
+    <tbody>${rows.length ? rows.map(r => `<tr>${r.map(c => `<td class="${opt.center ? 'c' : ''}">${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${cols.length}" class="empty">${opt.empty || 'No data found'}</td></tr>`}</tbody></table></div>`;
+}
+const cbx = '<span class="cb"></span>', delI = `<span class="lnk" style="display:inline-flex;color:#0e3d8c">${I.trash.replace('<svg ', '<svg style="width:14px;height:14px" fill="currentColor" ')}</span>`;
+const editActs = `<div class="acts"><span class="lnk">${I.x}</span><span class="lnk">${I.pen}</span></div>`;
+function renderSetup() {
+  const s = S.s; let html = '';
+  const createdAt = i => ['05-01-2027 11:42:18','05-01-2027 11:42:18','05-01-2027 11:42:19','06-01-2027 09:15:07'][i % 4];
+  if (s === 'setup-route') {
+    html = band(NETWORK, 'Route') + `<div class="frow"><span class="fl">Hub</span>${fsel('Select Hub')}<span class="fl">Route</span>${fsel('Apply Route Filter')}<span class="fl">Status</span>${fsel('', 'All')}${stdTools()}</div>` +
+      stable(['S.N.','Route Code','Origin','Destination','#Nodes','Route Name','Last Updated By','Last Updated At','Created By','Created At','Additional Details'],
+        ROUTES.map((r, i) => [i + 1 + '.', `<a data-route="${r.code}">${r.code}</a>`, r.origin, r.destination, r.nodes, esc(r.name), ADMIN, createdAt(i), ADMIN, createdAt(i), `<a data-route="${r.code}">View</a>`]),
+        { w: [52, 140, 120, 120, 75, 0, 140, 150, 140, 150, 120] });
+  } else if (s === 'setup-connection') {
+    html = band(NETWORK, 'Connection') + `<div class="frow"><span class="fl">Hub</span>${fsel('Select Hub')}<span class="fl">Route</span>${fsel('Apply Route Filter')}<span class="fl">Status</span>${fsel('', 'All')}${stdTools()}</div>` +
+      stable(['S.N.','Route Code','Connection Code','Hub','Arrival Time','Departure Time','Mode','Customer Code','Active','Last Updated By','Last Updated At'],
+        CONNS.map((c, i) => [i + 1 + '.', c.route, c.cc, c.hub, c.arr === '—' ? '' : c.arr, c.dep === '—' ? '' : c.dep, c.mode, '', 'TRUE', ADMIN, createdAt(i)]),
+        { w: [52, 135, 160, 120, 100, 115, 95, 120, 70, 140, 150] });
+  } else if (s === 'setup-routing') {
+    html = band(NETWORK, 'Routing') + `<div class="frow">${stdTools().replace('<div style="flex:1"></div>', '<div style="flex:1"></div>').replace(/<button class="btn-ic lt">[\s\S]*?<\/button>/, '')}</div><div class="smsg"></div>`;
+    setTimeout(() => toast('Metadata is not configured for charge routing', 'err'), 50);
+  } else if (s === 'setup-exception') {
+    const veh = !ui.excCn;
+    const rows = veh ? [['SEAL_MISMATCH','Seal number mismatch at receive'],['SEAL_TAMPERED','Seal broken or tampered'],['LATE_ARRIVAL','Arrived after connection time'],['VEHICLE_BREAKDOWN','Vehicle breakdown en route']]
+                     : [['SHORTAGE','Short received'],['EXCESS','Excess received'],['DAMAGED','Damaged in transit'],['BAG_TORN','Bag torn / re-bag required']];
+    html = band(NETWORK, 'Exception') + `<div class="frow"><div class="seg"><div class="${veh ? 'on' : ''}" data-act="exc-veh">Vehicle</div><div class="${veh ? '' : 'on'}" data-act="exc-cn">Consignment</div></div>
+      <span style="margin-left:14px;font-size:13px">Exception Code</span><input class="fin" style="width:160px" placeholder="Apply Exception Code">
+      <div style="flex:1"></div><button class="btn lt">Update</button><button class="btn lt" data-act="addnew">Add New</button>${pager()}${pp()}<button class="btn-ic lt">${I.dl}</button><button class="btn-ic lt" data-act="refresh">${I.ref}</button></div>` +
+      stable(['S.N.','Exception code','Exception Name','Created By','Created At'], rows.map((r, i) => [i + 1 + '.', r[0], r[1], ADMIN, createdAt(i)]), { w: [52, 180, 0, 260, 260] });
+  } else if (s === 'setup-bagging' || s === 'setup-bagging-series') {
+    const master = s === 'setup-bagging';
+    let body;
+    if (master) {
+      const seen = new Set(), rows = [];
+      D.bags.forEach(b => { const k = b.origin + b.destination + b.cnDestination; if (!seen.has(k)) { seen.add(k); rows.push([b.origin, b.destination, b.cnDestination]); } });
+      [['IST_AS_HUB','IST_EU_HUB','IST_EU_HUB'],['IST_EU_HUB','IST_AS_HUB','KADIKOY'],['IST_EU_HUB','IST_AS_HUB','UMRANIYE'],['IST_EU_HUB','IST_AS_HUB','ATASEHIR'],['IST_EU_HUB','IST_AS_HUB','IST_AS_HUB'],['IST_AS_HUB','KADIKOY','KADIKOY'],['IST_EU_HUB','BESIKTAS','BESIKTAS'],['IST_EU_HUB','SISLI','SISLI']].forEach(r => rows.push(r));
+      body = `<div class="frow"><span class="fl">Origin Hub</span>${fsel('Select Hub')}<span class="fl">Bag Dstn. Hub</span>${fsel('Select Destination')}<span class="fl">CN Dstn. Hub</span>${fsel('Select Hub')}<span class="fl">Status</span>${fsel('', 'All')}${stdTools().replace(/<button class="btn-ic lt">[\s\S]*?<\/button>/, '').replace(pager(), `<button class="btn-ic lt">${I.dl}</button>` + pager())}</div>` +
+        stable(['S.N.','Origin Hub','Bag Destination Hub','Consignment Destination Hub','Active','Last Updated By','Last Updated At','Created By','Created At'],
+          rows.map((r, i) => [i + 1 + '.', r[0], r[1], r[2], 'TRUE', ADMIN, createdAt(i), ADMIN, createdAt(i)]), { w: [52, 140, 160, 200, 80, 0, 160, 0, 160] });
+    } else {
+      body = `<div class="toolbar" style="margin:8px 0 0"><div class="sp"></div><button class="btn lt" data-act="addnew">Add New</button><button class="btn-ic lt" data-act="refresh">${I.ref}</button></div>` +
+        stable(['S.N.','Start','End','Count','Next In Series','Date of Issue','Actions'], [['1.','GLSBAG001','GLSBAG999','999','GLSBAG' + String(47 + hero.bags - 2).padStart(3, '0'), '02-01-2027 14:39:02', `<div style="text-align:center">${delI}</div>`]], { w: [52, 0, 0, 0, 0, 0, 160] });
+    }
+    html = band(NETWORK, 'Bagging') + `<div class="subtabs"><div class="${master ? 'on' : ''}" data-go="setup-bagging">Bagging Master</div><div class="${master ? '' : 'on'}" data-go="setup-bagging-series">Virtual Series</div></div>` + body;
+  } else if (s === 'setup-tat') {
+    html = band(BOOKING, 'TAT Master') + `<div class="frow">${stdTools().replace(/<button class="btn-ic lt">[\s\S]*?<\/button>/, '').replace(pp(), '').replace(pager(), pager() + `<button class="btn-ic lt">${I.dl}</button>`)}</div>` +
+      stable([cbx,'S.N.','Origin Pincode','Destination Pincode','Service Type Id','Tat','Pickup Cutoff Time','Pickup Days','Delivery Days','Pickup Lead Time','Actions'],
+        D.tat.map((r, i) => [cbx, i + 1 + '.', esc(r.origin), esc(r.destination), r.service, r.tat, r.cutoff, r.pickupDays, r.deliveryDays, r.leadTime, delI]), { center: 1, w: [44, 52, 0, 0, 0, 70, 0, 0, 0, 0, 80] });
+  } else if (s === 'setup-serviceability') {
+    html = band(BOOKING, 'Serviceability Master') + `<div class="frow" style="align-items:flex-start;padding-bottom:6px"><div style="display:flex;flex-wrap:wrap;gap:10px 10px;align-items:center;flex:1">
+        <span class="fl">Origin Pincode :</span><input class="fin" style="width:90px" placeholder="Origin Pi..."><span class="fl">Destination Pincode :</span><input class="fin" style="width:90px" placeholder="Destinati..."><span class="fl">Service Type Id :</span><input class="fin" style="width:90px" placeholder="Service T..."><span class="fl">Customer Code :</span><input class="fin" style="width:90px" placeholder="Custome...">
+        <span style="font-size:12.5px;display:flex;gap:6px;align-items:center;margin-left:6px">Is Serviceable ${I.chev.replace('<svg ', '<svg style="width:11px;height:11px" ')}</span>
+        <div style="flex-basis:100%;height:0"></div><span class="fl">Delivery Days :</span><input class="fin" style="width:90px" placeholder="Delivery ..."><span class="freset" data-act="reset">Reset All</span></div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:12px"><button class="btn lt">Update</button><button class="btn lt" data-act="addnew">Add New</button>${pager()}<button class="btn-ic lt">${I.dl}</button><button class="btn-ic lt" data-act="refresh">${I.ref}</button></div></div>` +
+      stable([cbx,'S.N.','Origin Pincode','Destination Pincode','Service Type Id','Customer Code','Is Serviceable','Delivery Days','Actions'],
+        D.serviceability.map((r, i) => [cbx, i + 1 + '.', r.origin, r.destination, r.service, r.customer, r.serviceable, r.days, delI]), { center: 1, w: [50, 52, 0, 0, 0, 0, 0, 0, 90] });
+  } else if (s === 'setup-vehicle-make') {
+    html = band(TRANSPORT, 'Vehicle Make', 1) + `<div class="frow" style="padding:22px 14px 10px"><span class="fl">Search :</span><input class="fin" style="width:90px" placeholder="Enter Ma..."></div>
+      <div class="frow" style="justify-content:flex-end;padding:4px 14px 12px"><button class="btn lt" data-act="addnew">Add New ${I.chev.replace('<svg ', '<svg style="width:10px;height:10px" ')}</button><button class="btn lt">Update Vehicle Makes ${I.chev.replace('<svg ', '<svg style="width:10px;height:10px" ')}</button><button class="btn lt">Download</button></div>` +
+      stable(['S. No.','Vehicle Make Name','Vehicle Make Code','Weight Capacity (Kg)','Volume Capacity (M3)','Consignment Capacity','Maximum Trip Distance','Fuel Type','Max Hub Visit Allowed','Action'],
+        D.vehicleMakes.map((m, i) => [i + 1, esc(m.name), m.code, m.kg, m.m3, m.cns, '', 'DIESEL', m.code === 'TAUTLINER_136' ? 2 : '', editActs]), { w: [70, 0, 0, 0, 0, 0, 0, 100, 0, 90], mt: 0 });
+  } else if (s === 'setup-vehicle') {
+    const vs = [['34 GLS 709','IST_AS_HUB','TAUTLINER_136'],['34 GLS 712','IST_AS_HUB','TAUTLINER_136'],['34 GLS 718','IST_AS_HUB','TAUTLINER_136'],['34 GLS 730','IST_EU_HUB','TAUTLINER_136'],['34 GLS 721','IST_AS_HUB','GLS_VAN'],['34 GLS 724','IST_AS_HUB','GLS_VAN'],['34 GLS 727','IST_AS_HUB','GLS_VAN'],['34 GLS 733','IST_EU_HUB','GLS_VAN'],['34 GLS 735','IST_EU_HUB','GLS_VAN'],
+      [D.people.courierFM.vehicle,'KADIKOY','FORD_TRANSIT'],[D.people.courierLM.vehicle,'BESIKTAS','FORD_TRANSIT']];
+    const hname = c => c === 'IST_AS_HUB' ? HUB.AS.short : c === 'IST_EU_HUB' ? HUB.EU.short : (Object.values(D.branches).find(b => b.code === c) || {}).name;
+    html = band(TRANSPORT, 'Vehicle', 1) + `<div class="frow" style="padding:20px 14px 8px"><span class="fl">Hub Filter :</span>${fsel('Apply Hub F...').replace('width:140px', '')}<span class="fl">Vehicle Filter :</span><input class="fin" style="width:80px" placeholder="Enter Ve..."><span style="font-size:12.5px;margin:0 6px">Fleet Type Filter</span><span class="fl">Vehicle Make Name Filter :</span><input class="fin" style="width:80px" placeholder="Enter Ve..."><span class="fl">Vendor Name Filter :</span><input class="fin" style="width:80px" placeholder="Enter Ve..."></div>
+      <div class="frow" style="justify-content:flex-end;padding:4px 14px 12px"><button class="btn lt" data-act="addnew">Add New</button><button class="btn lt">Update Vehicles</button><button class="btn lt">Download</button>${pager()}</div>` +
+      stable(['S. No.','Vehicle Number','Vehicle Code','Vehicle Category','Hub Code','Hub Name','Fleet Type','Vehicle Make Code','Vehicle Make Name','Action'],
+        vs.map((v, i) => [i + 1, v[0], v[0].replace(/ /g, '_'), '', v[1], esc(hname(v[1])), 'DEDICATED', v[2], esc(MAKE_BY_CODE[v[2]].name), editActs]), { w: [70, 0, 0, 0, 0, 0, 0, 0, 0, 90], mt: 0 });
+  } else if (s === 'setup-docks' || s === 'setup-gates' || s === 'setup-hubs') {
+    const which = s === 'setup-docks' ? 'Docks' : s === 'setup-gates' ? 'Gates' : 'Hubs';
+    const hubsList = [[HUB.AS.code, HUB.AS.short, HUB.AS], [HUB.EU.code, HUB.EU.short, HUB.EU]];
+    if (which === 'Hubs') {
+      const rows = [[HUB.AS.code, HUB.AS.name, 'HUB', '', HUB.AS.lat, HUB.AS.lng], [HUB.EU.code, HUB.EU.name, 'HUB', '', HUB.EU.lat, HUB.EU.lng]]
+        .concat(Object.values(D.branches).map(b => [b.code, b.name, 'DC', HUB[b.hub].code, b.lat, b.lng]));
+      html = band(ASSETS, 'Hubs') + `<div class="frow" style="padding:20px 14px 6px"><span class="fl">Search :</span><input class="fin" style="width:84px" placeholder="Search H..."><span class="fl">Parent Filter :</span>${fsel('Search Parent Hub')}<span class="fl">Hub Classification :</span><input class="fin" style="width:84px" placeholder="Search H..."><span class="fl">Pincode :</span>${fsel('Search Pincode')}<span style="font-size:12.5px;margin-left:8px">Hub Category</span><span style="font-size:12.5px;margin-left:8px">Hub Type</span></div>
+        <div class="frow" style="justify-content:flex-end;padding:6px 14px 12px"><button class="btn lt">Download</button><button class="btn lt" data-act="addnew">Add New</button><button class="btn lt">Edit Hub</button>${pager()}</div>` +
+        stable(['S.No','Hub Code','Hub Name','Hub Type','Parent Hub','Hub Category','Address','Latitude','Longitude','Action'], rows.map((r, i) => [i + 1, r[0], esc(r[1]), r[2], r[3], '', '', r[4], r[5], '<span class="lnk">⋮</span>']), { mt: 0, w: [60, 0, 0, 90, 0, 0, 0, 0, 0, 70] });
+    } else {
+      const rows = [];
+      hubsList.forEach(([code, name, h]) => (which === 'Docks' ? h.docks : h.gates).slice().reverse().forEach(d => rows.push([code, name, name + ' ' + (which === 'Docks' ? 'Dock ' : 'Gate ') + d.split('_').pop(), which === 'Docks' ? d : code + '_' + d])));
+      Object.values(D.branches).forEach(b => rows.push([b.code, b.name, b.name + (which === 'Docks' ? ' Dock 1' : ' Gate 1'), b.code + (which === 'Docks' ? '_DOCK_1' : '_GATE_1')]));
+      html = band(ASSETS, which) + `<div class="frow"><span class="fl">Hub</span>${fsel('Select Hub')}<span class="fl">${which === 'Docks' ? 'Dock' : 'Gate'} Code</span><input class="fin" placeholder="Apply ${which === 'Docks' ? 'Dock' : 'Gate'} Code"><span class="fl">Status</span>${fsel('', 'All')}${stdTools()}</div>` +
+        stable(['S.N.','Hub Code','Hub Name','Dock Name'.replace('Dock', which === 'Docks' ? 'Dock' : 'Gate'),(which === 'Docks' ? 'Dock' : 'Gate') + ' Code','Created At','Created By'], rows.map((r, i) => [i + 1 + '.', r[0], esc(r[1]), esc(r[2]), r[3], createdAt(i), ADMIN]), { w: [52, 0, 0, 0, 0, 0, 0] });
+    }
+  }
+  return topbar('Setup', {}) + html;
+}
+
+/* ---------- modals / toast / drawer ---------- */
+function modal(title, inner, width) {
+  $('#layer').innerHTML = `<div class="ovl" data-act="close-bg"><div class="mdl" style="width:${width || 520}px"><div class="mh">${esc(title)}<span data-act="close">${I.x}</span></div><div class="mb">${inner}</div></div></div>`;
+}
+function uploadModal(title) {
+  modal(title, `<div class="drop" data-act="browse">${I.cloud}<p>Drag and drop to upload</p><p style="font-weight:500">or <a>browse</a> to choose file</p></div>
+    <div style="text-align:center;padding:16px 0 4px"><a data-act="sample">Download a sample file</a></div>`, 390);
+}
+let toastT;
+function toast(msg, kind) {
+  const old = document.querySelector('.toast'); if (old) old.remove();
+  const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = (kind === 'err' ? I.err : I.ok) + '<span>' + esc(msg) + '</span>';
+  document.body.appendChild(el); clearTimeout(toastT); toastT = setTimeout(() => { el.style.opacity = 0; setTimeout(() => el.remove(), 300); }, 2600);
+}
+function drawer() {
+  const cur = S.s;
+  const g = (t, items, open) => `<div class="g">${t}${I.chev.replace('<svg ', '<svg style="width:11px;height:11px;transform:rotate(' + (open ? 0 : -90) + 'deg)" ')}</div>` + (open ? items.map(([l, st, on]) => `<div class="it ${st ? '' : 'dim'} ${on ? 'on' : ''}" ${st ? `data-go="${st}"` : ''}>${l}</div>`).join('') : '');
+  $('#layer').innerHTML = `<div class="drawer" data-act="close-bg"><div class="p">
+    ${g('Consignments', [], 0)}${g('FM and LM Trips', [], 0)}${g('Rider and Vehicle', [], 0)}
+    ${g('Middle Mile', [['Overview', 'overview-eu', S.page === 'overview'], ['Middle Mile Trips', tripsStateFor(S.phase), S.page === 'trips'], ['Vehicle', vehStateFor(S.phase), S.page === 'vehicle'], ['Shelf Management']], 1)}
+    ${g('Setup', [['Network', 'setup-route', /route|connection|routing|exception|bagging/.test(cur)], ['Booking Masters', 'setup-tat', /tat|serviceab/.test(cur)], ['Transport', 'setup-vehicle-make', /vehicle/.test(cur) && S.page === 'setup'], ['Hubs', 'setup-hubs', /docks|gates|hubs/.test(cur)], ['Rate Master'], ['ADM Vehicles']], 1)}
+  </div></div>`;
+}
+
+/* ---------- render ---------- */
+function render() {
+  $('#rail').innerHTML = rail();
+  const m = $('#main');
+  const html = S.page === 'trips' ? renderTrips() : S.page === 'vehicle' ? renderVehicle() : S.page === 'overview' ? renderOverview() : S.page === 'detail' ? renderDetail() : S.page === 'create' ? renderCreate() : renderSetup();
+  // top bar is rendered into #top so it spans the full width above the rail
+  const i = html.indexOf('<div class="tb">'), end = html.indexOf('</div>', html.indexOf('class="tb-av"')) + 6;
+  $('#top').innerHTML = html.slice(i, end);
+  m.innerHTML = html.slice(0, i) + html.slice(end);
+  if (ui.hubdd) {
+    const box = $('#hubbox');
+    if (box) box.insertAdjacentHTML('beforeend', `<div class="hub-dd">${['AS', 'EU'].map(k => `<div class="${S.hub === k ? 'on' : ''}" data-hub="${k}">${esc(HUB[k].name)}, ${HUB[k].code}</div>`).join('')}</div>`);
+  }
+  const vs = $('#vsearch'); if (vs && ui.q) { vs.value = ui.q; filterRows(); }
+}
+function filterRows() {
+  const q = (ui.q || '').replace(/\s/g, '').toUpperCase(), ft = (($('#ftrip') || {}).value || '').toUpperCase(), fv = (($('#fveh') || {}).value || '').replace(/\s/g, '').toUpperCase();
+  document.querySelectorAll('tr[data-veh]').forEach(tr => {
+    const v = tr.dataset.veh.replace(/\s/g, '').toUpperCase(), t = tr.textContent.toUpperCase();
+    tr.style.display = (!q || v.includes(q)) && (!fv || v.includes(fv)) && (!ft || t.includes(ft)) ? '' : 'none';
+  });
+}
+function onHash() { S = parse(); ui = {}; $('#layer').innerHTML = ''; render(); $('#main').scrollTop = 0; }
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-go],[data-tab],[data-trip],[data-act],[data-hub],[data-dtab],[data-bpage],[data-route],[data-pick-veh],[data-pick-route]');
+  if (!el) { if (ui.dd || ui.hubdd || (ui.ct && ui.ct.open)) { ui.dd = ui.hubdd = false; if (ui.ct) ui.ct.open = ''; render(); } return; }
+  const d = el.dataset;
+  if (d.go) { const [s, ...rest] = d.go.split('&'); go(s, rest.length ? '&' + rest.join('&') : ''); return; }
+  if (d.tab) { ui.tab = d.tab; ui.dd = false; render(); return; }
+  if (d.trip) {
+    if (d.trip === H.mmTrip) go('trip-detail', '&phase=' + PH[S.phase]);
+    else toast('Trip ' + d.trip + ' · ' + (TRIPS.find(t => t.id === d.trip) || {}).vehicle);
+    return;
+  }
+  if (d.hub) { ui.hubdd = false; const h = d.hub; go(S.s, (h === 'AS' && S.page === 'trips') || (h === 'EU' && S.page !== 'trips') ? '' : '&hub=' + h); return; }
+  if (d.dtab) { ui.dtab = d.dtab; render(); return; }
+  if (d.bpage) { ui.bpage = +d.bpage; render(); return; }
+  if (d.route) {
+    const r = ROUTES.find(x => x.code === d.route);
+    modal('Additional Details', `<div style="padding:10px 10px 120px"><table class="t" style="border:1px solid #f0f0f0"><thead><tr><th>Route Code</th><th>Vehicle Make Code</th><th>Count</th></tr></thead>
+      <tbody><tr><td>${r.code}</td><td>${r.make}</td><td>${ROUTE_MAKE_COUNT[r.make] || 1}</td></tr></tbody></table></div>`, 520);
+    return;
+  }
+  if (d.pickVeh) { ui.ct.veh = d.pickVeh; ui.ct.open = ''; ui.ct.err.veh = false; render(); return; }
+  if (d.pickRoute) { ui.ct.route = d.pickRoute; ui.ct.open = ''; ui.ct.err.route = false; render(); return; }
+  const a = d.act;
+  if (a === 'close' || (a === 'close-bg' && e.target === el)) { $('#layer').innerHTML = ''; return; }
+  if (a === 'close-bg') return;
+  if (a === 'menu') { drawer(); return; }
+  if (a === 'hubdd') { ui.hubdd = !ui.hubdd; render(); return; }
+  if (a === 'createdd') { ui.dd = !ui.dd; render(); return; }
+  if (a === 'single') { go('create-trip'); return; }
+  if (a === 'bulk') { ui.dd = false; render(); uploadModal('Bulk Create Trips'); return; }
+  if (a === 'addnew') { if (S.s === 'setup-route') uploadModal('Upload Routes'); else if (S.page === 'setup') uploadModal('Upload ' + ((document.querySelector('.sband .s.on') || {}).textContent || 'Data')); return; }
+  if (a === 'update') { if (S.s === 'setup-route') uploadModal('Update Routes'); else if (S.page === 'setup') uploadModal('Update ' + ((document.querySelector('.sband .s.on') || {}).textContent || 'Data')); return; }
+  if (a === 'browse') { toast('No file selected'); return; }
+  if (a === 'sample') { toast('sample_file.xlsx downloaded'); return; }
+  if (a === 'refresh') { render(); toast('Refreshed'); return; }
+  if (a === 'print') { toast('Manifest generated for ' + (S.page === 'detail' ? H.mmTrip : 'selected trip')); return; }
+  if (a === 'sheet') { toast('Trip sheet downloaded · ' + H.mmTrip); return; }
+  if (a === 'reset') { document.querySelectorAll('.fin').forEach(i => i.value = ''); ui.q = ''; const vs = $('#vsearch'); if (vs) vs.value = ''; filterRows(); return; }
+  if (a === 'exc-veh' || a === 'exc-cn') { ui.excCn = a === 'exc-cn'; render(); return; }
+  if (a === 'open-veh' || a === 'open-route') { const k = a.slice(5); ui.ct.open = ui.ct.open === k ? '' : k; render(); return; }
+  if (a === 'mv') { ui.ct.mv = !ui.ct.mv; render(); return; }
+  if (a === 'ct-next') {
+    const c = ui.ct; c.err = { veh: !c.veh, route: !c.route };
+    if (c.veh && c.route) { toast('Trip IST_AS_HUB000316 created · ' + c.veh + ' · ' + c.route); ui.ct = null; }
+    render(); return;
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'vsearch') { ui.q = e.target.value; filterRows(); }
+  if (e.target.id === 'fveh' || e.target.id === 'ftrip') filterRows();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#layer').innerHTML = ''; } });
+window.addEventListener('hashchange', onHash);
+onHash();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=380, initial-scale=1, user-scalable=no">
+<title>GLS Courier</title>
+<!--
+  GLS Türkiye demo · phone/driver.html · Shipsy courier (driver) app, first-mile pickup + last-mile delivery.
+  Renders at 380×800 (no device frame; includes Android status bar + gesture bar like the real app).
+
+  STATES (#s=<key>, optional &t=<stop no.>):
+    home            Emre Şahin home, trip KADIKOY000041, Off Duty (toggle → On Duty fires driver.onDuty)
+    pu-tasks        Pickup trip Pending Tasks (PU-KDK-000318 Moda Tekstil first, later tasks locked), START TRIP swipe
+    pu-detail       Pickup task detail, ARRIVED AT LOCATION
+    pu-arrive       Arrived, geofence OK, "Check in done", NEXT
+    pu-scan         Piece screen for GLSTR10421 (0/2), scan both pieces, PICKED UP fires driver.pickedUp
+    pu-scanner      (extra) scanner for the pickup pieces
+    pu-done         Pending Tasks after pickup (next task unlocked)
+    lm-home         Ozan Çelik home, trip BESIKTAS000087 (8 deliveries), On Duty
+    lm-trip         (extra) Pending Tasks before loading, START LOADING
+    lm-load         Scan To Load (3/8), FREEZE TRIP fires driver.loaded
+    lm-loadscan     (extra) Loading Details scanner: next scan = GLSTR10421 → group C, 4 / 8, van diagram
+    lm-frozen       Pending Tasks after freeze, START TRIP swipe fires driver.tripStarted
+    lm-optimise     (extra) Optimise Trip (map, route preference, breaks, tasks)
+    lm-sequence     Sequence Clusters (SVG Istanbul map, tap clusters in order)
+    lm-preview      Preview with ETAs (Show breaks only, EDIT BREAKS)
+    lm-breaks       (extra) Edit Break Time
+    lm-tasks        Trip started: Pending Tasks 8, stop 1 active, END TRIP swipe, Map View, search, menu
+    lm-geofence     (extra) stop 1 detail with Geofence Warning sheet (YES → flagged suspicious)
+    lm-detail       (extra, &t=N) task detail of stop N
+    lm-failed       Stop 3 GLSTR10433 Deniz Aksoy, checked in; UNDELIVERED starts the failure flow below (rider app, 3 Dec refs)
+    lm-reason       Failure Reason: Reason Category CR01 · Customer, Failure Reason dropdown open, nothing selected
+    lm-reason-sel   Failure Reason: CUSTOMER NOT AVAILABLE selected, NEXT enabled
+    lm-fconfirm     "Confirm Failed Delivery" popup over the reason screen (CANCEL / CONFIRM)
+    lm-fproof       Premise Proof camera, Capture photo 0 / 1 (tap shutter), SKIP / NEXT
+    lm-fproof-done  Premise Proof captured: "Take Again", Capture photo 1 / 1, thumbnail
+    lm-fpiece       Piece Attempt Proof: UnDelivered Pieces, Attempt Proof 0/1 → tap the piece to capture 1/1
+    lm-comment      Add Comment (tap the box to type); NEXT / SKIP submits and fires driver.failed
+    lm-fdone        Pending Tasks after the failed attempt (stop 3 out of the list, stop 4 next)
+    No reschedule step or date picker: undelivered parcels stay at the branch; same-day reattempt only (lm-reattempt).
+    lm-arrive       Stop 4 hero Can Yılmaz, Ihlamurdere Cad. 38, arrived, geofence OK 8 m
+    lm-pod-scan     Piece screen GLSTR10421 (0/2), scan both pieces, DELIVERED
+    lm-pod-scanner  (extra) Task Details scanner for the pieces
+    lm-otp          OTP entry (4821, tap the field to fill)
+    lm-receiver     (extra) Receiver Details (relation)
+    lm-signature    Signature pad (draws on touch/mouse)
+    lm-photo        Add Attempt Proof (camera, capture, thumbnail); NEXT fires driver.delivered
+    lm-delivered    Pending Tasks after delivery, stop 5 unlocked
+    lm-reattempt    Failed Tasks (GLSTR10433), REATTEMPT after the customer called back
+    lm-reattempted  (extra) Pending Tasks with GLSTR10433 back in the list
+
+  EVENTS (parent.postMessage({gls:'event', name}, '*')):
+    driver.onDuty · driver.pickedUp · driver.loaded · driver.tripStarted · driver.failed · driver.delivered
+-->
+<style>
+:root{--blue:#1a58c2;--g:#12d957;--g2:#2eb450;--red:#c5082c;--pur:#9b2fd6;--txt:#202020;--mut:#6b6b6b;--line:#e3e3e3;--bg:#fbfbfb;--org:#f07b2c}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#000}
+body{font-family:Nunito,"Nunito Sans","Avenir Next",Avenir,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--txt);font-size:13px;-webkit-font-smoothing:antialiased;user-select:none}
+input,textarea,button{font-family:inherit}
+#app{position:relative;width:100%;height:100%;overflow:hidden;display:flex;flex-direction:column;background:#000}
+.sbar{height:34px;flex:none;background:#000;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:4px 26px 0 30px;font-size:13.5px;font-weight:600;letter-spacing:.2px}
+.sbar .r{display:flex;gap:5px;align-items:center}
+.gbar{height:16px;flex:none;background:#000;display:flex;align-items:flex-start;justify-content:center}
+.gbar i{display:block;width:108px;height:4px;border-radius:3px;background:#e8e8e8;margin-top:5px}
+#stage{position:relative;flex:1;min-height:0;background:var(--bg);overflow:hidden}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column}
+.body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+.body::-webkit-scrollbar{display:none}
+svg.i{flex:none;display:block}
+/* app bar */
+.ab{height:56px;flex:none;display:flex;align-items:center;padding:0 6px 0 4px;background:#fafafa}
+.ab .ib{width:42px;height:42px;display:flex;align-items:center;justify-content:center;color:#222;cursor:pointer;border-radius:50%}
+.ab .ib:active{background:#eee}
+.ab .t{flex:1;font-size:15.5px;margin-left:6px;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden}
+.ab .cnt{min-width:30px;height:30px;border:1.4px solid #333;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:13px;margin-right:10px;padding:0 8px}
+.cpy{color:#333;display:inline-flex;cursor:pointer}
+/* buttons */
+.bb{flex:none;padding:12px 8px 12px;background:#fff;border-top:1px solid #efefef;display:flex;gap:8px;flex-direction:row}
+.bb.col{flex-direction:column;gap:6px;padding:12px 14px}
+.bb.col .btn{flex:none;width:100%}
+.btn{height:44px;border-radius:5px;border:0;font-size:13.5px;letter-spacing:.3px;text-transform:uppercase;flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;background:var(--blue);position:relative;white-space:nowrap}
+.btn.gr{background:var(--g);font-weight:800;font-size:12px;letter-spacing:.4px}
+.btn.out{background:#fff;border:1.3px solid var(--blue);color:var(--blue);flex:0 0 108px}
+.btn.out.wide{flex:0 0 124px}
+.btn.dis{background:#d6d6d6;color:#fff;pointer-events:none}
+.btn.red{background:var(--red)}
+.btn.g2{background:var(--g2)}
+.btn .bx{position:absolute;left:4px;top:4px;bottom:4px;width:36px;background:#fff;border-radius:3px;display:flex;align-items:center;justify-content:center}
+.btn.red .bx{color:var(--red)}.btn.g2 .bx{color:var(--g2)}
+.swipe{height:44px;border-radius:4px;background:var(--blue);color:#fff;flex:1;position:relative;display:flex;align-items:center;justify-content:center;font-size:13.5px;letter-spacing:.3px;cursor:pointer;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.swipe .knob{position:absolute;left:5px;top:5px;bottom:5px;width:34px;background:#fff;border-radius:3px;color:var(--blue);display:flex;align-items:center;justify-content:center;transition:left .28s ease}
+.swipe.go .knob{left:calc(100% - 39px)}
+/* home */
+.hbar{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 14px 0 18px;background:#fff}
+.mt{display:flex;align-items:center;justify-content:space-between;padding:6px 10px 12px 12px;background:#fff}
+.mt h1{font-size:22px;font-weight:500;letter-spacing:.1px}
+.tog{width:82px;height:27px;border-radius:14px;position:relative;cursor:pointer;display:flex;align-items:center;font-size:11px;font-weight:600;color:#fff;transition:background .2s}
+.tog.off{background:#e8112d;justify-content:flex-end;padding-right:9px}
+.tog.on{background:#21b04b;justify-content:flex-start;padding-left:10px}
+.tog i{position:absolute;top:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:left .2s}
+.tog.off i{left:3px}.tog.on i{left:58px}
+.home{background:#fff}
+.tripc{margin:0 8px;border:1px solid #e6e6e6;border-radius:6px;padding:14px 14px 16px;box-shadow:0 1px 4px rgba(0,0,0,.06);background:#fff}
+.tripc .r1{display:flex;align-items:center;gap:4px;font-size:13px}
+.tripc .st{margin-left:auto;font-size:9px;color:#444;display:flex;align-items:center;gap:4px;letter-spacing:.2px}
+.tripc .st i{width:8px;height:8px;border-radius:50%;background:#777;display:block}
+.tripc .st.go i{background:#21b04b}
+.tripc .cr{font-size:10px;color:#888;margin-top:5px}
+.cnts{display:flex;margin:18px 0 14px;background:#fbfaf4;border:1px solid #f0efe8;border-radius:4px;height:60px;align-items:center}
+.cnts div{flex:1;text-align:center;font-size:12px}
+.cnts div+div{border-left:1px solid #ddd}
+.cnts span{display:block;font-size:10px;color:#888;margin-top:3px}
+.mlist{margin:18px 10px 0}
+.mrow{height:51px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #d9d9d9;font-size:14.5px;cursor:pointer;color:#222}
+.mrow .c{margin-left:auto;color:#333}
+.bnav{position:absolute;left:0;right:0;bottom:0;height:66px;background:#fff;display:flex;border-top:1px solid #f1f1f1}
+.bnav div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;color:#777;cursor:pointer}
+.bnav .on{color:var(--blue);font-weight:700}
+.bnav .pill{width:88px;height:26px;border-radius:13px;display:flex;align-items:center;justify-content:center}
+.bnav .on .pill{background:#dfe4f7}
+/* tasks */
+.band{height:38px;flex:none;display:flex;align-items:center;gap:8px;padding:0 14px;background:#edf3f9;font-size:11px;color:#1a4fa8;cursor:pointer}
+.band u{text-underline-offset:2px}
+.pth{display:flex;align-items:baseline;gap:14px;padding:14px 16px 12px;font-size:21px;background:#fafafa}
+.pth span{font-size:14px}
+.list{padding:0 8px 70px}
+.tc{background:#fff;border:1px solid #dedede;border-radius:6px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);position:relative;cursor:pointer}
+.tc.lock{background:#f1f1f1}
+.tc.hl{animation:hl 2.4s ease}
+@keyframes hl{0%,40%{box-shadow:0 0 0 3px #ffd100}100%{box-shadow:0 1px 3px rgba(0,0,0,.08)}}
+.lockr{display:flex;align-items:center;gap:7px;padding:12px 12px 0;font-size:14.5px;font-weight:600;color:#222}
+.failr{display:flex;align-items:center;gap:7px;padding:12px 12px 0;font-size:13px;font-weight:700;color:var(--red)}
+.okr{display:flex;align-items:center;gap:7px;padding:12px 12px 0;font-size:13px;font-weight:700;color:var(--g2)}
+.tch{display:flex;align-items:center;height:46px;padding:0 10px 0 22px;position:relative;margin:0 0 0;border-bottom:1px solid #e2e2e2;margin-right:12px}
+.av{position:absolute;left:-1px;width:17px;height:17px;border-radius:50%;color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;background:#8e24aa}
+.av.p{background:#e0a32a}
+.tch b{font-weight:500;font-size:13px;letter-spacing:.2px}
+.tch .cpy{margin-left:3px}
+.tch .oa{color:#e0a32a;margin-left:8px}
+.tch .ics{margin-left:auto;display:flex;gap:16px;color:#2a2a2a}
+.tch .ics span{display:flex;cursor:pointer}
+.tcb{padding:10px 14px 10px 14px}
+.chips{display:flex;gap:6px;margin:2px 0 8px}
+.chip{font-size:8.5px;font-weight:600;color:#fff;background:var(--pur);border-radius:10px;padding:4px 9px;letter-spacing:.2px}
+.chip.ex{background:#1a58c2}
+.chip.re{background:#ef8a17}
+.kv{display:flex;align-items:flex-start;padding:4px 0;font-size:13px;line-height:16px;color:#2b2b2b}
+.kv .k{width:84px;flex:none;white-space:nowrap;letter-spacing:-.15px}
+.kv .v{flex:1;min-width:0}
+.kv .v.e{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kv .ch{flex:none;margin-left:2px;color:#333}
+.kv.kd .k{line-height:16px;white-space:normal}
+.tcf{display:flex;justify-content:flex-end;padding:0 14px 12px}
+.tcf .btn{flex:0 0 130px;height:36px;font-size:12.5px}
+.mpill{position:absolute;left:50%;transform:translateX(-50%);bottom:78px;background:rgba(48,48,48,.94);color:#fff;border-radius:7px;padding:8px 13px;font-size:11.5px;display:flex;align-items:center;gap:7px;cursor:pointer;z-index:5;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.empty{padding:60px 30px;text-align:center;color:#888;font-size:13px}
+/* search */
+.sbx{flex:1;display:flex;align-items:center;border-bottom:2px solid var(--blue);margin:0 4px;height:38px}
+.sbx input{flex:1;border:0;outline:0;background:transparent;font-size:17px;color:#222;min-width:0}
+.menu{position:absolute;right:8px;top:48px;width:132px;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.2);border-radius:4px;z-index:20;padding:4px 0}
+.menu div{padding:13px 12px;font-size:12.5px;color:#333;cursor:pointer}
+.menu div:active{background:#f0f0f0}
+.menu div.on{color:var(--blue);font-weight:700}
+.veil{position:absolute;inset:0;z-index:19}
+/* loading */
+.stl{padding:12px 14px 8px;font-size:16px;font-weight:500;background:#f5f5f5;flex:none;letter-spacing:.2px}
+.lc{background:#fff;border:1px solid #c9d6e6;border-radius:5px;margin:0 12px 10px;padding:12px 12px 10px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.lc.ok{background:#eef4f9;border-color:#8eb2da}
+.lc .h{display:flex;align-items:center;gap:5px;font-size:13px;margin-bottom:8px}
+.lc .del{margin-left:auto;color:#333;display:flex;align-items:center;gap:3px;font-size:13px;cursor:pointer}
+.lc .del svg{color:#d41f2b}
+.lr{display:flex;font-size:11px;color:#444;padding:3px 0;line-height:14.5px}
+.lr .k{width:92px;flex:none;color:#666}
+.lr .v{flex:1}
+.lr a{color:#1a58c2;display:flex;align-items:center;gap:3px;cursor:pointer;margin-left:auto}
+.cam{background:#000;height:178px;margin:0 8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;cursor:pointer;position:relative;overflow:hidden;flex:none;letter-spacing:.2px}
+.cam .las{position:absolute;left:12%;right:12%;height:2px;background:#ff2b2b;box-shadow:0 0 8px #ff2b2b;top:50%;opacity:0}
+.cam.fl .las{animation:las .45s ease}
+@keyframes las{0%{opacity:1;top:20%}100%{opacity:0;top:80%}}
+.fld{margin:22px 14px 0;border:1.6px solid var(--blue);border-radius:4px;height:50px;display:flex;align-items:center;padding:0 4px 0 12px;position:relative;background:#fff;flex:none}
+.fld.grey{border:1px solid #bbb}
+.fld label{position:absolute;top:-9px;left:10px;background:var(--bg);padding:0 4px;font-size:11.5px;color:var(--blue)}
+.fld input{flex:1;border:0;outline:0;font-size:14px;margin-left:12px;min-width:0;background:transparent;color:#222}
+.fld .add{width:68px;height:38px;border-radius:5px;background:#d3d3d3;color:#fff;border:0;font-size:13px;cursor:pointer}
+.fld .add.on{background:var(--blue)}
+.srow{display:flex;align-items:center;gap:10px;margin:12px 14px 0;padding:8px 6px;border-bottom:1px solid #eee;font-size:13px;background:#fff}
+.srow .g{width:22px;height:22px;border-radius:50%;background:#555;color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center}
+.srow .tr{margin-left:auto;color:#777;cursor:pointer}
+/* sheets */
+.ovl{position:absolute;inset:0;background:rgba(0,0,0,.38);z-index:30;display:flex;flex-direction:column;justify-content:flex-end;animation:fd .18s}
+@keyframes fd{from{opacity:0}}
+.sh{background:#fff;border-radius:16px 16px 0 0;padding:16px 14px 14px;animation:up .22s ease;max-height:92%;overflow:auto}
+@keyframes up{from{transform:translateY(40%)}}
+.sh .hd{width:60px;height:4px;border-radius:3px;background:#ddd;margin:0 auto 14px}
+.bang{width:58px;height:58px;border-radius:50%;background:var(--org);color:#fff;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:700;margin:14px auto 12px}
+.sh h3{text-align:center;font-size:15px;font-weight:500;margin-bottom:10px}
+.sh p{font-size:12.5px;line-height:17px;color:#333}
+.shb{display:flex;gap:30px;padding:18px 14px 6px}
+.shb .btn{height:43px}
+.shb .btn.o2{background:#fff;border:1px solid #444;color:#333;flex:1}
+.ldbox{border:1px solid #ddd;border-radius:4px;margin-bottom:12px;text-align:center;padding:12px}
+/* detail */
+.dt{padding:14px 18px 0}
+.dt .nm{font-size:12px;margin:12px 0 6px;color:#222}
+.dt .ad{display:flex;gap:12px;font-size:11.3px;line-height:15px;color:#333;padding-bottom:16px;border-bottom:1px solid #e2e2e2}
+.dt .ad span{flex:1}
+.dt .icr{display:flex;justify-content:flex-end;gap:20px;padding:14px 6px 14px;border-bottom:1px solid #e2e2e2;color:#222}
+.dt .icr span{cursor:pointer;display:flex}
+.drow{display:flex;align-items:center;min-height:42px;border:1px solid #efefef;border-radius:6px;margin:14px 0 0;padding:6px 10px;font-size:11px;color:#333;gap:8px;background:#fdfdfd;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.drow .k{width:96px;flex:none;display:flex;gap:8px;align-items:center;line-height:13px}
+.drow .v{flex:1;text-align:right;font-size:13px;color:#222}
+.drow .v.s{font-size:12px}
+.gok{color:#1e9e47;font-weight:700}
+.gwarn{color:#d9480f;font-weight:700}
+.flagb{margin:14px 0 0;padding:9px 10px;background:#fff4e5;border:1px solid #ffd59e;border-radius:6px;font-size:11.5px;color:#8a4b00;display:flex;gap:8px;align-items:center}
+/* pieces */
+.scnt{padding:16px 14px 10px;font-size:11px;color:#1a58c2}
+.pcard{margin:0 10px;border:1px solid #eee;border-radius:6px;padding:14px 12px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.pcard>b{font-weight:500;font-size:13px}
+.pc{display:flex;align-items:center;gap:12px;border:1px solid #ddd;border-radius:6px;padding:12px 10px 12px 16px;margin-top:14px;cursor:pointer;min-height:72px}
+.pc.sel{border-color:#4f79c8;box-shadow:0 0 0 .5px #4f79c8}
+.cb{width:20px;height:20px;border-radius:3px;border:2px solid #9a9a9a;display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.cb.on{background:#9a9a9a}
+.cb.on.b{background:var(--blue);border-color:var(--blue)}
+.pc .nm{font-size:13px}
+.pc .scd{display:inline-block;margin-top:6px;background:#1fb24a;color:#fff;font-size:9px;font-weight:700;border-radius:3px;padding:3px 6px}
+.pc .itd{margin-left:auto;font-size:10.5px;color:#444;display:flex;align-items:center;gap:3px}
+/* forms */
+.h2{font-size:21px;padding:18px 14px 6px;font-weight:500}
+.ofld{margin:16px 14px 0;border:1px solid #bdbdbd;border-radius:4px;height:50px;display:flex;align-items:center;padding:0 12px;gap:14px;position:relative;cursor:pointer;background:#fff}
+.ofld.f{border:1.6px solid var(--blue)}
+.ofld label{position:absolute;top:-9px;left:10px;background:var(--bg);padding:0 4px;font-size:11.5px;color:#555}
+.ofld.f label{color:var(--blue)}
+.ofld input{flex:1;border:0;outline:0;font-size:14px;background:transparent;min-width:0;color:#222}
+.ofld .ph{color:#777;font-size:13px}
+.ofld .val{font-size:14px;color:#222}
+.dd{margin:0 14px;border:1px solid #ddd;border-top:0;background:#fff;box-shadow:0 4px 10px rgba(0,0,0,.12);position:relative;z-index:3}
+.dd div{padding:13px 12px;font-size:11.5px;color:#333;cursor:pointer;letter-spacing:.2px}
+.dd div:active{background:#f2f2f2}
+.otpm{text-align:center;font-size:12.5px;font-weight:700;padding:20px 14px 2px;color:#222}
+.otps{text-align:center;font-size:11px;color:#777;padding:2px 0 14px}
+.otpi{margin:0 14px;border:1.3px solid #444;border-radius:3px;height:50px;display:flex;align-items:center;padding:0 12px}
+.otpi input{border:0;outline:0;font-size:14px;width:100%;letter-spacing:2px;background:transparent}
+.otpi input::placeholder{letter-spacing:0;color:#333}
+.otpi.err{border-color:var(--red)}
+.otpe{color:var(--red);font-size:11.5px;padding:6px 16px 0;min-height:20px}
+.rsnd{text-align:center;color:#3b6aa8;font-size:13px;font-weight:600;margin-top:30px;cursor:pointer;display:flex;justify-content:center;gap:5px;align-items:center}
+.sigw{margin:12px 14px 0;height:calc(100% - 78px);background:#f4f4f4;box-shadow:0 1px 4px rgba(0,0,0,.18);position:relative;border-radius:2px}
+.sigw canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.sigw .ph{position:absolute;left:0;right:0;bottom:24px;text-align:center;color:#b5b5b5;font-size:12px;pointer-events:none}
+.sigw .ln{position:absolute;left:24px;right:24px;bottom:46px;border-top:1px dashed #ccc;pointer-events:none}
+.clr{position:absolute;right:16px;bottom:8px;background:#e3e3e3;border-radius:4px;padding:8px 14px;font-size:14px;color:#444;cursor:pointer}
+.camv{height:404px;position:relative;overflow:hidden;background:#222;flex:none;cursor:pointer}
+.camv>svg{filter:saturate(.88) contrast(1.06) blur(.25px)}
+.camv .shut{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.35);cursor:pointer}
+.camv .fls{position:absolute;right:14px;bottom:24px;width:26px;height:26px;border-radius:50%;border:1.3px solid #fff;color:#fff;display:flex;align-items:center;justify-content:center}
+.camv .wm{position:absolute;left:8px;top:8px;font-size:9.5px;color:#fff;text-shadow:0 1px 2px #000;line-height:13px;opacity:.92}
+.camv .flash{position:absolute;inset:0;background:#fff;animation:fls .35s forwards;pointer-events:none}
+@keyframes fls{from{opacity:1}to{opacity:0}}
+.camv .cb2{position:absolute;left:0;right:0;bottom:22px;display:flex;justify-content:center;gap:14px}
+.camv .cb2 div{width:142px;height:33px;border-radius:3px;color:#fff;font-size:11.5px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.capl{padding:10px 14px 8px;font-size:12px;color:#555}
+.slots{display:flex;gap:16px;padding:0 14px}
+.slot{width:62px;height:62px;border-radius:4px;background:#efefef;display:flex;align-items:center;justify-content:center;color:#bbb;overflow:hidden}
+.slot svg.th{width:62px;height:62px}
+.rsn{display:flex;align-items:center;gap:14px;padding:12px 14px;border-bottom:1px solid #e8e8e8;font-size:12.5px;cursor:pointer;color:#333;letter-spacing:.2px}
+.rsn .cb{border-color:#1a58c2;border-width:1.6px}
+.rsn .cb.on{background:#1a58c2}
+.rfld{margin:22px 14px 0;height:54px}
+.rfld .val{font-size:14.5px;letter-spacing:.2px}
+.rdd{margin:0 14px;border:0;border-radius:0 0 4px 4px;box-shadow:0 3px 10px rgba(0,0,0,.18)}
+.rdd div{padding:15px 12px;font-size:12px}
+.cfo{justify-content:center;align-items:center}
+.cfd{background:#fff;border-radius:14px;width:312px;padding:20px 16px 14px;animation:up .2s ease}
+.cfd h3{font-size:19px;font-weight:500;margin:0 0 14px 0;color:#111}
+.cfd p{font-size:13.5px;line-height:20px;color:#222;padding:0 6px}
+.cfb{display:flex;justify-content:flex-end;gap:14px;margin-top:18px}
+.cfb .btn{flex:0 0 100px;height:38px;font-size:12.5px;border-radius:6px}
+.cfb .btn.o3{background:#fff;color:#222;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.tka{position:absolute;left:10%;right:10%;bottom:22px;height:34px;border-radius:3px;background:#d0112b;color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.ppl{padding:16px 14px 4px;font-size:11.5px;color:#444}
+.pph{display:flex;align-items:baseline;justify-content:space-between;padding:6px 12px 10px}
+.pph span{font-size:20px;font-weight:500}
+.pph small{font-size:10.5px;color:#444}.pph small b{color:#1fb24a;font-weight:600;font-size:12px}
+.ppc{display:flex;align-items:center;gap:12px;margin:6px 12px 0;border:1px solid #ddd;border-radius:6px;padding:10px;cursor:pointer}
+.ppc .nm{font-size:13px}.ppc small{font-size:10.5px;color:#777}
+.ppc .pcam{margin-left:auto;color:var(--blue)}.ppc .pcam .i{color:inherit}
+.slot.sm{width:52px;height:52px}.slot.sm svg.th{width:52px;height:52px}
+.txa.cmt{border:1.6px solid var(--blue);border-radius:4px;height:300px}
+.txa{margin:4px 14px 0;border:1px solid #bbb;border-radius:3px;height:296px;padding:12px;font-size:13px;color:#222;width:calc(100% - 28px);resize:none;outline:0;background:#fff;line-height:19px}
+/* optimise / preview / breaks */
+.osum{margin:12px 14px;background:#f2f2f2;border-radius:4px;padding:10px 12px;font-size:12.5px;color:#444}
+.omap{margin:0 14px;height:200px;border-radius:2px;overflow:hidden;position:relative;border:1px solid #e5e5e5}
+.mbtn{position:absolute;width:34px;height:34px;border-radius:50%;background:#fff;border:1.4px solid #1a58c2;color:#1a58c2;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.2);z-index:2}
+.ocard{margin:12px 14px 0;border:1px solid #e3e3e3;border-radius:6px;padding:12px;background:#fff}
+.ocard .r{display:flex;align-items:center;gap:10px}
+.ocard b{font-size:14.5px;font-weight:600}
+.ocard small{display:block;font-size:10.5px;color:#555;margin-top:3px}
+.olbl{padding:16px 14px 8px;font-size:11.5px;color:#444;letter-spacing:.3px}
+.alertb{background:#fbe0de;color:#5a2a26;font-size:11px;padding:9px 12px;display:flex;gap:10px;align-items:center;line-height:14px;flex:none}
+.alertb svg{color:#9b1c1c}
+.infob{background:#dde8f6;color:#2b3f66;font-size:11px;padding:10px 14px;flex:none}
+.cmap{flex:1;position:relative;overflow:hidden;min-height:0;background:#a6dcef}
+.cmap svg.m{position:absolute;inset:0;width:100%;height:100%}
+.mchip{position:absolute;bottom:12px;background:#fff;border-radius:5px;box-shadow:0 1px 4px rgba(0,0,0,.25);padding:8px 12px;font-size:12.5px;display:flex;align-items:center;gap:8px;cursor:pointer;color:#222}
+.mchip .cb{width:17px;height:17px;border-color:#555;border-width:1.5px}
+.mchip .cb.on{background:#1a58c2;border-color:#1a58c2}
+.pvw{padding:4px 12px 20px 8px}
+.pv{display:flex;gap:6px;margin-top:10px}
+.pv .n{width:16px;flex:none;font-size:13px;color:#333;padding-top:2px;text-align:center;position:relative}
+.pv .n:after{content:"";position:absolute;left:7px;top:22px;bottom:-14px;width:2.5px;background:#1a58c2}
+.pv .c{flex:1;border:1px solid #ddd;border-radius:4px;padding:10px 10px 10px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.pv .c .a{font-size:10.6px;line-height:14.5px;color:#222}
+.pv .c .e{font-size:10.5px;color:#555;margin-top:8px;display:flex;align-items:center;gap:6px}
+.pv .c .who{font-size:11.5px;font-weight:700;margin-bottom:3px;display:flex;justify-content:space-between}
+.pv .c .who span{font-weight:400;color:#777;font-size:10.5px}
+.pv.brk .c{background:#fff8e6;border-color:#f3d48b}
+.brkc{margin:12px 14px 0;border:1.4px solid #4f79c8;border-radius:5px;padding:12px 10px 14px}
+.brkc .t{font-size:11.5px;color:#333;margin-bottom:6px}
+.brkc .ofld{margin:16px 0 0}
+.addm{display:flex;align-items:center;gap:4px;color:#1a58c2;font-size:11.5px;padding:14px 18px;cursor:pointer}
+.defb{position:absolute;left:0;right:0;bottom:84px;display:flex;justify-content:center;align-items:center;gap:10px;font-size:12.5px;color:#333;cursor:pointer}
+.defb .cb{border-color:#444;border-width:1.5px}
+.defb .cb.on{background:#1a58c2;border-color:#1a58c2}
+/* toast */
+.snk{position:absolute;left:12px;right:12px;bottom:82px;background:#323232;color:#fff;border-radius:5px;padding:13px 14px;font-size:12.5px;display:flex;align-items:center;gap:10px;z-index:60;box-shadow:0 3px 10px rgba(0,0,0,.3);animation:sn .2s ease;line-height:16px}
+.snk span{flex:1}
+.snk b{color:#ffc46b;font-weight:400;cursor:pointer;padding:0 4px}
+.snk.hi{bottom:96px}
+@keyframes sn{from{transform:translateY(10px);opacity:0}}
+.mvcard{position:absolute;left:10px;right:10px;bottom:132px;background:#fff;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:12px;z-index:4;cursor:pointer}
+.mvcard .r{display:flex;align-items:center;gap:8px;font-size:13px}
+.mvcard small{display:block;font-size:11px;color:#555;margin-top:5px;line-height:15px}
+.tplt{padding:13px 4px;border-bottom:1px solid #eee;font-size:13px;cursor:pointer;display:flex;gap:10px;align-items:center}
+.sumg{display:flex;gap:8px;margin:12px 0 4px}
+.sumg div{flex:1;border:1px solid #eee;border-radius:6px;padding:10px 6px;text-align:center;font-size:10.5px;color:#666}
+.sumg b{display:block;font-size:19px;color:#222;font-weight:600;margin-bottom:2px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="sbar"><span id="clk">9:34</span><span class="r" id="sbi"></span></div>
+  <div id="stage"></div>
+  <div class="gbar"><i></i></div>
+</div>
+<script src="../shared/data.js"></script>
+<script>
+(function () {
+'use strict';
+const D = window.DEMO, H = D.hero, PP = D.people;
+const stage = document.getElementById('stage');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const t12 = hm => { const [h, m] = hm.split(':').map(Number); return String(((h + 11) % 12) + 1).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ' ' + (h >= 12 ? 'PM' : 'AM'); };
+function emit(name) { try { if (window.parent && window.parent !== window) window.parent.postMessage({ gls: 'event', name: name }, '*'); } catch (e) {} }
+
+/* ------------------------------------------------------------------ icons */
+const IC = {
+  back: '<path d="M20 12H4.6M11 5l-7 7 7 7"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.6"/><path d="M15.4 15.4L21 21"/>',
+  menu: '<path d="M3.5 6h17M3.5 12h17M3.5 18h17"/>',
+  refresh: '<path d="M19.5 10.5A7.7 7.7 0 0 0 6 6.6L4.5 8.4M4.3 4v4.6h4.6M4.5 13.5A7.7 7.7 0 0 0 18 17.4l1.5-1.8M19.7 20v-4.6h-4.6"/>',
+  copy: '<rect x="8.5" y="3.5" width="10" height="13.5" rx="1.2"/><path d="M5.5 7v13.5h10"/>',
+  wa: '<path d="M3.6 20.4l1.25-4.4A8.4 8.4 0 1 1 8 19.3z"/><path d="M9.1 8.2c-.4.4-.7 1.1-.3 2.2.6 1.5 2 3 3.6 3.8 1.1.5 1.9.4 2.3 0l.5-.8c.1-.2 0-.4-.2-.5l-1.5-.7c-.2-.1-.4 0-.5.1l-.5.6c-.9-.4-1.8-1.2-2.3-2.1l.5-.6c.1-.2.1-.3 0-.5l-.6-1.4c-.1-.2-.3-.3-.5-.2z" stroke-width="1.2"/>',
+  call: '<path d="M5.2 3.8h3.1l1.6 4.1-2.1 1.3a10.4 10.4 0 0 0 5 5l1.3-2.1 4.1 1.6v3.1a1.9 1.9 0 0 1-2.1 1.9A15.3 15.3 0 0 1 3.3 5.9a1.9 1.9 0 0 1 1.9-2.1z"/><path d="M15 3.3h5.6v5.6M20.6 3.3L14.2 9.7"/>',
+  nav: '<path d="M21 3L3.2 10.6l7.5 2.7 2.7 7.5z"/>',
+  chevD: '<path d="M6 9.2l6 6 6-6"/>', chevR: '<path d="M9 5.5l6.5 6.5L9 18.5"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  alarm: '<circle cx="12" cy="13.2" r="7.3"/><path d="M12 9.3v4.1l2.6 1.6M3.8 5.6l3.3-2.6M20.2 5.6l-3.3-2.6"/>',
+  scanf: '<path d="M4 8.5V5.2C4 4.5 4.5 4 5.2 4h3.3M15.5 4h3.3c.7 0 1.2.5 1.2 1.2v3.3M20 15.5v3.3c0 .7-.5 1.2-1.2 1.2h-3.3M8.5 20H5.2C4.5 20 4 19.5 4 18.8v-3.3"/><rect x="8.5" y="8.5" width="7" height="7" rx=".8"/>',
+  qr: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M3 3h8v8H3zm2 2v4h4V5zM13 3h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3zM15.8 15.8h2.4v2.4h-2.4zM6 6h2v2H6zM16 6h2v2h-2zM6 16h2v2H6z"/>',
+  trash: '<path fill="currentColor" stroke="none" d="M8.5 3h7l1 1.8H21v2H3v-2h4.5zM5 8.3h14l-1.1 12.4a1.5 1.5 0 0 1-1.5 1.3H7.6a1.5 1.5 0 0 1-1.5-1.3z"/>',
+  trashO: '<path d="M4 6.5h16M9 6.5V4.5h6v2M6.2 6.5l1 13.5h9.6l1-13.5M10 10.5v6M14 10.5v6"/>',
+  tick: '<path d="M5 12.5l4.4 4.4L19 7.4"/>',
+  pin: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.6A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.2z"/>',
+  phoneF: '<path fill="currentColor" stroke="none" d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/>',
+  phoneO: '<path d="M5.2 3.8h3.1l1.6 4.1-2.1 1.3a10.4 10.4 0 0 0 5 5l1.3-2.1 4.1 1.6v3.1a1.9 1.9 0 0 1-2.1 1.9A15.3 15.3 0 0 1 3.3 5.9a1.9 1.9 0 0 1 1.9-2.1z"/>',
+  plus: '<path d="M12 5.5v13M5.5 12h13"/>', minus: '<path d="M5.5 12h13"/>',
+  expand: '<path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/>',
+  warn: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 2.5L1.5 21h21zM11 9.5h2v5.8h-2zm0 7.4h2v2h-2z"/>',
+  info: '<circle cx="12" cy="12" r="10" fill="#1a58c2" stroke="none"/><path d="M12 10.8v6.2M12 7.3v.2" stroke="#fff" stroke-width="2.4"/>',
+  mapP: '<circle cx="12" cy="6.6" r="2.8"/><path d="M8.2 20.5l1.3-7h5l1.3 7M3.5 20.5h17"/>',
+  arrowR: '<path d="M4.5 12h14.5M13 6l6 6-6 6"/>',
+  pencil: '<path fill="currentColor" stroke="none" d="M4 17.3V20h2.7l8-8-2.7-2.7zM17.7 9a.8.8 0 0 0 0-1.1l-1.6-1.6a.8.8 0 0 0-1.1 0l-1.3 1.3 2.7 2.7z"/>',
+  ticket: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M8.5 6.3v1.6M8.5 11.2v1.6M8.5 16.1v1.6M3 10a2 2 0 0 1 0 4"/>',
+  barcode: '<path stroke-width="1.4" d="M4 6v12M6.5 6v12M8 6v12M10.5 6v12M13 6v12M14.5 6v12M17 6v12M19.8 6v12"/>',
+  locp: '<circle cx="12" cy="7" r="2.8"/><path d="M7.5 20.5l1.6-7.3h5.8l1.6 7.3z"/>',
+  contact: '<rect x="3" y="3" width="18" height="18" rx="2.2" fill="currentColor" stroke="none"/><circle cx="12" cy="10" r="3.1" fill="#fff" stroke="none"/><path d="M6.4 17.8c1-2.8 3-4 5.6-4s4.6 1.2 5.6 4z" fill="#fff" stroke="none"/>',
+  img: '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17.5l5-4.5 3.5 3 3-2.5 4.5 4"/>',
+  video: '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M10.2 9.4v5.2l4.4-2.6z"/>',
+  flash: '<path d="M13 3L6 13h5l-1 8 7-10h-5z"/><path d="M4 4l16 16"/>',
+  coffee: '<path d="M4 9h12v4.8A5.2 5.2 0 0 1 10.8 19H9.2A5.2 5.2 0 0 1 4 13.8zM16 10h1.7a2.5 2.5 0 0 1 0 5H16M8 3.5v2.8M12 3.5v2.8"/>',
+  reset: '<path d="M5.5 8.5A7.5 7.5 0 1 1 4.6 14M5.3 3.8v4.8h4.8"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  list: '<path d="M4 6.5h2.5M4 12h2.5M4 17.5h2.5M9.5 6.5H20M9.5 12H20M9.5 17.5H20"/>',
+  pie: '<path d="M11 3.5a8.5 8.5 0 1 0 9.5 9.5H11z"/><path d="M14 2.5A8 8 0 0 1 21.5 10H14z"/>',
+  cube: '<path d="M12 3l8 4.4v9.2L12 21l-8-4.4V7.4z"/><path d="M4 7.4l8 4.4 8-4.4M12 11.8V21"/>',
+  dots: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+  chk: '<path d="M3 6.5l1.4 1.4L7 5.3M3 12.5l1.4 1.4L7 11.3M3 18.5l1.4 1.4L7 17.3M10 6.5h11M10 12.5h11M10 18.5h11"/>',
+  doc: '<rect x="4.5" y="3.5" width="15" height="17" rx="1.5"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  file: '<path d="M6 3h8.5l4 4v14H6z"/><path d="M14 3v4.5h4.5M9 12h6.5M9 16h6.5"/>',
+  clip: '<rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4V2.8h6V4M8.5 10h4M8.5 14h3"/><circle cx="15.5" cy="16.5" r="1.4"/>',
+  shelf: '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 12h16M10 8h4M10 16h4"/>',
+  rarrow: '<path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5"/>',
+  checkC: '<circle cx="12" cy="12" r="10" fill="#1fb24a" stroke="none"/><path d="M7.2 12.4l3.2 3.1 6.4-6.6" stroke="#fff" stroke-width="2.2"/>',
+  xC: '<circle cx="12" cy="12" r="10" fill="#c5082c" stroke="none"/><path d="M8.3 8.3l7.4 7.4M15.7 8.3l-7.4 7.4" stroke="#fff" stroke-width="2.2"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c1-4.5 4-6.5 7.5-6.5s6.5 2 7.5 6.5"/>',
+  loc: '<path d="M12 2.5l7 18-7-4-7 4z" fill="currentColor" stroke="none" transform="rotate(45 12 12)"/>'
+};
+const ic = (n, s, st) => `<svg class="i" width="${s || 22}" height="${s || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${st || 1.7}" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
+document.getElementById('sbi').innerHTML =
+  `<svg width="15" height="12" viewBox="0 0 15 12"><path d="M1 11h2V8H1zM5 11h2V6H5zM9 11h2V3.5H9zM13 11h1.5V1H13z" fill="#fff"/></svg>` +
+  `<svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5L.6 4a10.5 10.5 0 0 1 14.8 0z" fill="#fff"/></svg>` +
+  `<svg width="24" height="12" viewBox="0 0 24 12"><rect x=".7" y=".7" width="20" height="10.6" rx="2.6" fill="none" stroke="#fff" stroke-width="1.2"/><rect x="2.4" y="2.4" width="15" height="7.2" rx="1.3" fill="#fff"/><rect x="21.8" y="4" width="1.6" height="4" rx=".8" fill="#fff"/></svg>`;
+const GLSLOGO = `<svg width="48" height="20" viewBox="0 0 48 20"><text x="0" y="16.5" font-family="'Arial Black','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="18.5" fill="#0b2a8a" letter-spacing="-0.6">GLS</text><circle cx="43.6" cy="14.6" r="2.5" fill="#ffd100"/></svg>`;
+
+/* ------------------------------------------------------------------ data */
+const pcl = cn => D.parcels.find(p => p.cn === cn) || {};
+const masked = ['+90 532 *** ** 31', '+90 541 *** ** 08', '+90 530 *** ** 72', PP.consignee.phone, '+90 538 *** ** 15', '+90 505 *** ** 93', '+90 534 *** ** 26', '+90 507 *** ** 59'];
+const SD = [
+  { cn: 'GLSTR10417', addr: 'Etiler Mah., Akmerkez Sok. No:135, Beşiktaş, İstanbul 34337', lat: 41.0772, lng: 29.0268, eta: '09:52', group: 'A', cl: 'ETL', geo: 'far', note: 'Office reception, 2nd floor' },
+  { cn: 'GLSTR10416', addr: 'Etiler Mah., Nispetiye Cad. No:45, Beşiktaş, İstanbul 34337', lat: 41.0783, lng: 29.0322, eta: '10:05', group: 'A', cl: 'ETL', note: 'Ring bell D:3' },
+  { cn: D.failedExample.cn, name: D.failedExample.consignee, svc: 'EXPRESS', pcs: 1, shipper: 'Trendyol Express', addr: 'Etiler Mah., ' + D.failedExample.address + ', İstanbul 34337', lat: 41.0790, lng: 29.0362, eta: '10:18', group: 'B', cl: 'ETL', desc: 'Electronics accessories (1 box)', note: 'Call before arrival' },
+  { cn: H.cn, name: PP.consignee.name, svc: H.service, pcs: H.pieces, shipper: PP.shipper.name, addr: PP.consignee.address, lat: PP.consignee.lat, lng: PP.consignee.lng, eta: '11:02', group: 'C', cl: 'IHL', desc: H.description, kg: H.weightKg, note: 'D:5, 3rd floor · ring twice', hero: true },
+  { cn: 'GLSTR10419', addr: 'Sinanpaşa Mah., Sinanpaşa Sok. No:63, Beşiktaş, İstanbul 34353', lat: 41.0436, lng: 29.0050, eta: '11:15', group: 'C', cl: 'IHL', note: 'Leave with doorman if absent' },
+  { cn: 'GLSTR10424', addr: 'Yıldız Mah., Çırağan Cad. No:24, Beşiktaş, İstanbul 34349', lat: 41.0458, lng: 29.0128, eta: '11:31', group: 'D', cl: 'ORT', note: '' },
+  { cn: 'GLSTR10411', addr: 'Ortaköy Mah., Dereboyu Cad. No:117, Beşiktaş, İstanbul 34347', lat: 41.0532, lng: 29.0226, eta: '11:46', group: 'D', cl: 'ORT', note: 'Shop entrance' },
+  { cn: 'GLSTR10423', addr: 'Ortaköy Mah., Dereboyu Cad. No:65, Beşiktaş, İstanbul 34347', lat: 41.0498, lng: 29.0247, eta: '11:58', group: 'D', cl: 'ORT', note: '' }
+];
+const STOPS = SD.map((s, i) => {
+  const p = pcl(s.cn);
+  const o = Object.assign({ n: i + 1, name: p.consignee, svc: p.service || 'EXPRESS', pcs: p.pieces || 1, shipper: p.customer, kg: p.weightKg, desc: (p.customer || 'Retail') + ' order (' + (p.pieces || 1) + ' box' + ((p.pieces || 1) > 1 ? 'es' : '') + ')' }, s);
+  o.phone = masked[i];
+  o.pieces = s.hero ? H.pieceIds.slice() : Array.from({ length: o.pcs }, (_, k) => o.cn + '-00' + (k + 1));
+  o.otp = s.hero ? H.otp : String(3000 + i * 731).slice(0, 4);
+  return o;
+});
+const ST = n => STOPS[n - 1];
+const PU = [
+  { n: 1, id: H.pickupTask, cn: H.cn, name: PP.shipper.name, contact: PP.shipper.contact, phone: PP.shipper.phone, addr: PP.shipper.address, pcs: H.pieces, eta: '11:10', svc: H.service, desc: H.description, pieces: H.pieceIds.slice(), note: '2 boxes ready at reception, ask for Elif' },
+  { n: 2, id: 'PU-KDK-000319', cn: 'GLSTR10396', name: 'Boyner', contact: 'Kerem Tunç', addr: 'Caferağa Mah., Recep Peker Cad. No:64, Kadıköy, İstanbul 34710', pcs: 1, eta: '11:35', svc: 'PREMIUM', desc: 'Apparel return (1 box)' },
+  { n: 3, id: 'PU-KDK-000321', cn: 'GLSTR10390', name: 'Trendyol Express', contact: 'Kerem Tunç', addr: 'Rasimpaşa Mah., Kuşdili Cad. No:11, Kadıköy, İstanbul 34716', pcs: 3, eta: '11:58', svc: 'EXPRESS', desc: 'Seller dispatch (3 boxes)' },
+  { n: 4, id: 'PU-KDK-000322', cn: 'GLSTR10393', name: 'Mavi', contact: 'Kerem Tunç', addr: 'Osmanağa Mah., Bahariye Cad. No:77, Kadıköy, İstanbul 34714', pcs: 1, eta: '12:20', svc: 'EXPRESS', desc: 'Store transfer (1 box)' },
+  { n: 5, id: 'PU-KDK-000325', cn: 'GLSTR10405', name: 'Hepsiburada', contact: 'Ayşe Koç', addr: 'Rasimpaşa Mah., Kuşdili Cad. No:62, Kadıköy, İstanbul 34716', pcs: 2, eta: '12:45', svc: 'EXPRESS', desc: 'Marketplace seller (2 boxes)' },
+  { n: 6, id: 'PU-KDK-000327', cn: 'GLSTR10408', name: 'LC Waikiki', contact: 'İrem Çakır', addr: 'Fenerbahçe Mah., Fahrettin Kerim Gökay Cad. No:106, Kadıköy, İstanbul 34726', pcs: 1, eta: '13:10', svc: 'EXPRESS', desc: 'Store transfer (1 box)' }
+];
+const PUC = [[40.9862, 29.0275], [40.9905, 29.0262], [40.9928, 29.0368], [40.9887, 29.0305], [40.9935, 29.0395], [40.9792, 29.0418]];
+PU.forEach((p, i) => { p.lat = PUC[i][0]; p.lng = PUC[i][1]; p.phone = p.phone || '+90 216 *** ** ' + (10 + p.n * 7); p.pieces = p.pieces || Array.from({ length: p.pcs }, (_, k) => p.cn + '-00' + (k + 1)); });
+const LOAD_ORDER = [8, 7, 6, 4, 5, 3, 2, 1];
+const CLUSTERS = [
+  { id: 'ETL', c: [41.0785, 29.0318], r: 50, stops: [1, 2, 3] },
+  { id: 'IHL', c: [41.0445, 29.0036], r: 34, stops: [4, 5] },
+  { id: 'ORT', c: [41.0500, 29.0205], r: 40, stops: [6, 7, 8] }
+];
+const REASONS = ['CUSTOMER NOT AVAILABLE', 'CUSTOMER NOT REACHABLE ON PHONE', 'CUSTOMER REFUSED DELIVERY', 'ADDRESS INCOMPLETE / NOT FOUND', 'PREMISES CLOSED', 'PARCEL DAMAGED'];
+const RSN_TXT = { 'CUSTOMER NOT AVAILABLE': 'The customer is not available.', 'CUSTOMER NOT REACHABLE ON PHONE': 'The customer cannot be reached.', 'CUSTOMER REFUSED DELIVERY': 'The customer refused the parcel.', 'ADDRESS INCOMPLETE / NOT FOUND': 'The address could not be found.', 'PREMISES CLOSED': 'The premises are closed.', 'PARCEL DAMAGED': 'The parcel is damaged.' };
+
+/* ------------------------------------------------------------------ world */
+let W, U, curKey = 'home', curT = null, lastHash = '';
+function newWorld() {
+  return {
+    fm: { duty: false, started: false, done: [], arrived: false, scanned: [], sel: [] },
+    lm: { duty: true, loaded: [8, 7, 6], sess: [], frozen: false, started: false, ended: false, status: {}, arrived: {}, flag: {}, scanned: {}, sel: {}, clusters: [], pins: false, brk: true, defBrk: false, otpOk: {}, rel: {}, sig: {}, photos: {}, reason: {}, comment: {}, fphotos: {}, pproof: {}, bump: null }
+  };
+}
+const newU = () => ({ sheet: null, search: null, filter: null, map: false, menu: false, zoom: 1, cam: 'live', ld: null, dd: false });
+const FAIL_KEYS = ['lm-reason', 'lm-reason-sel', 'lm-fconfirm', 'lm-fproof', 'lm-fproof-done', 'lm-fpiece', 'lm-comment'];
+const STOP_KEYS = ['lm-detail', 'lm-geofence', 'lm-arrive', 'lm-failed', 'lm-pod-scan', 'lm-pod-scanner', 'lm-otp', 'lm-receiver', 'lm-signature', 'lm-photo'].concat(FAIL_KEYS);
+const DEF_T = { 'lm-geofence': 1, 'lm-failed': 3 }; FAIL_KEYS.forEach(k => { DEF_T[k] = 3; });
+function preset(key, t) {
+  W = newWorld(); const F = W.fm, L = W.lm;
+  if (key.startsWith('pu-')) {
+    F.duty = true;
+    if (key !== 'pu-tasks') F.started = true;
+    if (['pu-arrive', 'pu-scan', 'pu-scanner', 'pu-done'].includes(key)) F.arrived = true;
+    if (key === 'pu-done') { F.done = [1]; F.scanned = PU[0].pieces.slice(); }
+    return;
+  }
+  if (!key.startsWith('lm-')) return;
+  const pre = ['lm-home', 'lm-trip', 'lm-load', 'lm-loadscan'];
+  if (pre.includes(key)) return;
+  L.loaded = LOAD_ORDER.slice(); L.frozen = true;
+  if (['lm-frozen', 'lm-optimise', 'lm-sequence', 'lm-preview', 'lm-breaks'].includes(key)) {
+    if (key === 'lm-preview' || key === 'lm-breaks') L.clusters = ['ETL', 'IHL', 'ORT'];
+    if (key !== 'lm-frozen') L.started = true;
+    return;
+  }
+  L.started = true; L.clusters = ['ETL', 'IHL', 'ORT'];
+  if (key === 'lm-tasks') return;
+  if (key === 'lm-fdone') { L.status = { 1: 'delivered', 2: 'delivered', 3: 'failed' }; L.reason[3] = 'CUSTOMER NOT AVAILABLE'; L.arrived[3] = true; return; }
+  if (['lm-delivered', 'lm-reattempt', 'lm-reattempted'].includes(key)) {
+    L.status = { 1: 'delivered', 2: 'delivered', 3: 'failed', 4: 'delivered' };
+    L.reason[3] = 'CUSTOMER NOT AVAILABLE';
+    if (key === 'lm-reattempted') { L.status[3] = 'reattempt'; L.bump = 3; }
+    return;
+  }
+  if (STOP_KEYS.includes(key)) {
+    for (let i = 1; i < t; i++) L.status[i] = i === 3 ? 'failed' : 'delivered';
+    if (t > 3) L.reason[3] = 'CUSTOMER NOT AVAILABLE';
+    if (!['lm-detail', 'lm-geofence'].includes(key)) L.arrived[t] = true;
+    if (['lm-otp', 'lm-receiver', 'lm-signature', 'lm-photo'].includes(key)) { L.scanned[t] = ST(t).pieces.slice(); L.sel[t] = ST(t).pieces.slice(); }
+    if (['lm-receiver', 'lm-signature', 'lm-photo'].includes(key)) L.otpOk[t] = true;
+    if (['lm-signature', 'lm-photo'].includes(key)) L.rel[t] = { rel: 'SELF', name: ST(t).name, phone: ST(t).phone };
+    if (key === 'lm-photo') L.sig[t] = true;
+    const fi = FAIL_KEYS.indexOf(key);
+    if (fi >= 1) L.reason[t] = 'CUSTOMER NOT AVAILABLE';
+    if (fi >= 4) L.fphotos[t] = 1;
+    if (fi >= 6) L.pproof[t] = 1;
+  }
+}
+const CLOCK = { home: '9:38', 'pu-tasks': '9:41', 'pu-detail': '11:12', 'pu-arrive': '11:13', 'pu-scan': '11:15', 'pu-scanner': '11:15', 'pu-done': '11:18', 'lm-home': '9:02', 'lm-trip': '9:04', 'lm-load': '9:10', 'lm-loadscan': '9:12', 'lm-frozen': '9:26', 'lm-optimise': '9:28', 'lm-sequence': '9:30', 'lm-preview': '9:32', 'lm-breaks': '9:33', 'lm-tasks': '9:34', 'lm-geofence': '9:51', 'lm-failed': '10:37', 'lm-reason': '10:38', 'lm-reason-sel': '10:38', 'lm-fconfirm': '10:39', 'lm-fproof': '10:39', 'lm-fproof-done': '10:39', 'lm-fpiece': '10:40', 'lm-comment': '10:40', 'lm-fdone': '10:41', 'lm-arrive': '11:02', 'lm-pod-scan': '11:03', 'lm-pod-scanner': '11:03', 'lm-otp': '11:04', 'lm-receiver': '11:04', 'lm-signature': '11:04', 'lm-photo': '11:05', 'lm-delivered': '11:05', 'lm-reattempt': '13:40', 'lm-reattempted': '13:41' };
+
+/* ------------------------------------------------------------------ map (inline SVG Istanbul, no tiles) */
+const MAP = (function () {
+  const LNG0 = 28.94, LAT0 = 41.11, KX = 4200, KY = 5550;
+  const P = (la, ln) => [(ln - LNG0) * KX, (LAT0 - la) * KY];
+  const pl = a => a.map(([la, ln]) => { const p = P(la, ln); return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+  const path = a => 'M' + a.map(([la, ln]) => { const p = P(la, ln); return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L');
+  const EU_N = [[41.047, 28.88], [41.041, 28.94], [41.035, 28.951], [41.028, 28.961], [41.0225, 28.9715], [41.0225, 28.977], [41.0255, 28.982], [41.029, 28.986], [41.0335, 28.992], [41.0375, 28.9975], [41.0405, 29.004], [41.0418, 29.0085], [41.0428, 29.0135], [41.044, 29.0185], [41.046, 29.0245], [41.048, 29.0285], [41.052, 29.032], [41.0565, 29.0345], [41.061, 29.0375], [41.066, 29.0415], [41.0705, 29.044], [41.074, 29.0428], [41.0775, 29.0432], [41.080, 29.0475], [41.0845, 29.0545], [41.089, 29.0565], [41.095, 29.0545], [41.101, 29.0555], [41.106, 29.0575], [41.14, 29.062], [41.14, 28.88]];
+  const EU_S = [[41.04, 28.88], [41.036, 28.935], [41.030, 28.948], [41.024, 28.958], [41.0185, 28.968], [41.017, 28.975], [41.015, 28.981], [41.0125, 28.984], [41.008, 28.982], [41.004, 28.976], [41.000, 28.968], [40.995, 28.955], [40.94, 28.95], [40.94, 28.88]];
+  const ASIA = [[41.14, 29.069], [41.105, 29.0665], [41.095, 29.0655], [41.0855, 29.0685], [41.078, 29.0635], [41.071, 29.0615], [41.063, 29.061], [41.0555, 29.056], [41.0505, 29.0515], [41.0455, 29.045], [41.0415, 29.0385], [41.0365, 29.031], [41.032, 29.023], [41.027, 29.013], [41.0225, 29.0075], [41.0175, 29.006], [41.012, 29.0095], [41.005, 29.0148], [40.9995, 29.0158], [40.9965, 29.0185], [40.993, 29.0212], [40.9875, 29.0222], [40.982, 29.0232], [40.9785, 29.0258], [40.9765, 29.0305], [40.9735, 29.0335], [40.9688, 29.0352], [40.9655, 29.0395], [40.962, 29.048], [40.958, 29.065], [40.94, 29.10], [40.94, 29.22], [41.14, 29.22]];
+  const PARKS = [
+    [[41.0478, 29.0098], [41.0528, 29.0118], [41.0545, 29.0172], [41.0502, 29.0192], [41.0468, 29.0152]],
+    [[41.0425, 28.9915], [41.0462, 28.9935], [41.0458, 28.9985], [41.0428, 28.9978]],
+    [[41.0655, 29.0105], [41.0705, 29.0125], [41.0698, 29.0175], [41.0652, 29.0158]],
+    [[41.0335, 29.0285], [41.0385, 29.0335], [41.0355, 29.0425], [41.0298, 29.0365]],
+    [[41.088, 29.040], [41.097, 29.041], [41.098, 29.050], [41.089, 29.051]],
+    [[41.070, 29.072], [41.082, 29.080], [41.076, 29.094], [41.066, 29.084]]
+  ];
+  const HW = [
+    [[41.069, 28.94], [41.0685, 28.985], [41.0675, 28.998], [41.0665, 29.007], [41.061, 29.012], [41.0545, 29.0175], [41.0495, 29.0245], [41.047, 29.030], [41.0455, 29.0425], [41.043, 29.055], [41.035, 29.075], [41.030, 29.10], [41.028, 29.16]],
+    [[41.0665, 29.007], [41.0735, 29.011], [41.080, 29.0115], [41.090, 29.013], [41.105, 29.017], [41.14, 29.02]],
+    [[41.013, 29.020], [41.025, 29.040], [41.035, 29.058], [41.042, 29.085], [41.05, 29.12]],
+    [[41.088, 29.057], [41.0905, 29.0625], [41.092, 29.075], [41.10, 29.10]]
+  ];
+  const ART = [
+    [[41.0425, 29.0065], [41.048, 29.008], [41.056, 29.009], [41.0625, 29.010], [41.0665, 29.0075]],
+    [[41.080, 29.0115], [41.0795, 29.020], [41.079, 29.030], [41.0785, 29.038], [41.079, 29.044]],
+    [[41.0425, 29.004], [41.0445, 29.0022], [41.048, 29.001], [41.052, 29.0005], [41.058, 29.000]],
+    [[41.041, 29.005], [41.0428, 29.0125], [41.0445, 29.0195], [41.047, 29.0265], [41.053, 29.033], [41.060, 29.0365], [41.066, 29.0405], [41.072, 29.0425], [41.079, 29.0455], [41.085, 29.0525]],
+    [[41.0475, 29.0265], [41.052, 29.0235], [41.056, 29.0205], [41.061, 29.020], [41.066, 29.016]],
+    [[41.0405, 28.9905], [41.048, 28.993], [41.056, 28.990], [41.062, 28.987], [41.069, 28.985]],
+    [[41.070, 29.014], [41.074, 29.023], [41.076, 29.030], [41.0705, 29.036], [41.066, 29.0405]],
+    [[41.0225, 28.977], [41.030, 28.983], [41.036, 28.988], [41.0405, 28.9905]],
+    [[41.017, 29.010], [41.025, 29.017], [41.033, 29.029], [41.040, 29.040], [41.048, 29.050], [41.056, 29.058], [41.065, 29.063], [41.075, 29.066], [41.085, 29.071]],
+    [[41.030, 29.010], [41.026, 29.025], [41.022, 29.035], [41.015, 29.045]],
+    [[40.9925, 29.0235], [40.989, 29.0285], [40.985, 29.0335], [40.979, 29.0385], [40.9735, 29.0445]],
+    [[40.9935, 29.025], [40.991, 29.036], [40.987, 29.047], [40.981, 29.059], [40.975, 29.072]],
+    [[40.9995, 29.017], [40.996, 29.030], [40.995, 29.042], [40.9985, 29.055]],
+    [[40.985, 29.0235], [40.982, 29.030], [40.9795, 29.0345]]
+  ];
+  const LBL = [
+    ['LEVENT', 41.0835, 29.0045], ['ETİLER', 41.0855, 29.0318], ['BEBEK', 41.0755, 29.0388], ['ARNAVUTKÖY', 41.0665, 29.0335], ['ORTAKÖY', 41.0548, 29.0285], ['NİŞANTAŞI', 41.0515, 28.9925], ['ULUS', 41.0712, 29.0262], ['BALMUMCU', 41.0605, 29.0128], ['MECİDİYEKÖY', 41.0665, 28.9925], ['YILDIZ', 41.0497, 29.0148], ['BEYLERBEYİ', 41.0478, 29.0565], ['ÇENGELKÖY', 41.0585, 29.0685], ['KANDİLLİ', 41.0748, 29.0712], ['KARAKÖY', 41.0262, 28.9762], ['MASLAK', 41.1085, 29.0185], ['RUMELİ HİSARI', 41.0905, 29.0445], ['KUZGUNCUK', 41.0372, 29.0398], ['ALTUNİZADE', 41.0215, 29.0465], ['MODA', 40.9815, 29.0272], ['FENERBAHÇE', 40.9705, 29.0405], ['ACIBADEM', 41.0045, 29.0455], ['HAYDARPAŞA', 40.9985, 29.0215], ['KOŞUYOLU', 41.0105, 29.0335], ['GÖZTEPE', 40.9785, 29.0605]
+  ];
+  const BIG = [['Beşiktaş', 41.0446, 28.9985, 15], ['Üsküdar', 41.0268, 29.0345, 19], ['Şişli', 41.0605, 28.9805, 14], ['Kadıköy', 40.9915, 29.0305, 17]];
+  const hsh = (i, j, k) => { const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+  /* jittered, rotated street grid for the visible box only (stable across renders) */
+  function minor(x0, y0, x1, y1) {
+    const g = 13, th = .38, cs = Math.cos(th), sn = Math.sin(th);
+    const toG = (x, y) => [x * cs + y * sn, -x * sn + y * cs], toW = (u, v) => [u * cs - v * sn, u * sn + v * cs];
+    const cs4 = [toG(x0, y0), toG(x1, y0), toG(x0, y1), toG(x1, y1)];
+    const u0 = Math.floor(Math.min(...cs4.map(c => c[0])) / g) - 1, u1 = Math.ceil(Math.max(...cs4.map(c => c[0])) / g) + 1;
+    const v0 = Math.floor(Math.min(...cs4.map(c => c[1])) / g) - 1, v1 = Math.ceil(Math.max(...cs4.map(c => c[1])) / g) + 1;
+    const N = (i, j) => { const w = toW(i * g + (hsh(i, j, 1) - .5) * g * .55, j * g + (hsh(i, j, 2) - .5) * g * .55); return w[0].toFixed(1) + ' ' + w[1].toFixed(1); };
+    let d = '';
+    for (let i = u0; i < u1; i++) for (let j = v0; j < v1; j++) {
+      if (hsh(i, j, 3) < .8) d += 'M' + N(i, j) + 'L' + N(i + 1, j);
+      if (hsh(i, j, 4) < .62) d += 'M' + N(i, j) + 'L' + N(i, j + 1);
+      if (hsh(i, j, 5) < .07) d += 'M' + N(i, j) + 'L' + N(i + 1, j + 1);
+    }
+    return d;
+  }
+  function hexPts(c, r, seed) {
+    const p = P(c[0], c[1]); let s = seed; const rr = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    const out = [];
+    for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3 + (rr() - .5) * .35; const R = r * (.85 + rr() * .3); out.push((p[0] + Math.cos(a) * R).toFixed(1) + ',' + (p[1] + Math.sin(a) * R).toFixed(1)); }
+    return out.join(' ');
+  }
+  const PINP = 'M12 0C5.4 0 0 5.1 0 11.6 0 20.3 12 32 12 32s12-11.7 12-20.4C24 5.1 18.6 0 12 0z';
+  function svg(o) {
+    const z = o.z || 1, c = P(o.c[0], o.c[1]), vw = o.w / z, vh = o.h / z, k = 1 / z;
+    const vb = `${(c[0] - vw / 2).toFixed(1)} ${(c[1] - vh / 2).toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`;
+    let s = `<svg class="m" viewBox="${vb}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">`;
+    s += `<defs><clipPath id="land${o.id}"><polygon points="${pl(EU_N)}"/><polygon points="${pl(EU_S)}"/><polygon points="${pl(ASIA)}"/></clipPath></defs>`;
+    s += `<rect x="-200" y="-200" width="1200" height="1200" fill="#a6dcef"/>`;
+    s += `<g fill="#f2f1ec" stroke="#d6d3c8" stroke-width=".6"><polygon points="${pl(EU_N)}"/><polygon points="${pl(EU_S)}"/><polygon points="${pl(ASIA)}"/></g>`;
+    s += `<g fill="#cfe9c6">${PARKS.map(p => `<polygon points="${pl(p)}"/>`).join('')}</g>`;
+    s += `<g clip-path="url(#land${o.id})"><path d="${minor(c[0] - vw / 2, c[1] - vh / 2, c[0] + vw / 2, c[1] + vh / 2)}" fill="none" stroke="#fff" stroke-width="${((1 + .8 * z) / z).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    s += `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${ART.map(a => `<path d="${path(a)}" stroke="#dcdad2" stroke-width="4.2"/>`).join('')}${ART.map(a => `<path d="${path(a)}" stroke="#fff" stroke-width="2.8"/>`).join('')}`;
+    s += `${HW.map(a => `<path d="${path(a)}" stroke="#93a8c2" stroke-width="3.6"/>`).join('')}${HW.map(a => `<path d="${path(a)}" stroke="#b9c8da" stroke-width="2"/>`).join('')}</g>`;
+    if (o.route) s += `<path d="${path(o.route)}" fill="none" stroke="#1a58c2" stroke-width="${3.2 * k}" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
+    const fs = 8.2 * k;
+    s += `<g font-family="Roboto,Helvetica,Arial,sans-serif" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="${2.6 * k}">`;
+    LBL.forEach(l => { const p = P(l[1], l[2]); s += `<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" font-size="${fs}" fill="#7a7a7a" letter-spacing="${.5 * k}">${l[0]}</text>`; });
+    BIG.forEach(l => { const p = P(l[1], l[2]); s += `<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" font-size="${l[3] * k}" fill="#3a3a3a" font-weight="500">${l[0]}</text>`; });
+    s += `</g>`;
+    [['O-1', 41.0625, 29.0112], ['O-1', 41.0415, 29.0605], ['D100', 41.0285, 29.0445], ['O-2', 41.0905, 29.0675]].forEach(h => {
+      const p = P(h[1], h[2]); const w = (h[0].length * 5 + 6) * k;
+      s += `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)})"><rect x="${-w / 2}" y="${-5.5 * k}" width="${w}" height="${11 * k}" rx="${2.5 * k}" fill="#f6c76e" stroke="#d9a33f" stroke-width="${.7 * k}"/><text y="${3 * k}" text-anchor="middle" font-size="${7 * k}" font-family="Arial" font-weight="700" fill="#5b4310">${h[0]}</text></g>`;
+    });
+    if (o.clusters) o.clusters.forEach((cl, i) => {
+      const idx = o.order.indexOf(cl.id), on = idx >= 0;
+      s += `<g data-a="cl" data-v="${cl.id}" style="cursor:pointer"><polygon points="${hexPts(cl.c, cl.r, 7 + i * 13)}" fill="${on ? 'rgba(150,150,236,.55)' : 'rgba(240,128,146,.55)'}" stroke="#3d3d3d" stroke-width="${1.1 * k}" stroke-linejoin="round"/>`;
+      s += `</g>`;
+    });
+    if (o.geo) { const p = P(o.geo[0], o.geo[1]); s += `<circle cx="${p[0]}" cy="${p[1]}" r="${o.geoR || 7}" fill="rgba(229,57,53,.22)" stroke="#e53935" stroke-width="${1.2 * k}"/>`; }
+    if (o.pins) o.pins.forEach(pn => {
+      const p = P(pn.lat, pn.lng);
+      if (pn.style === 'red') s += `<g transform="translate(${(p[0] - 11 * k).toFixed(1)},${(p[1] - 30 * k).toFixed(1)}) scale(${k * .92})"><path d="${PINP}" fill="#e53935" stroke="#b71c1c" stroke-width="1.2"/><circle cx="12" cy="11.5" r="4.2" fill="#7f1313"/></g>`;
+      else s += `<g ${pn.act ? `data-a="${pn.act}" data-v="${pn.n}"` : ''} transform="translate(${(p[0] - 12 * k).toFixed(1)},${(p[1] - 32 * k).toFixed(1)}) scale(${k})" style="cursor:pointer"><path d="${PINP}" fill="${pn.fill || '#fff'}" stroke="${pn.col || '#8e24aa'}" stroke-width="2"/><text x="12" y="16" text-anchor="middle" font-size="11.5" font-weight="700" fill="${pn.tcol || pn.col || '#8e24aa'}" font-family="Arial">${pn.label}</text></g>`;
+    });
+    if (o.clusters) o.clusters.forEach(cl => {
+      const idx = o.order.indexOf(cl.id); if (idx < 0) return;
+      const p = P(cl.c[0], cl.c[1]); s += `<g data-a="cl" data-v="${cl.id}" transform="translate(${(p[0] - cl.r * .55).toFixed(1)},${(p[1] - cl.r * .5).toFixed(1)}) scale(${k})"><circle r="11" fill="#d32f2f" stroke="#fff" stroke-width="1.6"/><text y="4.2" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Arial">${idx + 1}</text></g>`;
+    });
+    if (o.me) { const p = P(o.me[0], o.me[1]); s += `<g transform="translate(${p[0].toFixed(1)},${p[1].toFixed(1)}) scale(${k})"><circle r="15" fill="rgba(26,115,232,.18)"/><circle r="6.5" fill="#1a73e8" stroke="#fff" stroke-width="2.2"/></g>`; }
+    return s + '</svg>';
+  }
+  return { svg, P };
+})();
+
+/* ------------------------------------------------------------------ camera scenes */
+function scene(kind, sfx, thumb) {
+  const num = kind === 'fail' ? '57' : '38', g = sfx;
+  const parcel = kind !== 'fail';
+  let s = `<svg ${thumb ? 'class="th"' : ''} viewBox="0 0 380 404" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><defs>
+  <linearGradient id="w${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ece3d2"/><stop offset=".55" stop-color="#d6c8ad"/><stop offset="1" stop-color="#a99677"/></linearGradient>
+  <linearGradient id="d${g}" x1="0" x2="1"><stop offset="0" stop-color="#4a301c"/><stop offset=".45" stop-color="#76502f"/><stop offset="1" stop-color="#3f2716"/></linearGradient>
+  <linearGradient id="f${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a59a89"/><stop offset="1" stop-color="#5b5348"/></linearGradient>
+  <linearGradient id="b${g}" x1="0" x2="1"><stop offset="0" stop-color="#c79d68"/><stop offset="1" stop-color="#b48650"/></linearGradient>
+  <radialGradient id="v${g}" cx=".5" cy=".45" r=".78"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient>
+  <radialGradient id="l${g}" cx=".78" cy=".18" r=".5"><stop offset="0" stop-color="#fff8e0" stop-opacity=".55"/><stop offset="1" stop-color="#fff8e0" stop-opacity="0"/></radialGradient></defs>
+  <rect width="380" height="404" fill="url(#w${g})"/><rect width="380" height="404" fill="url(#l${g})"/>
+  <path d="M0 322 L380 310 L380 404 L0 404z" fill="url(#f${g})"/>
+  <g stroke="#5e5549" stroke-width="1" opacity=".55"><path d="M0 352 L380 338M0 386 L380 370M70 404 L96 320M170 404 L178 317M270 404 L262 314M360 404 L340 311"/></g>
+  <rect x="104" y="30" width="176" height="296" fill="#33210f"/>
+  <rect x="114" y="40" width="156" height="284" fill="url(#d${g})"/>
+  <g fill="none" stroke="#2c1a0c" stroke-width="3" opacity=".6"><rect x="131" y="58" width="122" height="108" rx="3"/><rect x="131" y="182" width="122" height="122" rx="3"/></g>
+  <g fill="none" stroke="#9c7046" stroke-width="1" opacity=".5"><rect x="134" y="61" width="116" height="102" rx="2"/><rect x="134" y="185" width="116" height="116" rx="2"/></g>
+  <rect x="244" y="176" width="9" height="30" rx="3.5" fill="#d2ae4a"/><rect x="236" y="186" width="18" height="5" rx="2.5" fill="#e3c25e"/>
+  <circle cx="192" cy="120" r="3.2" fill="#1a1a1a" stroke="#c8a44a" stroke-width="1.5"/>
+  <rect x="176" y="140" width="32" height="16" rx="2" fill="#c7a44a"/><text x="192" y="152" font-size="10" text-anchor="middle" font-family="Arial" font-weight="700" fill="#3b2a0a">${kind === 'fail' ? 'D:2' : 'D:5'}</text>
+  <rect x="294" y="84" width="46" height="30" rx="3" fill="#1d3557"/><text x="317" y="105" font-size="17" text-anchor="middle" font-family="Arial" font-weight="700" fill="#fff">${num}</text>
+  <rect x="298" y="160" width="20" height="30" rx="3" fill="#e9e6df" stroke="#9e988b"/><circle cx="308" cy="170" r="3.5" fill="#9e988b"/><rect x="303" y="179" width="10" height="6" rx="1" fill="#c2bdb1"/>
+  <path d="M40 260 h36 l-6 64 h-24z" fill="#8a5a3b"/><path d="M58 262 c-20 -30 -30 -60 -18 -92 c8 20 14 40 18 92 c4 -40 16 -70 26 -86 c6 30 -6 60 -26 86z" fill="#4f7d3a"/>
+  <path d="M118 338 L266 336 L288 382 L96 386z" fill="#3a3734"/><path d="M126 342 L260 340 L278 377 L106 380z" fill="none" stroke="#55514c" stroke-width="2"/>`;
+  if (parcel) s += `
+  <path d="M152 292 L230 288 L234 364 L150 368z" fill="url(#b${g})"/><path d="M152 292 L230 288 L250 274 L172 277z" fill="#ddb57f"/><path d="M230 288 L250 274 L252 343 L234 364z" fill="#9f7442"/>
+  <path d="M152 310 L231 306 L231.6 318 L152.5 322z" fill="#ffd100"/><text x="191" y="318" font-size="9.5" text-anchor="middle" font-family="Arial Black,Arial" font-weight="900" fill="#0b2a8a" transform="rotate(-2.6 191 316)">GLS  GLS  GLS</text>
+  <path d="M160 332 L196 330 L197 354 L161 356z" fill="#fafafa"/><g stroke="#222" stroke-width="1.1"><path d="M165 337v8M167 337v8M170 337v8M172.5 337v8M175 337v8M178 337v8M180 337v8M183 337v8M186 337v8M189 337v8M191 337v8"/></g>
+  <path d="M168 252 L218 249 L221 290 L166 292z" fill="#c1965f"/><path d="M168 252 L218 249 L232 240 L182 242z" fill="#d8b07b"/><path d="M218 249 L232 240 L234 278 L221 290z" fill="#99703f"/>
+  <path d="M168 262 L219 259 L219.4 268 L168.4 271z" fill="#ffd100"/>`;
+  return s + `<rect width="380" height="404" fill="url(#v${g})"/></svg>`;
+}
+
+/* ------------------------------------------------------------------ helpers */
+const L_ = () => W.lm, F_ = () => W.fm;
+function appbar(back, title, right) { return `<div class="ab"><div class="ib" data-a="go" data-v="${back}">${ic('back', 24)}</div><div class="t">${title}</div>${right || ''}</div>`; }
+const bottom = (inner, cls) => `<div class="bb ${cls || ''}">${inner}</div>`;
+const swipe = (label, act) => `<div class="swipe" data-a="swipe" data-v="${act}"><div class="knob">${ic('rarrow', 20, 2)}</div><span>${label}</span></div>`;
+const cpy = `<span class="cpy" data-a="copy">${ic('copy', 15, 1.5)}</span>`;
+function kv(k, v, cls) { return `<div class="kv"><div class="k">${k}</div><div class="v ${cls || ''}">${esc(v)}</div>${cls === 'e' || cls === 'c' ? `<span class="ch">${ic('chevD', 17, 1.6)}</span>` : ''}</div>`; }
+
+let toastTimer;
+function toast(msg, hi) {
+  const old = stage.querySelector('.snk'); if (old) old.remove();
+  const d = document.createElement('div'); d.className = 'snk' + (hi ? ' hi' : '');
+  d.innerHTML = `<span>${esc(msg)}</span><b data-a="untoast">x</b>`;
+  stage.appendChild(d); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => d.remove(), 4200);
+}
+let AC;
+function beep(ok) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = ok === false ? 380 : 2300; g.gain.value = .035; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + (ok === false ? .28 : .09)); } catch (e) {} }
+function flashCam() { const c = stage.querySelector('.cam'); if (c) { c.classList.remove('fl'); void c.offsetWidth; c.classList.add('fl'); } }
+
+/* ------------------------------------------------------------------ navigation */
+function hashFor(key, t) { return '#s=' + key + (t != null && t !== '' ? '&t=' + t : ''); }
+function go(key, t, msg, hi) {
+  if (STOP_KEYS.includes(key) && (t == null)) t = DEF_T[key] || 4;
+  curKey = key; curT = t == null ? null : t; U = newU(); initRoute(key);
+  lastHash = hashFor(key, curT);
+  if (location.hash !== lastHash) { try { history.replaceState(null, '', lastHash); } catch (e) { location.hash = lastHash; } }
+  render(); if (msg) toast(msg, hi);
+}
+function fromHash() {
+  const q = new URLSearchParams(location.hash.replace(/^#/, ''));
+  let key = q.get('s') || 'home'; if (!R[key]) key = 'home';
+  let t = q.get('t'); t = t == null ? null : (isNaN(+t) ? t : +t);
+  if (STOP_KEYS.includes(key) && t == null) t = DEF_T[key] || 4;
+  preset(key, typeof t === 'number' ? t : 4);
+  curKey = key; curT = t; U = newU(); initRoute(key); lastHash = location.hash;
+  if (key === 'lm-loadscan' && typeof t === 'number' && ST(t)) { const L = W.lm; if (!L.loaded.includes(t)) L.loaded.push(t); L.sess = [t]; U.ld = t; }
+  render(); entryToast(key);
+}
+function initRoute(key) {
+  if (key === 'lm-reattempt') U.filter = 'failed';
+  if (key === 'lm-geofence') U.sheet = 'geo';
+  if (key === 'lm-fconfirm') U.sheet = 'fconfirm';
+  if (key === 'lm-loadscan') W.lm.sess = W.lm.sess || [];
+}
+function entryToast(key) {
+  const m = { 'pu-arrive': 'Check in done', 'pu-done': H.pickupTask + ' picked up · 2/2 pieces scanned', 'lm-frozen': 'Trip frozen · 8/8 consignments loaded', 'lm-tasks': 'Trip started · customers notified with ETAs', 'lm-fdone': D.failedExample.cn + ' marked Undelivered · parcel stays with you for the branch', 'lm-arrive': 'Check in done · within geofence (8 m)', 'lm-delivered': H.cn + ' delivered · next task unlocked', 'lm-reattempted': D.failedExample.cn + ' moved back to Pending Tasks' }[key];
+  if (m) toast(m);
+}
+window.addEventListener('hashchange', () => { if (location.hash === lastHash) return; fromHash(); });
+window.addEventListener('popstate', () => { if (location.hash === lastHash) return; fromHash(); });
+
+/* ------------------------------------------------------------------ screens */
+function homeScr(kind) {
+  const fm = kind === 'fm', w = fm ? W.fm : W.lm;
+  const trip = fm ? H.fmTrip : H.lmTrip, ended = !fm && W.lm.ended;
+  const stTxt = ended ? 'COMPLETED' : (w.started ? 'STARTED' : 'ASSIGNED');
+  const rows = [['chk', 'Available Task'], ['', 'Adhoc Pickup'], ['doc', 'OnBoarding'], ['file', 'Prepare PRS'], ['clip', 'Task List/Trip'], ['shelf', 'Shelf Management']];
+  return `<div class="scr home">
+    <div class="hbar">${GLSLOGO}<span data-a="refresh" style="cursor:pointer;color:#333">${ic('refresh', 24, 1.6)}</span></div>
+    <div class="mt"><h1>My Tasks</h1><div class="tog ${w.duty ? 'on' : 'off'}" data-a="duty"><i></i>${w.duty ? 'On Duty' : 'Off Duty'}</div></div>
+    <div class="tripc">
+      <div class="r1">${trip}${cpy}<span class="st ${w.started && !ended ? 'go' : ''}"><i></i>${stTxt}</span></div>
+      <div class="cr">Created ${fm ? '09:05AM' : '08:52AM'}</div>
+      <div class="cnts"><div>${fm ? 0 : 8}<span>Deliveries</span></div><div>${fm ? PU.length : 0}<span>Pickups</span></div></div>
+      <div class="btn" data-a="viewTrip" data-v="${kind}" style="height:43px">VIEW TRIP</div>
+    </div>
+    <div class="mlist">${rows.map(r => `<div class="mrow" data-a="${r[1] === 'Task List/Trip' ? 'viewTrip' : 'soon'}" data-v="${r[1] === 'Task List/Trip' ? kind : r[1]}">${r[0] ? ic(r[0], 16, 1.6) : ''}<span>${r[1]}</span><span class="c">${ic('chevR', 20, 1.6)}</span></div>`).join('')}</div>
+    <div class="bnav"><div data-a="soon" data-v="Overview"><span class="pill">${ic('pie', 22, 1.4)}</span>Overview</div><div class="on"><span class="pill">${ic('cube', 19, 1.6)}</span>My Tasks</div><div data-a="soon" data-v="More"><span class="pill">${ic('dots', 22, 1.6)}</span>More</div></div>
+    ${U.sheet === 'track' ? `<div class="ovl" data-a="closeSheet"><div class="sh" data-a="noop"><div class="bang">!</div><p style="text-align:center;font-size:14.5px;margin:6px 0 4px">We will start tracking your location now.</p><div class="shb"><div class="btn o2" data-a="closeSheet">CANCEL</div><div class="btn" data-a="dutyOn" data-v="${kind}">OK</div></div></div></div>` : ''}
+  </div>`;
+}
+
+function taskItems(kind) {
+  if (kind === 'fm') { const F = W.fm; return PU.filter(p => !F.done.includes(p.n)); }
+  const L = W.lm;
+  const pend = STOPS.filter(s => !L.status[s.n]);
+  const re = STOPS.filter(s => L.status[s.n] === 'reattempt');
+  return pend.concat(re);
+}
+function card(x, kind, locked, mode) {
+  const fm = kind === 'fm', L = W.lm;
+  const re = !fm && L.status[x.n] === 'reattempt';
+  const id = fm ? x.id : x.cn;
+  let head = '';
+  if (mode === 'failed') head = `<div class="failr">${ic('xC', 18)}Undelivered · ${esc((L.reason[x.n] || 'CUSTOMER NOT AVAILABLE').toLowerCase().replace(/^./, c => c.toUpperCase()))}</div>`;
+  else if (mode === 'success') head = `<div class="okr">${ic('checkC', 18)}Delivered${x.hero ? ' · 11:05 AM · OTP verified' : ''}</div>`;
+  else if (locked) head = `<div class="lockr">${ic('info', 17)}Task is ineligible to start</div>`;
+  const att = (re || mode === 'failed') ? 1 : 0;
+  const eta = re ? '15:20' : x.eta;
+  const rows = fm
+    ? kv('Customer', x.name) + kv('Address', x.addr, 'e') + kv('Parcel(s)', x.pcs) + kv('Attempts', 0) + kv('Amount', '0.0') + kv('ETA', t12(eta)) + kv('Contact', x.contact) + `<div class="kv kd"><div class="k">Label<br>description</div><div class="v" style="padding-top:8px">${esc(x.desc)}</div><span class="ch" style="padding-top:8px">${ic('chevD', 17, 1.6)}</span></div>`
+    : kv('Customer', x.name) + kv('Address', x.addr, 'e') + kv('Parcel(s)', x.pcs) + kv('Attempts', att) + kv('Amount', '0.0') + kv('ETA', t12(eta)) + kv('<span style="font-size:12.2px;letter-spacing:-.3px">Shipper name:</span>', x.shipper) + `<div class="kv kd"><div class="k">Label<br>description</div><div class="v" style="padding-top:8px">${esc(x.desc)}</div><span class="ch" style="padding-top:8px">${ic('chevD', 17, 1.6)}</span></div>`;
+  const chips = `<div class="chips"><span class="chip ${x.svc === 'EXPRESS' ? 'ex' : ''}">${x.svc}</span>${re ? '<span class="chip re">REATTEMPT</span>' : ''}</div>`;
+  return `<div class="tc ${locked ? 'lock' : ''} ${re && L.bump === x.n ? 'hl' : ''}" data-a="${mode === 'failed' || mode === 'success' ? 'noop' : 'open'}" data-v="${x.n}" data-k="${kind}" data-locked="${locked ? 1 : 0}">
+    ${head}
+    <div class="tch"><span class="av ${fm ? 'p' : ''}">${fm ? 'P' : 'D'}</span><b>${id}</b>${cpy}${fm ? `<span class="oa">${ic('arrowR', 15, 1.8)}</span>` : ''}
+      <span class="ics"><span data-a="wa" data-v="${x.n}" data-k="${kind}">${ic('wa', 22, 1.4)}</span><span data-a="call" data-v="${x.n}" data-k="${kind}">${ic('call', 22, 1.4)}</span><span data-a="nav" data-v="${x.n}" data-k="${kind}">${ic('nav', 22, 1.5)}</span></span></div>
+    <div class="tcb">${chips}${rows}</div>
+    ${mode === 'failed' ? `<div class="tcf"><div class="btn" data-a="reatt" data-v="${x.n}">REATTEMPT</div></div>` : ''}
+  </div>`;
+}
+function listCards(kind) {
+  const L = W.lm, fm = kind === 'fm';
+  let items, mode = '';
+  if (U.filter === 'failed') { items = fm ? [] : STOPS.filter(s => L.status[s.n] === 'failed'); mode = 'failed'; }
+  else if (U.filter === 'success') { items = fm ? PU.filter(p => W.fm.done.includes(p.n)) : STOPS.filter(s => L.status[s.n] === 'delivered'); mode = 'success'; }
+  else if (U.filter === 'pickup') items = fm ? taskItems(kind) : [];
+  else items = (U.filter === 'delivery' && fm) ? [] : taskItems(kind);
+  const all = taskItems(kind), active = all[0];
+  let shown = items;
+  if (U.search) { const q = U.search.toLowerCase(); shown = items.filter(x => (x.cn + ' ' + (x.id || '') + ' ' + x.name + ' ' + x.addr).toLowerCase().includes(q)); }
+  const html = shown.length ? shown.map(x => card(x, kind, !mode && x !== active, mode)).join('') : `<div class="empty">No tasks found</div>`;
+  return { html, count: shown.length };
+}
+function listScr(kind) {
+  const fm = kind === 'fm', L = W.lm, F = W.fm;
+  const started = fm ? F.started : L.started;
+  const ttl = U.filter === 'failed' ? 'Failed Tasks' : U.filter === 'success' ? 'Successful Tasks' : 'Pending Tasks';
+  const { html, count } = listCards(kind);
+  let bb;
+  if (fm) bb = F.started ? swipe('END TRIP', 'endTrip') : swipe('START TRIP', 'puStart');
+  else if (!L.frozen) bb = `<div class="btn gr" data-a="startLoading">START LOADING</div>`;
+  else if (!L.started) bb = swipe('START TRIP', 'lmStart');
+  else bb = swipe('END TRIP', 'endTrip');
+  const back = fm ? 'home' : 'lm-home';
+  const ab = U.search != null
+    ? `<div class="ab"><div class="ib" data-a="searchClose">${ic('close', 22)}</div><div class="sbx"><input id="srch" placeholder="Search" value="${esc(U.search)}" autocomplete="off"><span data-a="searchClear" style="cursor:pointer;color:#444">${ic('close', 20)}</span></div><div class="ib" data-a="searchScan">${ic('qr', 22)}</div></div>`
+    : `<div class="ab"><div class="ib" data-a="${U.filter ? 'clearFilter' : 'go'}" data-v="${back}">${ic('back', 24)}</div><div class="t"></div><div class="ib" data-a="search">${ic('search', 23)}</div><div class="ib" data-a="menu">${ic('menu', 24)}</div></div>`;
+  let bodyHtml;
+  if (U.map && !U.filter) {
+    const items = taskItems(kind), act = items[0];
+    const pins = fm ? [] : STOPS.map(s => ({ lat: s.lat, lng: s.lng, label: s.n, col: L.status[s.n] === 'delivered' ? '#2eb450' : L.status[s.n] === 'failed' ? '#c5082c' : '#8e24aa', fill: act && act.n === s.n ? '#fff3c4' : '#fff', act: 'openPin', n: s.n }));
+    const me = fm ? [40.9905, 29.0335] : (act ? [act.lat - .0045, act.lng - .003] : [D.branches.BSK.lat, D.branches.BSK.lng]);
+    const route = fm ? null : [[D.branches.BSK.lat, D.branches.BSK.lng]].concat(STOPS.map(s => [s.lat, s.lng]));
+    bodyHtml = `<div class="cmap" style="height:100%">${fm ? fmMap() : MAP.svg({ id: 'mv', c: [41.060, 29.018], z: 1.25, w: 380, h: 600, pins, me, route })}
+      <div class="mbtn" style="right:12px;top:16px" data-a="soon" data-v="Zoom">${ic('plus', 18, 2)}</div><div class="mbtn" style="right:12px;top:58px" data-a="soon" data-v="Zoom">${ic('minus', 18, 2)}</div>
+      ${act ? `<div class="mvcard" data-a="open" data-v="${act.n}" data-k="${kind}" data-locked="0"><div class="r"><span class="av ${fm ? 'p' : ''}" style="position:static">${fm ? 'P' : 'D'}</span><b style="font-weight:600">${fm ? act.id : act.cn}</b><span style="margin-left:auto;font-size:11.5px;color:#555">ETA ${t12(act.eta)}</span></div><small>${esc(act.name)} · ${esc(act.addr)}</small></div>` : ''}</div>`;
+  } else {
+    bodyHtml = `<div class="pth">${ttl}<span id="pcnt">${count}</span></div><div class="list" id="list">${html}</div>`;
+  }
+  return `<div class="scr" style="background:#fafafa">${ab}
+    ${!started && !U.filter && U.search == null ? `<div class="band" data-a="${fm ? 'soon' : 'brkBand'}" data-v="Break time">${ic('alarm', 20, 1.6)}<u>Set Break Time</u></div>` : ''}
+    <div class="body" id="lbody">${bodyHtml}</div>
+    ${U.filter ? '' : `<div class="mpill" data-a="mapToggle">${ic(U.map ? 'list' : 'mapP', 15, 1.6)}${U.map ? 'List View' : 'Map View'}</div>`}
+    ${bottom(bb)}
+    ${U.menu ? `<div class="veil" data-a="menuClose"></div><div class="menu">${['Delivery Tasks', 'Pickup Tasks', 'Successful Task', 'Failure Task', 'Bulk Delivery', 'Adhoc Pickup', 'Resequence tasks', 'Route View', 'Optimise tasks'].map(m => `<div data-a="menuItem" data-v="${m}">${m}</div>`).join('')}</div>` : ''}
+    ${sheetHtml(kind)}
+  </div>`;
+}
+function fmMap() {
+  // Kadıköy pickup map: reuse projection, centred on Moda
+  const pins = PU.map(p => ({ lat: p.lat, lng: p.lng, label: p.n, col: W.fm.done.includes(p.n) ? '#2eb450' : '#e0a32a' }));
+  return MAP.svg({ id: 'fm', c: [40.9875, 29.0335], z: 1.7, w: 380, h: 600, pins, me: [40.9918, 29.0419], route: [[40.9918, 29.0419]].concat(pins.map(p => [p.lat, p.lng])) });
+}
+function sheetHtml(kind) {
+  if (U.sheet === 'end') {
+    const L = W.lm, fm = kind === 'fm';
+    const del = fm ? W.fm.done.length : Object.values(L.status).filter(v => v === 'delivered').length;
+    const und = fm ? 0 : Object.values(L.status).filter(v => v === 'failed').length;
+    const pen = taskItems(kind).length;
+    return `<div class="ovl" data-a="closeSheet"><div class="sh" data-a="noop"><div class="hd"></div><h3 style="font-weight:600">End Trip ${fm ? H.fmTrip : H.lmTrip}?</h3>
+      <div class="sumg"><div><b>${del}</b>${fm ? 'Picked up' : 'Delivered'}</div><div><b>${und}</b>${fm ? 'Not picked' : 'Undelivered'}</div><div><b>${pen}</b>Pending</div></div>
+      <p style="font-size:12px;color:#555;margin-top:8px">${pen ? 'Pending tasks will be marked as not attempted and must be returned to the branch.' : 'All tasks are attempted.'}</p>
+      <div class="shb"><div class="btn o2" data-a="closeSheet">CANCEL</div><div class="btn" data-a="endTripOk" data-v="${kind}">END TRIP</div></div></div></div>`;
+  }
+  if (U.sheet && U.sheet.wa) {
+    const x = U.sheet.wa;
+    return `<div class="ovl" data-a="closeSheet"><div class="sh" data-a="noop"><div class="hd"></div><h3 style="text-align:left;font-weight:600">Message templates</h3><p style="font-size:11.5px;color:#666;margin:-4px 0 6px">WhatsApp · ${esc(x.name)}</p>
+      ${['Merhaba, GLS kuryeniz yolda. Tahmini varış ' + t12(x.eta) + '.', 'GLS kuryeniz kapınızda. Lütfen kapıyı açar mısınız?', 'Teslimat için ulaşamadık, lütfen bizi arayın.'].map(t => `<div class="tplt" data-a="waSend" data-v="${esc(x.name)}">${ic('wa', 18, 1.4)}<span>${t}</span></div>`).join('')}</div></div>`;
+  }
+  if (U.sheet && U.sheet.reatt) {
+    const x = ST(U.sheet.reatt);
+    return `<div class="ovl" data-a="closeSheet"><div class="sh" data-a="noop"><div class="hd"></div><h3 style="font-weight:600">Reattempt ${x.cn}</h3>
+      <p style="text-align:center;color:#555;font-size:12px">${esc(x.name)} called back and is available now.</p>
+      <div class="ofld f" style="margin:18px 0 0"><label>Reattempt slot</label>${ic('clock', 20, 1.6)}<span class="val">Today, 03:20 PM</span></div>
+      <div class="ofld" style="margin:18px 0 0"><label>Reason</label>${ic('phoneO', 20, 1.6)}<span class="val" style="font-size:12.5px">Customer called · available now</span></div>
+      <div class="shb"><div class="btn o2" data-a="closeSheet">CANCEL</div><div class="btn" data-a="reattOk" data-v="${x.n}">REATTEMPT</div></div></div></div>`;
+  }
+  return '';
+}
+
+function loadScr() {
+  const L = W.lm;
+  const sc = L.loaded.slice().reverse().map(ST), un = STOPS.slice().reverse().filter(s => !L.loaded.includes(s.n));
+  const lc = (s, ok) => `<div class="lc ${ok ? 'ok' : ''}"><div class="h">${s.cn}${ok ? `<span style="color:#1fb24a;display:flex">${ic('checkC', 17)}</span><span class="del" data-a="unload" data-v="${s.n}">${ic('trash', 17)}Delete</span>` : ''}</div>
+    <div class="lr"><span class="k">Order#</span><span class="v">${s.cn}</span></div>
+    <div class="lr"><span class="k">Piece Count</span><span class="v">${s.pcs}</span><a data-a="loadInfo" data-v="${s.n}">${ic('list', 13, 1.8)}View Details</a></div>
+    <div class="lr"><span class="k">Address</span><span class="v">${esc(s.addr.replace(/ (\d{5})$/, ', $1'))}, Türkiye</span></div></div>`;
+  return `<div class="scr">${appbar('lm-trip', 'Loading', `<div class="ib" data-a="go" data-v="lm-loadscan">${ic('scanf', 23, 1.5)}</div><div class="cnt">${L.loaded.length}/8</div>`)}
+    <div class="stl">Scan To Load</div>
+    <div class="body" style="padding-top:2px;background:#fdfdfd">${sc.map(s => lc(s, 1)).join('')}${un.map(s => lc(s, 0)).join('')}</div>
+    ${bottom(`<div class="btn" data-a="freeze">FREEZE TRIP</div>`)}
+    ${U.sheet === 'freezeWarn' ? `<div class="ovl" data-a="closeSheet"><div class="sh" data-a="noop"><div class="bang">!</div><h3>${8 - L.loaded.length} consignment${8 - L.loaded.length > 1 ? 's' : ''} not loaded</h3><p style="text-align:center">${un.map(s => s.cn).join(', ')} ${8 - L.loaded.length > 1 ? 'are' : 'is'} not scanned. You can still freeze the trip; unscanned consignments will be removed from the trip.</p><div class="shb"><div class="btn o2" data-a="closeSheet">SCAN</div><div class="btn" data-a="freezeOk">FREEZE</div></div></div></div>` : ''}
+    ${U.ld ? loadSheet(U.ld) : ''}
+  </div>`;
+}
+function van(g) {
+  const col = { A: '#cfeed6', B: '#d4e3f7', C: '#f4d3b8', D: '#e2d3f6' };
+  const box = (k, x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${k === g ? '#e8833a' : col[k]}"/><text x="${x + w / 2}" y="${y + h / 2 + 5}" text-anchor="middle" font-size="14" font-family="Arial" fill="#fff" font-weight="${k === g ? 700 : 400}">${k}</text>`;
+  return `<svg width="300" height="112" viewBox="0 0 300 112">
+    <g fill="none" stroke="#555" stroke-width="1.2"><path d="M86 8 H30 C16 8 8 18 8 30 V82 C8 94 16 104 30 104 H86"/><path d="M30 14 C22 30 22 82 30 98"/><path d="M42 12 V100"/><path d="M50 12 V100"/><path d="M58 18 H82 M58 94 H82"/><rect x="20" y="2" width="14" height="6" rx="2"/><rect x="20" y="104" width="14" height="6" rx="2"/><path d="M62 30 V82 M70 30 V82"/></g>
+    <rect x="92" y="6" width="196" height="100" rx="3" fill="#fff" stroke="#ccc"/>
+    ${box('D', 98, 12, 56, 88)}${box('B', 160, 12, 58, 42)}${box('C', 160, 58, 58, 42)}${box('A', 224, 12, 58, 88)}
+    <path d="M290 18 V94" stroke="#999" stroke-width="2" stroke-dasharray="6 4"/></svg>`;
+}
+function loadSheet(n) {
+  const s = ST(n);
+  return `<div class="ovl" style="background:rgba(0,0,0,.42)" data-a="closeLd"><div class="sh" data-a="noop" style="padding:10px 10px 0;border-radius:14px 14px 0 0">
+    <div class="hd" style="margin-bottom:12px"></div>
+    <div class="ldbox" style="padding:16px 8px"><div style="font-size:31px;font-weight:700;letter-spacing:.5px">${s.cn}</div></div>
+    <div class="ldbox" style="text-align:left;font-size:15px;line-height:21px;color:#333;padding:10px 10px">${esc(s.addr)}, Türkiye</div>
+    <div class="ldbox" style="padding:10px"><div style="font-size:31px;font-weight:700">${s.group}</div><div style="font-size:14px;color:#222;margin-top:2px">Loading Group</div></div>
+    <div class="ldbox" style="padding:10px"><div style="font-size:29px;font-weight:600">${s.n} / ${STOPS.length}</div><div style="font-size:10.5px;color:#333;margin-top:2px">Delivery Sequence</div></div>
+    <div class="ldbox" style="padding:8px 4px;display:flex;justify-content:center">${van(s.group)}</div>
+    <div style="padding:10px 0 12px;border-top:1px solid #eee;margin:0 -10px;padding-left:10px;padding-right:10px;background:#fff"><div class="btn" data-a="closeLd" style="display:flex">NEXT</div></div>
+  </div></div>`;
+}
+function loadScanScr() {
+  const L = W.lm;
+  return `<div class="scr">${appbar('lm-load', 'Loading Details', `<div class="cnt">${L.sess.length}</div>`)}
+    <div class="body" style="display:flex;flex-direction:column">
+      <div class="cam" data-a="loadScanNext"><span>Click anywhere to continue scanning</span><div class="las"></div></div>
+      <div class="fld"><label>Consignments Number</label>${ic('qr', 22)}<input id="cnIn" placeholder="" autocomplete="off"><button class="add" id="cnAdd" data-a="loadAdd">Add</button></div>
+      ${L.sess.slice().reverse().map(n => `<div class="srow"><span class="g">${ST(n).group}</span>${ST(n).cn}<span style="color:#1fb24a;display:flex">${ic('checkC', 16)}</span><span class="tr" data-a="unload" data-v="${n}">${ic('trashO', 17, 1.5)}</span></div>`).join('')}
+    </div>
+    ${bottom(`<div class="btn" data-a="go" data-v="lm-load">NEXT</div>`)}
+    ${U.ld ? loadSheet(U.ld) : ''}
+  </div>`;
+}
+
+function optimiseScr() {
+  const L = W.lm;
+  const pins = STOPS.map(s => ({ lat: s.lat, lng: s.lng, style: 'red' }));
+  return `<div class="scr">${appbar('lm-frozen', 'Optimise Trip')}
+    <div class="body">
+      <div class="osum">8 tasks · 8 deliveries · 0 pickups</div>
+      <div class="omap">${MAP.svg({ id: 'op', c: [41.0595, 29.0185], z: .62, w: 352, h: 200, pins, me: [D.branches.BSK.lat, D.branches.BSK.lng] })}
+        <div class="mbtn" style="right:10px;top:10px;border:0;color:#222">${ic('expand', 18, 1.8)}</div><div class="mbtn" style="right:10px;top:62px">${ic('plus', 18, 2)}</div><div class="mbtn" style="right:10px;top:104px">${ic('minus', 18, 2)}</div>
+        <div class="mbtn" style="left:10px;bottom:10px;background:#1a58c2;color:#fff;border:0">${ic('refresh', 18, 2)}</div></div>
+      <div class="ocard"><div class="r"><span style="color:#d32f2f">${ic('pin', 22)}</span><div style="flex:1"><b>Route Preference</b><small>Start: Current Location · End: ${D.branches.BSK.name} Branch</small></div>${ic('chevD', 20, 1.8)}</div></div>
+      <div class="ocard"><div class="r">${ic('coffee', 22, 1.8)}<b>Breaks</b></div>
+        ${L.brk ? `<div style="font-size:11.5px;color:#333;margin:8px 0 2px;display:flex;justify-content:space-between"><span>Break 1 · 12:30 PM – 01:00 PM</span><span style="color:#666">30 min</span></div>` : `<small style="margin-top:8px">No breaks added. Add a break to plan around your day.</small>`}
+        <div style="border-top:1px solid #eee;margin-top:12px;padding-top:12px;text-align:center;color:#1a58c2;font-size:13px;cursor:pointer" data-a="go" data-v="lm-breaks|opt">+ ${L.brk ? 'Edit Break' : 'Add Break'}</div></div>
+      <div class="olbl">TASKS (8)</div>
+      ${STOPS.map(s => `<div class="ocard" style="margin-top:0;margin-bottom:10px"><div class="r" style="border-bottom:1px solid #eee;padding-bottom:10px"><span class="av" style="position:static;width:24px;height:24px;font-size:11px">D</span><span style="font-size:13.5px">${s.cn}</span><span style="margin-left:auto;display:flex;gap:18px">${ic('phoneF', 20)}${ic('pin', 20)}</span></div>
+        <div class="kv" style="margin-top:8px"><div class="k">Customer</div><div class="v">${esc(s.name)}</div></div><div class="kv"><div class="k">Address</div><div class="v e">${esc(s.addr)}</div><span class="ch">${ic('chevD', 17, 1.6)}</span></div></div>`).join('')}
+    </div>
+    ${bottom(`<div class="btn" data-a="go" data-v="lm-sequence">OPTIMISE</div>`)}
+  </div>`;
+}
+function clusterScr() {
+  const L = W.lm;
+  const pins = L.pins ? STOPS.map(s => ({ lat: s.lat, lng: s.lng, label: s.n, col: '#8e24aa' })) : null;
+  return `<div class="scr">${appbar('lm-optimise', 'Sequence Clusters')}
+    <div class="alertb">${ic('warn', 18)}<span>Some tasks aren't inside your assigned microclusters. Check their locations if needed.</span></div>
+    <div class="infob">Tap clusters in the order you want to visit them.</div>
+    <div class="cmap">${MAP.svg({ id: 'cl', c: [41.0598, 29.0178], z: U.zoom * 1.12, w: 380, h: 548, clusters: CLUSTERS, order: L.clusters, pins, me: [D.branches.BSK.lat, D.branches.BSK.lng] })}
+      <div class="mbtn" style="right:14px;top:42%" data-a="zoom" data-v="1">${ic('plus', 18, 2)}</div><div class="mbtn" style="right:14px;top:calc(42% + 44px)" data-a="zoom" data-v="-1">${ic('minus', 18, 2)}</div>
+      <div class="mchip" style="left:12px" data-a="pins"><span class="cb ${L.pins ? 'on' : ''}">${L.pins ? ic('tick', 13, 3) : ''}</span>Show task pins</div>
+      ${L.clusters.length ? `<div class="mchip" style="right:12px" data-a="resetSeq">${ic('reset', 18, 2)}Reset Sequence</div>` : ''}
+    </div>
+    ${bottom(`<div class="btn" data-a="seqNext">NEXT</div>`)}
+  </div>`;
+}
+function previewScr() {
+  const L = W.lm, only = U.breaksOnly;
+  const row = s => `<div class="pv"><div class="n">${s.n}</div><div class="c"><div class="who">${esc(s.name)}<span>${s.cn}</span></div><div class="a">${esc(s.addr)}</div><div class="e">${ic('clock', 13, 1.8)}ETA: ${t12(s.eta)}</div></div></div>`;
+  const brk = `<div class="pv brk"><div class="n">${ic('coffee', 15, 1.8)}</div><div class="c"><div class="who">Break<span>30 min</span></div><div class="e" style="margin-top:2px">${ic('clock', 13, 1.8)}12:30 PM – 01:00 PM</div></div></div>`;
+  return `<div class="scr">${appbar('lm-sequence', 'Preview', `<span style="color:#1a58c2;font-size:11.5px;margin-right:10px;cursor:pointer" data-a="brkOnly">${only ? 'Show all' : 'Show breaks only'}</span>`)}
+    <div class="body"><div class="pvw">${only ? (L.brk ? brk : '<div class="empty">No breaks planned</div>') : STOPS.map(row).join('') + (L.brk ? brk : '')}</div></div>
+    ${bottom(`<div class="btn out wide" data-a="go" data-v="lm-breaks|pv">EDIT BREAKS</div><div class="btn" data-a="go" data-v="lm-breaks|start">NEXT</div>`)}
+  </div>`;
+}
+function breaksScr() {
+  const L = W.lm, from = curT || 'start';
+  const back = from === 'list' ? 'lm-frozen' : from === 'opt' ? 'lm-optimise' : 'lm-preview';
+  const f = (l, v) => `<div class="ofld" style="cursor:default"><label>${l}</label><span class="val" style="flex:1;font-size:15px">${v}</span>${ic('clock', 22, 1.8)}</div>`;
+  return `<div class="scr">${appbar(back, 'Edit Break Time')}
+    <div class="body" style="position:relative">
+      <div class="brkc"><div class="t">Break Time: 1</div>${f('Break Slot Start', '12:30')}${f('Break Slot End', '13:00')}${f('Break Duration', '30 minutes')}</div>
+      <div class="addm" data-a="soon" data-v="Add break">${ic('plus', 17, 2)}Add More</div>
+    </div>
+    <div class="defb" data-a="defBrk"><span class="cb ${L.defBrk ? 'on' : ''}">${L.defBrk ? ic('tick', 13, 3) : ''}</span>Set Default Break Time</div>
+    ${bottom(`<div class="btn out" data-a="brkDone" data-v="${from}">SKIP</div><div class="btn" data-a="brkDone" data-v="${from}">NEXT</div>`)}
+  </div>`;
+}
+
+function taskOf(kind, t) { return kind === 'fm' ? PU[t - 1] : ST(t); }
+function detailScr(kind, t) {
+  const fm = kind === 'fm', x = taskOf(kind, t), L = W.lm;
+  const arrived = fm ? (t === 1 && W.fm.arrived) : !!L.arrived[t];
+  const flag = !fm && L.flag[t];
+  const back = fm ? (W.fm.done.length ? 'pu-done' : 'pu-tasks') : 'lm-tasks';
+  const loc = arrived ? (flag ? `<span class="gwarn">412 m from address</span>` : `<span class="gok">Within geofence · ${fm ? '6' : (x.hero ? '8' : '11')} m</span>`) : 'Location pinned on map available';
+  const nextAct = fm ? 'go|pu-scan' : (t === 3 ? 'go|lm-failed' : 'go|lm-pod-scan|' + t);
+  return `<div class="scr" style="background:#fff">${appbar(back, `${fm ? x.id : x.cn}${cpy}`)}
+    <div class="body"><div class="dt">
+      <span class="chip ${x.svc === 'EXPRESS' ? 'ex' : ''}" style="display:inline-block">${x.svc}</span>
+      <div class="nm">${esc(x.name)}${fm ? ' · ' + esc(x.contact) : ''}</div>
+      <div class="ad"><span>${esc(x.addr)}</span><span style="flex:none;color:#333">${ic('pencil', 16)}</span></div>
+      <div class="icr"><span data-a="soon" data-v="Task card">${ic('ticket', 22, 1.5)}</span><span data-a="wa" data-v="${t}" data-k="${kind}">${ic('wa', 22, 1.4)}</span><span data-a="call" data-v="${t}" data-k="${kind}">${ic('call', 22, 1.4)}</span><span data-a="nav" data-v="${t}" data-k="${kind}">${ic('nav', 22, 1.5)}</span></div>
+      <div class="drow"><div class="k">${ic('phoneO', 14, 1.6)}Phone<br>Number</div><div class="v">${esc(x.phone)}</div></div>
+      <div class="drow"><div class="k">${ic('locp', 14, 1.6)}Location</div><div class="v s">${loc}</div></div>
+      <div class="drow"><div class="k">${ic('barcode', 14, 1.6)}Barcode</div><div class="v">${x.cn}</div></div>
+      <div class="drow"><div class="k" style="padding-left:6px">${fm ? 'Parcel(s)' : 'Shipper name:'}</div><div class="v">${fm ? x.pcs + ' pieces · ' + H.weightKg + ' kg' : esc(x.shipper)}</div></div>
+      ${!fm ? `<div class="drow"><div class="k" style="padding-left:6px">Parcel(s)</div><div class="v">${x.pcs} piece${x.pcs > 1 ? 's' : ''}${x.kg ? ' · ' + x.kg + ' kg' : ''}</div></div>` : ''}
+      ${x.note ? `<div class="drow"><div class="k" style="padding-left:6px">${fm ? 'Pickup notes' : 'Delivery notes'}</div><div class="v s">${esc(x.note)}</div></div>` : ''}
+      ${flag ? `<div class="flagb">${ic('warn', 18)}<span>Arrival outside geofence. Flagged as suspicious for the branch manager.</span></div>` : ''}
+      <div style="height:20px"></div>
+    </div></div>
+    <div class="bb" style="border-top:0;padding:12px 12px 14px">${arrived ? `<div class="btn gr" data-a="${nextAct.split('|')[0]}" data-v="${nextAct.split('|').slice(1).join('|')}">NEXT</div>` : `<div class="btn gr" data-a="arrive" data-v="${t}" data-k="${kind}">ARRIVED AT LOCATION</div>`}</div>
+    ${U.sheet === 'geo' ? geoSheet(x) : ''}
+  </div>`;
+}
+function geoSheet(x) {
+  const me = x.id ? [x.lat - .0062, x.lng + .0085] : [x.lat - .0028, x.lng - .0024];
+  return `<div class="ovl"><div class="sh" data-a="noop" style="padding:18px 14px 12px"><div class="bang" style="margin-top:4px">!</div><h3>Geofence Warning!</h3>
+    <p>The location of delivery and your current location are not matching. This might be due to incorrect address resolution or you are far away from delivery location.</p>
+    <div style="height:196px;margin:14px 0 10px;position:relative;overflow:hidden;border-radius:2px">${MAP.svg({ id: 'gf', c: [(x.lat + me[0]) / 2, (x.lng + me[1]) / 2], z: x.id ? 1.6 : 3.1, w: 346, h: 196, geo: [x.lat, x.lng], geoR: 7, pins: [{ lat: x.lat, lng: x.lng, label: x.n, col: x.id ? '#e0a32a' : '#8e24aa' }], me })}
+      <div style="position:absolute;left:8px;bottom:6px;background:rgba(255,255,255,.92);border-radius:3px;padding:3px 7px;font-size:10.5px;color:#333">You are ${x.id ? '1.2 km' : '412 m'} away</div></div>
+    <p style="font-size:14px;margin-top:4px">Do you want to continue?</p>
+    <div class="shb" style="padding:16px 4px 4px"><div class="btn o2" data-a="closeSheet">CANCEL</div><div class="btn" data-a="geoYes" data-v="${x.n}" data-k="${x.id ? 'fm' : 'lm'}">YES</div></div></div></div>`;
+}
+function piecesScr(kind, t) {
+  const fm = kind === 'fm', x = taskOf(kind, t), L = W.lm;
+  const scanned = fm ? W.fm.scanned : (L.scanned[t] || []);
+  const sel = fm ? W.fm.sel : (L.sel[t] || []);
+  const back = fm ? 'pu-arrive' : 'lm-arrive|' + t;
+  const n = x.pieces.length, ns = x.pieces.filter(p => scanned.includes(p)).length;
+  return `<div class="scr" style="background:#fff">${appbar(back, `${x.cn}${cpy}`, `<div class="ib" data-a="go" data-v="${fm ? 'pu-scanner' : 'lm-pod-scanner|' + t}" style="margin-right:4px">${ic('scanf', 23, 1.5)}</div>`)}
+    <div class="body"><div class="scnt">Scanned: ${ns}/${n} pieces</div>
+      <div class="pcard"><b>${x.cn}</b>
+      ${x.pieces.map(p => { const s = scanned.includes(p), on = sel.includes(p); return `<div class="pc ${on ? 'sel' : ''}" data-a="pcSel" data-v="${p}" data-k="${kind}" data-t="${t}"><span class="cb ${on ? 'on' : ''}">${on ? ic('tick', 14, 3) : ''}</span><div><div class="nm">${p}</div>${s ? '<span class="scd">Scanned</span>' : ''}</div><span class="itd">Item Details ${ic('chevD', 15, 1.6)}</span></div>`; }).join('')}
+      </div></div>
+    ${fm ? bottom(`<div class="btn red" data-a="soon" data-v="Pickup failed"><span class="bx">${ic('rarrow', 20, 2)}</span>NOT PICKED UP</div><div class="btn g2" data-a="pickedUp"><span class="bx">${ic('rarrow', 20, 2)}</span>PICKED UP</div>`, 'col')
+      : bottom(`<div class="btn red" data-a="undel" data-v="${t}"><span class="bx">${ic('rarrow', 20, 2)}</span>UNDELIVERED</div><div class="btn g2" data-a="del" data-v="${t}"><span class="bx">${ic('rarrow', 20, 2)}</span>DELIVERED</div>`, 'col')}
+    ${U.sheet && U.sheet.gap ? `<div class="ovl" data-a="closeSheet"><div class="sh" data-a="noop"><div class="bang">!</div><h3>${U.sheet.gap}</h3><p style="text-align:center">You can continue; the scan gap is recorded on the task.</p><div class="shb"><div class="btn o2" data-a="go" data-v="${fm ? 'pu-scanner' : 'lm-pod-scanner|' + t}">SCAN</div><div class="btn" data-a="${fm ? 'pickedUpOk' : 'delOk'}" data-v="${t}">CONTINUE</div></div></div></div>` : ''}
+  </div>`;
+}
+function scannerScr(kind, t) {
+  const fm = kind === 'fm', x = taskOf(kind, t);
+  const scanned = fm ? W.fm.scanned : (W.lm.scanned[t] || []);
+  const back = fm ? 'pu-scan' : (t === 3 ? 'lm-failed' : 'lm-pod-scan|' + t);
+  return `<div class="scr">${appbar(back, 'Task Details', `<div class="cnt">${scanned.length}</div>`)}
+    <div class="body" style="display:flex;flex-direction:column">
+      <div class="cam" data-a="podScanNext" data-k="${kind}" data-v="${t}"><span>Click anywhere to continue scanning</span><div class="las"></div></div>
+      <div class="fld grey" id="pfld"><label style="color:#777">Consignments Number</label>${ic('qr', 22)}<input id="cnIn" placeholder="" autocomplete="off"><button class="add" id="cnAdd" data-a="podAdd" data-k="${kind}" data-v="${t}">Add</button></div>
+      ${scanned.slice().reverse().map(p => `<div class="srow"><span class="g">${x.cn[0]}</span>${p}<span style="color:#1fb24a;display:flex">${ic('checkC', 16)}</span><span class="tr" data-a="unscan" data-k="${kind}" data-t="${t}" data-v="${p}">${ic('trashO', 17, 1.5)}</span></div>`).join('')}
+    </div>
+    ${bottom(`<div class="btn" data-a="go" data-v="${back}">NEXT</div>`)}
+  </div>`;
+}
+function otpScr(t) {
+  const x = ST(t);
+  return `<div class="scr">${appbar('lm-pod-scan|' + t, 'OTP')}
+    <div class="body"><div class="otpm">OTP has been sent to the receiver's registered mobile number.</div><div class="otps">${esc(x.phone)} · ${esc(x.name)}</div>
+      <div class="otpi" id="otpBox"><input id="otpIn" inputmode="numeric" maxlength="4" placeholder="Enter OTP" autocomplete="off"></div>
+      <div class="otpe" id="otpErr"></div>
+      <div class="rsnd" data-a="resend">${ic('refresh', 14, 2)}Resend OTP</div></div>
+    ${bottom(`<div class="btn dis" id="otpNext" data-a="otpNext" data-v="${t}">NEXT</div>`)}
+  </div>`;
+}
+function receiverScr(t) {
+  const x = ST(t), r = W.lm.rel[t] || {};
+  const ok = r.rel && r.name;
+  return `<div class="scr">${appbar('lm-otp|' + t, 'Relation')}
+    <div class="body"><div class="h2">Receiver Details</div>
+      <div class="ofld ${r.rel || U.dd ? 'f' : ''}" data-a="relDD">${r.rel ? `<label>Receiver's Relation</label>` : ''}${ic('contact', 22)}${r.rel ? `<span class="val" style="font-size:15px">${r.rel}</span>` : `<span class="ph">Receiver's Relation</span>`}<span style="margin-left:auto">${ic('chevD', 18, 1.6)}</span></div>
+      ${U.dd ? `<div class="dd">${['SELF', 'FAMILY MEMBER', 'NEIGHBOUR', 'SECURITY GUARD', 'COLLEAGUE'].map(o => `<div data-a="relPick" data-v="${o}">${o}</div>`).join('')}</div>` : ''}
+      <div class="ofld ${r.name ? 'f' : ''}">${r.name ? `<label>Receiver's Name</label>` : ''}${ic('contact', 22)}<input id="rName" placeholder="Receiver's Name" value="${esc(r.name || '')}"></div>
+      <div class="ofld ${r.phone ? 'f' : ''}">${r.phone ? `<label>Receiver's Phone</label>` : ''}${ic('phoneF', 20)}<input id="rPhone" placeholder="Receiver's Phone" value="${esc(r.phone || '')}"></div>
+    </div>
+    ${bottom(`<div class="btn out" data-a="go" data-v="lm-signature|${t}">SKIP</div><div class="btn ${ok ? '' : 'dis'}" id="relNext" data-a="go" data-v="lm-signature|${t}">NEXT</div>`)}
+  </div>`;
+}
+function signatureScr(t) {
+  return `<div class="scr">${appbar('lm-receiver|' + t, 'Signature')}
+    <div class="body" style="position:relative;overflow:hidden"><div class="sigw"><div class="ln"></div><div class="ph" id="sigPh">Receiver signs here · ${esc(ST(t).name)}</div><canvas id="sig"></canvas></div><div class="clr" data-a="sigClear">Clear</div></div>
+    ${bottom(`<div class="btn out" data-a="go" data-v="lm-photo|${t}">SKIP</div><div class="btn ${W.lm.sig[t] ? '' : 'dis'}" id="sigNext" data-a="go" data-v="lm-photo|${t}">NEXT</div>`)}
+  </div>`;
+}
+function photoScr(t, mode) {
+  const L = W.lm, fail = mode === 'fail', x = ST(t);
+  const cnt = fail ? (L.fphotos[t] || 0) : (L.photos[t] || 0);
+  const back = fail ? 'lm-reason|' + t : 'lm-signature|' + t;
+  const tm = fail ? '13 Jan 2027 10:24' : '13 Jan 2027 11:05';
+  const live = U.cam === 'live';
+  return `<div class="scr" style="background:#fff">${appbar(back, 'Add Attempt Proof')}
+    <div class="body">
+      <div class="camv" ${live ? `data-a="capture"` : ''}>${scene(fail ? 'fail' : 'deliver', 'c' + t)}
+        <div class="wm">${tm} GMT+3<br>${x.lat.toFixed(4)}, ${x.lng.toFixed(4)} · ±${fail ? 11 : 8} m<br>${x.cn}</div>
+        ${live ? `<div class="shut" data-a="capture"></div><div class="fls">${ic('flash', 15, 1.6)}</div>` : `<div class="cb2"><div style="background:#d0112b" data-a="retake">${ic('trashO', 13, 1.8)}Take Again</div><div style="background:#1fbf4c" data-a="confirmPh" data-v="${t}" data-k="${mode}">${ic('checkC', 13)}Confirm</div></div>`}
+        ${U.flash ? '<div class="flash"></div>' : ''}
+      </div>
+      <div class="capl">Capture photo ${cnt} / 2</div>
+      <div class="slots">${[0, 1].map(i => `<div class="slot">${i < cnt ? scene(fail ? 'fail' : 'deliver', 't' + t + i, true) : ic(i === 0 || fail ? 'img' : 'video', 30, 1.2)}</div>`).join('')}</div>
+    </div>
+    ${bottom(`<div class="btn ${cnt ? '' : 'dis'}" data-a="${fail ? 'go' : 'deliverDone'}" data-v="${fail ? 'lm-comment|' + t : t}">NEXT</div>`)}
+  </div>`;
+}
+function reasonScr(t) {
+  const sel = W.lm.reason[t], open = !sel || U.dd;
+  return `<div class="scr" style="background:#fff">${appbar(t === 3 ? 'lm-failed' : 'lm-pod-scan|' + t, 'Failure Reason')}
+    <div class="body" style="padding-top:8px">
+      <div class="ofld rfld"><label>Reason Category</label>${ic('contact', 22)}<span class="val">CR01 · Customer</span></div>
+      <div class="ofld f rfld" data-a="rsnDD"><label>Failure Reason</label>${ic('contact', 22)}${sel ? `<span class="val">${sel}</span>` : `<span class="ph" style="color:#aaa">-- Select --</span>`}</div>
+      ${open ? `<div class="dd rdd">${REASONS.map(r => `<div data-a="reason" data-v="${r}">${r}</div>`).join('')}</div>` : ''}
+    </div>
+    ${bottom(`<div class="btn ${sel ? '' : 'dis'}" data-a="go" data-v="lm-fconfirm|${t}">NEXT</div>`)}
+    ${U.sheet === 'fconfirm' ? `<div class="ovl cfo"><div class="cfd" data-a="noop"><h3>Confirm Failed Delivery</h3>
+      <p>${esc(RSN_TXT[sel] || 'The delivery could not be completed.')} Capture proof of the attempt; the parcel goes back to the ${esc(D.branches.BSK.name)} branch.</p>
+      <div class="cfb"><div class="btn o3" data-a="go" data-v="lm-reason-sel|${t}">CANCEL</div><div class="btn" data-a="go" data-v="lm-fproof|${t}">CONFIRM</div></div></div></div>` : ''}
+  </div>`;
+}
+function premiseScr(t) {
+  const L = W.lm, x = ST(t), cnt = L.fphotos[t] || 0;
+  return `<div class="scr" style="background:#fff">${appbar('lm-reason-sel|' + t, 'Premise Proof')}
+    <div class="body">
+      <div class="camv" ${cnt ? '' : 'data-a="fcap"'}>${scene('fail', 'p' + t)}
+        <div class="wm">13 Jan 2027 10:39 GMT+3<br>${x.lat.toFixed(4)}, ${x.lng.toFixed(4)} · ±11 m<br>${x.cn}</div>
+        ${cnt ? `<div class="tka" data-a="fretake">${ic('trashO', 14, 1.8)}Take Again</div>` : `<div class="shut" data-a="fcap"></div><div class="fls">${ic('flash', 15, 1.6)}</div>`}
+        ${U.flash ? '<div class="flash"></div>' : ''}
+      </div>
+      <div class="capl">Capture photo ${cnt} / 1</div>
+      <div class="slots"><div class="slot">${cnt ? scene('fail', 'pt' + t, true) : ic('img', 30, 1.2)}</div></div>
+    </div>
+    ${bottom(`<div class="btn out wide" data-a="go" data-v="lm-fpiece|${t}">SKIP</div><div class="btn ${cnt ? '' : 'dis'}" data-a="go" data-v="lm-fpiece|${t}">NEXT</div>`)}
+  </div>`;
+}
+function pieceProofScr(t) {
+  const L = W.lm, x = ST(t), n = x.pieces.length, done = L.pproof[t] || 0;
+  return `<div class="scr" style="background:#fff">${appbar(((L.fphotos[t] || 0) ? 'lm-fproof-done|' : 'lm-fproof|') + t, 'Piece Attempt Proof')}
+    <div class="body">
+      <div class="ppl">UnDelivered Pieces</div>
+      <div class="pph"><span>Attempt Proof</span><small><b>${done}</b>/${n} Pieces</small></div>
+      ${x.pieces.map((p, i) => { const ok = i < done; return `<div class="ppc" data-a="pproof" data-v="${t}"><div class="slot sm">${ok ? scene('fail', 'pp' + t + i, true) : ic('img', 24, 1.2)}</div><div><div class="nm">${p}</div><small>${ok ? '<span class="gok">Photo captured · 10:40</span>' : 'Tap to capture piece photo'}</small></div><span class="pcam">${ok ? ic('checkC', 20) : ic('plus', 20, 1.8)}</span></div>`; }).join('')}
+    </div>
+    ${bottom(`<div class="btn out wide" data-a="go" data-v="lm-comment|${t}">SKIP</div><div class="btn" data-a="go" data-v="lm-comment|${t}">NEXT</div>`)}
+  </div>`;
+}
+function commentScr(t) {
+  const c = W.lm.comment[t] || '';
+  return `<div class="scr" style="background:#fff">${appbar('lm-fpiece|' + t, 'Add Comment')}
+    <div class="body"><div class="h2" style="padding-top:20px">Add Comment</div><textarea class="txa cmt" id="cmt" placeholder="Type comment here...">${esc(c)}</textarea></div>
+    ${bottom(`<div class="btn out wide" data-a="failSubmit" data-v="${t}">SKIP</div><div class="btn ${c ? '' : 'dis'}" id="cmtNext" data-a="failSubmit" data-v="${t}">NEXT</div>`)}
+  </div>`;
+}
+
+const R = {
+  'home': () => homeScr('fm'), 'pu-tasks': () => listScr('fm'), 'pu-detail': () => detailScr('fm', typeof curT === 'number' ? curT : 1), 'pu-arrive': () => detailScr('fm', 1),
+  'pu-scan': () => piecesScr('fm', 1), 'pu-scanner': () => scannerScr('fm', 1), 'pu-done': () => listScr('fm'),
+  'lm-home': () => homeScr('lm'), 'lm-trip': () => listScr('lm'), 'lm-load': loadScr, 'lm-loadscan': loadScanScr, 'lm-frozen': () => listScr('lm'),
+  'lm-optimise': optimiseScr, 'lm-sequence': clusterScr, 'lm-preview': previewScr, 'lm-breaks': breaksScr,
+  'lm-tasks': () => listScr('lm'), 'lm-geofence': () => detailScr('lm', curT), 'lm-detail': () => detailScr('lm', curT), 'lm-arrive': () => detailScr('lm', curT),
+  'lm-failed': () => piecesScr('lm', curT), 'lm-pod-scan': () => piecesScr('lm', curT), 'lm-pod-scanner': () => scannerScr('lm', curT),
+  'lm-otp': () => otpScr(curT), 'lm-receiver': () => receiverScr(curT), 'lm-signature': () => signatureScr(curT), 'lm-photo': () => photoScr(curT, 'deliver'),
+  'lm-reason': () => reasonScr(curT), 'lm-reason-sel': () => reasonScr(curT), 'lm-fconfirm': () => reasonScr(curT),
+  'lm-fproof': () => premiseScr(curT), 'lm-fproof-done': () => premiseScr(curT), 'lm-fpiece': () => pieceProofScr(curT), 'lm-comment': () => commentScr(curT), 'lm-fdone': () => listScr('lm'),
+  'lm-delivered': () => listScr('lm'), 'lm-reattempt': () => listScr('lm'), 'lm-reattempted': () => listScr('lm')
+};
+
+function render() {
+  let clk = CLOCK[curKey] || '9:34';
+  if (STOP_KEYS.includes(curKey) && typeof curT === 'number' && curT !== 3 && curT !== 4 && ST(curT)) { const [h, m] = ST(curT).eta.split(':').map(Number); const mm = m + (['lm-detail', 'lm-geofence'].includes(curKey) ? -1 : ['lm-arrive'].includes(curKey) ? 0 : 2); clk = h + ':' + String(Math.max(0, mm)).padStart(2, '0'); }
+  if (curKey === 'pu-detail' && typeof curT === 'number' && curT > 1) clk = PU[curT - 1].eta.replace(/^0/, '');
+  document.getElementById('clk').textContent = clk;
+  stage.innerHTML = R[curKey]();
+  wire();
+}
+function rerender() { const b = stage.querySelector('.body'); const st = b ? b.scrollTop : 0; render(); const b2 = stage.querySelector('.body'); if (b2) b2.scrollTop = st; }
+
+/* post-render wiring for inputs / canvas */
+function wire() {
+  const L = W.lm;
+  const srch = document.getElementById('srch');
+  if (srch) {
+    srch.focus(); srch.setSelectionRange(srch.value.length, srch.value.length);
+    srch.addEventListener('input', () => { U.search = srch.value; refreshList(); });
+  }
+  const cnIn = document.getElementById('cnIn');
+  if (cnIn) {
+    cnIn.addEventListener('input', () => { document.getElementById('cnAdd').classList.toggle('on', !!cnIn.value.trim()); const f = document.getElementById('pfld'); if (f) f.classList.toggle('grey', !cnIn.value); });
+    cnIn.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('cnAdd').click(); });
+  }
+  const otp = document.getElementById('otpIn');
+  if (otp) {
+    const upd = () => { otp.value = otp.value.replace(/\D/g, '').slice(0, 4); document.getElementById('otpNext').classList.toggle('dis', otp.value.length < 4); document.getElementById('otpBox').classList.remove('err'); document.getElementById('otpErr').textContent = ''; };
+    otp.addEventListener('input', upd);
+    otp.addEventListener('pointerdown', () => {
+      if (otp.value) return; const code = ST(curT).otp; let i = 0;
+      const tm = setInterval(() => { otp.value = code.slice(0, ++i); upd(); if (i >= code.length) clearInterval(tm); }, 140);
+    });
+  }
+  const rn = document.getElementById('rName');
+  if (rn) {
+    const t = curT;
+    const sync = () => { L.rel[t] = Object.assign(L.rel[t] || {}, { name: rn.value, phone: document.getElementById('rPhone').value }); document.getElementById('relNext').classList.toggle('dis', !(L.rel[t].rel && L.rel[t].name)); };
+    rn.addEventListener('input', sync); document.getElementById('rPhone').addEventListener('input', sync);
+  }
+  const cmt = document.getElementById('cmt');
+  if (cmt) {
+    const t = curT;
+    cmt.addEventListener('input', () => { L.comment[t] = cmt.value; document.getElementById('cmtNext').classList.toggle('dis', !cmt.value); });
+    cmt.addEventListener('pointerdown', () => {
+      if (cmt.value) return; const txt = 'Rang the bell twice and called the customer, no answer. Neighbour not home. Parcel back to Beşiktaş branch.'; let i = 0;
+      const tm = setInterval(() => { i += 3; cmt.value = txt.slice(0, i); L.comment[t] = cmt.value; document.getElementById('cmtNext').classList.remove('dis'); if (i >= txt.length) clearInterval(tm); }, 18);
+    });
+  }
+  const cv = document.getElementById('sig');
+  if (cv) sigPad(cv);
+  const hl = stage.querySelector('.tc.hl');
+  if (hl) { hl.scrollIntoView({ block: 'center' }); L.bump = null; }
+}
+function refreshList() {
+  const kind = curKey.startsWith('pu') || curKey === 'home' ? 'fm' : 'lm';
+  const r = listCards(kind); const l = document.getElementById('list'), c = document.getElementById('pcnt');
+  if (l) l.innerHTML = r.html; if (c) c.textContent = r.count;
+}
+function sigPad(cv) {
+  const t = curT, L = W.lm;
+  const fit = () => { const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; cv.width = r.width * dpr; cv.height = r.height * dpr; const c = cv.getContext('2d'); c.scale(dpr, dpr); c.lineWidth = 2.6; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#111'; return c; };
+  const ctx = fit();
+  if (L.sig[t] && L.sigImg) { const im = new Image(); im.onload = () => ctx.drawImage(im, 0, 0, cv.getBoundingClientRect().width, cv.getBoundingClientRect().height); im.src = L.sigImg; document.getElementById('sigPh').style.display = 'none'; }
+  let down = false, lx = 0, ly = 0;
+  const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('pointerdown', e => { down = true; cv.setPointerCapture(e.pointerId); [lx, ly] = pos(e); ctx.beginPath(); ctx.arc(lx, ly, 1.2, 0, Math.PI * 2); ctx.fillStyle = '#111'; ctx.fill(); });
+  cv.addEventListener('pointermove', e => {
+    if (!down) return; const [x, y] = pos(e);
+    ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(x, y); ctx.stroke(); lx = x; ly = y;
+    if (!L.sig[t]) { L.sig[t] = true; document.getElementById('sigNext').classList.remove('dis'); document.getElementById('sigPh').style.display = 'none'; }
+  });
+  const up = () => { if (down) { down = false; try { L.sigImg = cv.toDataURL(); } catch (e) {} } };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+}
+
+/* ------------------------------------------------------------------ actions */
+function parseGo(v) { const p = String(v).split('|'); const t = p[1] == null ? null : (isNaN(+p[1]) ? p[1] : +p[1]); return [p[0], t]; }
+const A = {
+  noop() {}, untoast(v, el) { el.parentNode.remove(); },
+  go(v) { const [k, t] = parseGo(v); go(k, t); },
+  soon(v) { toast(v + ' is not enabled for this courier profile'); },
+  copy() { toast('Copied to clipboard'); },
+  refresh() { toast('Updating Data'); },
+  closeSheet() { U.sheet = null; rerender(); },
+  duty() {
+    const kind = curKey === 'home' ? 'fm' : 'lm', w = kind === 'fm' ? W.fm : W.lm;
+    if (w.duty) { w.duty = false; rerender(); toast('You are Off Duty. Location tracking stopped.'); }
+    else { U.sheet = 'track'; rerender(); }
+  },
+  dutyOn(v) { const w = v === 'fm' ? W.fm : W.lm; w.duty = true; U.sheet = null; rerender(); emit('driver.onDuty'); toast('Updating Data'); },
+  viewTrip(v) {
+    if (v === 'fm') { if (!W.fm.duty) return toast('Please mark yourself On Duty to start your trip'); return go(W.fm.done.length ? 'pu-done' : 'pu-tasks'); }
+    const L = W.lm; if (!L.duty) return toast('Please mark yourself On Duty to start your trip');
+    go(L.started ? 'lm-tasks' : L.frozen ? 'lm-frozen' : 'lm-trip');
+  },
+  swipe(v, el) { el.classList.add('go'); setTimeout(() => A[v](), 300); },
+  puStart() { W.fm.started = true; rerender(); toast('Trip ' + H.fmTrip + ' started · Out for pickup'); },
+  lmStart() { W.lm.started = true; emit('driver.tripStarted'); go('lm-optimise', null, 'Trip ' + H.lmTrip + ' started'); },
+  endTrip() { U.sheet = 'end'; rerender(); },
+  endTripOk(v) {
+    if (v === 'fm') { go('home', null, 'Trip ' + H.fmTrip + ' ended'); W.fm.started = false; W.fm.ended = true; return; }
+    W.lm.ended = true; go('lm-home', null, 'Trip ' + H.lmTrip + ' ended');
+  },
+  startLoading() { go('lm-load'); },
+  brkBand() { go('lm-breaks', 'list'); },
+  open(v, el) {
+    const kind = el.dataset.k, n = +v;
+    if (el.dataset.locked === '1') { const a = taskItems(kind)[0]; return toast('Please complete the ' + (kind === 'fm' ? a.id : a.cn) + ' task'); }
+    if (kind === 'fm') { if (!W.fm.started) return toast('Please start the trip to begin your tasks'); return go('pu-detail', n === 1 ? null : n); }
+    const L = W.lm;
+    if (!L.started) return toast(L.frozen ? 'Swipe START TRIP to begin your tasks' : 'Please load the vehicle and start the trip first');
+    if (L.status[n] === 'reattempt') return toast('Reattempt slot 03:20 PM · complete earlier tasks first');
+    go(L.arrived[n] ? (n === 3 ? 'lm-failed' : 'lm-arrive') : 'lm-detail', n);
+  },
+  openPin(v) { const L = W.lm, a = taskItems('lm')[0]; if (a && a.n === +v) A.open(v, { dataset: { k: 'lm', locked: '0' } }); else toast(ST(+v).cn + ' · ' + ST(+v).name + ' · stop ' + v); },
+  wa(v, el) { const x = taskOf(el.dataset.k, +v); U.sheet = { wa: x }; rerender(); },
+  waSend(v) { U.sheet = null; rerender(); toast('WhatsApp message sent to ' + v); },
+  call(v, el) { const x = taskOf(el.dataset.k, +v); toast('Calling ' + (el.dataset.k === 'fm' ? x.contact : x.name) + ' via masked number…'); },
+  nav(v, el) { const x = taskOf(el.dataset.k, +v); toast('Opening Google Maps · ' + (el.dataset.k === 'fm' ? '9 min · 2.1 km' : '14 min · 4.2 km') + ' to ' + x.addr.split(',')[1].trim()); },
+  mapToggle() { U.map = !U.map; rerender(); },
+  search() { U.search = ''; U.menu = false; rerender(); },
+  searchClose() { U.search = null; rerender(); },
+  searchClear() { U.search = ''; const s = document.getElementById('srch'); s.value = ''; s.focus(); refreshList(); },
+  searchScan() {
+    const fm = curKey.startsWith('pu'); const items = taskItems(fm ? 'fm' : 'lm'); const target = fm ? items[0] : (items.find(s => s.hero) || items[0]);
+    if (!target) return; beep(); const val = fm ? target.id : target.cn; U.search = val; const s = document.getElementById('srch'); s.value = val; refreshList(); toast('Scanned ' + val);
+  },
+  menu() { U.menu = true; rerender(); }, menuClose() { U.menu = false; rerender(); },
+  menuItem(v) {
+    U.menu = false;
+    const map = { 'Delivery Tasks': 'delivery', 'Pickup Tasks': 'pickup', 'Successful Task': 'success', 'Failure Task': 'failed' };
+    if (map[v]) { U.filter = map[v]; U.map = false; return rerender(); }
+    if (v === 'Resequence tasks') return go('lm-sequence');
+    if (v === 'Optimise tasks') return go('lm-optimise');
+    if (v === 'Route View') { U.map = true; return rerender(); }
+    rerender(); toast(v + ' is not enabled for this trip');
+  },
+  clearFilter() { U.filter = null; if (curKey === 'lm-reattempt') { curKey = 'lm-delivered'; lastHash = hashFor('lm-delivered'); try { history.replaceState(null, '', lastHash); } catch (e) {} } rerender(); },
+  reatt(v) { U.sheet = { reatt: +v }; rerender(); },
+  reattOk(v) { const L = W.lm; L.status[+v] = 'reattempt'; L.bump = +v; go('lm-reattempted', null, ST(+v).cn + ' moved back to Pending Tasks · ETA 03:20 PM'); },
+  /* loading */
+  unload(v) { const L = W.lm, n = +v; L.loaded = L.loaded.filter(x => x !== n); L.sess = L.sess.filter(x => x !== n); rerender(); toast(ST(n).cn + ' removed from loading'); },
+  loadInfo(v) { U.ld = +v; rerender(); },
+  closeLd() { U.ld = null; rerender(); },
+  loadScanNext() {
+    const L = W.lm, n = LOAD_ORDER.find(x => !L.loaded.includes(x));
+    if (!n) { beep(false); return toast('All consignments of this trip are loaded'); }
+    loadOne(n);
+  },
+  loadAdd() {
+    const L = W.lm, inp = document.getElementById('cnIn'), v = inp.value.trim().toUpperCase(); if (!v) return;
+    const s = STOPS.find(x => x.cn === v || x.pieces.includes(v));
+    if (!s) { beep(false); inp.value = ''; document.getElementById('cnAdd').classList.remove('on'); return toast("No match found for '" + v + "'. Please scan a valid reference_number."); }
+    if (L.loaded.includes(s.n)) { beep(false); return toast(s.cn + ' is already loaded'); }
+    loadOne(s.n);
+  },
+  freeze() { const L = W.lm; if (L.loaded.length < 8) { U.sheet = 'freezeWarn'; return rerender(); } A.freezeOk(); },
+  freezeOk() { const L = W.lm; L.frozen = true; emit('driver.loaded'); go('lm-frozen', null, 'Trip frozen · ' + L.loaded.length + '/8 consignments loaded'); },
+  /* sequencing */
+  cl(v) { const L = W.lm; if (L.clusters.includes(v)) return toast('Cluster already sequenced · tap Reset Sequence to change'); L.clusters.push(v); rerender(); },
+  resetSeq() { W.lm.clusters = []; rerender(); },
+  pins() { W.lm.pins = !W.lm.pins; rerender(); },
+  zoom(v) { U.zoom = Math.max(.6, Math.min(3, U.zoom * (+v > 0 ? 1.3 : 1 / 1.3))); rerender(); },
+  seqNext() { const L = W.lm; ['ETL', 'IHL', 'ORT'].forEach(c => { if (!L.clusters.includes(c)) L.clusters.push(c); }); go('lm-preview', null, 'Sequence updated · 8 tasks in 3 clusters'); },
+  brkOnly() { U.breaksOnly = !U.breaksOnly; rerender(); },
+  defBrk() { W.lm.defBrk = !W.lm.defBrk; rerender(); },
+  brkDone(v) {
+    W.lm.brk = true;
+    if (v === 'list') return go('lm-frozen', null, 'Break saved · 12:30 PM – 01:00 PM');
+    if (v === 'opt') return go('lm-optimise', null, 'Break saved · 12:30 PM – 01:00 PM');
+    if (v === 'pv') return go('lm-preview', null, 'Break saved · ETAs recalculated');
+    W.lm.started = true; go('lm-tasks', null, 'Trip started · customers notified with ETAs');
+  },
+  /* task flow */
+  arrive(v, el) {
+    const kind = el.dataset.k, t = +v;
+    if (kind === 'fm') { if (t !== 1) { U.sheet = 'geo'; return rerender(); } W.fm.arrived = true; return go('pu-arrive', null, 'Check in done'); }
+    const x = ST(t);
+    if (x.geo === 'far' && !W.lm.flag[t]) { U.sheet = 'geo'; return rerender(); }
+    W.lm.arrived[t] = true; go(t === 3 ? 'lm-failed' : 'lm-arrive', t, 'Check in done · within geofence (' + (x.hero ? 8 : 11) + ' m)');
+  },
+  geoYes(v, el) { if (el.dataset.k === 'fm') { U.sheet = null; rerender(); return toast('Arrival flagged as suspicious · 1.2 km from pickup address'); } const t = +v; W.lm.flag[t] = true; W.lm.arrived[t] = true; go('lm-arrive', t, 'Check in done · arrival flagged as suspicious'); },
+  pcSel(v, el) {
+    const fm = el.dataset.k === 'fm', t = +el.dataset.t, arr = fm ? W.fm.sel : (W.lm.sel[t] = W.lm.sel[t] || []);
+    const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); rerender();
+  },
+  podScanNext(v, el) {
+    const fm = el.dataset.k === 'fm', t = +v, x = taskOf(el.dataset.k, t);
+    const sc = fm ? W.fm.scanned : (W.lm.scanned[t] = W.lm.scanned[t] || []);
+    const p = x.pieces.find(q => !sc.includes(q)); if (!p) { beep(false); return toast('All pieces of ' + x.cn + ' are scanned'); }
+    scanPiece(fm, t, p);
+  },
+  podAdd(v, el) {
+    const fm = el.dataset.k === 'fm', t = +v, x = taskOf(el.dataset.k, t), inp = document.getElementById('cnIn'), val = inp.value.trim().toUpperCase();
+    if (!val) return;
+    const sc = fm ? W.fm.scanned : (W.lm.scanned[t] = W.lm.scanned[t] || []);
+    let p = x.pieces.find(q => q === val || q.replace('-', '') === val);
+    if (!p && val === x.cn) p = x.pieces.find(q => !sc.includes(q));
+    if (!p) { beep(false); inp.value = ''; return toast("No match found for '" + val + "'. Please scan a valid reference_number."); }
+    if (sc.includes(p)) { beep(false); return toast(p + ' already scanned'); }
+    scanPiece(fm, t, p);
+  },
+  unscan(v, el) { const fm = el.dataset.k === 'fm', t = +el.dataset.t; const sc = fm ? W.fm.scanned : W.lm.scanned[t]; const i = sc.indexOf(v); if (i >= 0) sc.splice(i, 1); const sel = fm ? W.fm.sel : W.lm.sel[t]; if (sel && sel.indexOf(v) >= 0) sel.splice(sel.indexOf(v), 1); rerender(); },
+  pickedUp() {
+    const x = PU[0], sel = W.fm.sel, sc = W.fm.scanned;
+    if (!sel.length) return toast('Scan or select the pieces being picked up');
+    const gap = x.pieces.length - sc.filter(p => sel.includes(p)).length;
+    if (gap > 0) { U.sheet = { gap: gap + ' of ' + x.pieces.length + ' pieces not scanned' }; return rerender(); }
+    A.pickedUpOk();
+  },
+  pickedUpOk() { W.fm.done = [1]; emit('driver.pickedUp'); go('pu-done', null, H.pickupTask + ' picked up · ' + W.fm.scanned.length + '/2 pieces scanned'); },
+  del(v) {
+    const t = +v, x = ST(t), sel = W.lm.sel[t] || [], sc = W.lm.scanned[t] || [];
+    if (!sel.length) return toast('Scan or select the pieces being delivered');
+    const uns = sel.filter(p => !sc.includes(p)).length, left = x.pieces.length - sel.length;
+    if (uns || left) { U.sheet = { gap: uns ? uns + ' selected piece' + (uns > 1 ? 's' : '') + ' not scanned' : left + ' of ' + x.pieces.length + ' pieces not selected' }; return rerender(); }
+    A.delOk(t);
+  },
+  delOk(v) { go('lm-otp', +v); },
+  undel(v) { go('lm-reason', +v); },
+  resend() { toast('OTP resent to ' + ST(curT).phone); },
+  otpNext(v) {
+    const t = +v, inp = document.getElementById('otpIn');
+    if (inp.value === ST(t).otp) { W.lm.otpOk[t] = true; go('lm-receiver', t, 'OTP verified'); }
+    else { beep(false); document.getElementById('otpBox').classList.add('err'); document.getElementById('otpErr').textContent = 'Incorrect OTP. 2 attempts left.'; }
+  },
+  relDD() { U.dd = !U.dd; rerender(); },
+  relPick(v) {
+    const t = curT, x = ST(t), L = W.lm, r = L.rel[t] = L.rel[t] || {};
+    r.rel = v; if (v === 'SELF') { r.name = x.name; r.phone = x.phone; } else if (r.name === x.name) { r.name = ''; r.phone = ''; }
+    U.dd = false; rerender(); if (v !== 'SELF') { const n = document.getElementById('rName'); n && n.focus(); }
+  },
+  sigClear() { W.lm.sig[curT] = false; W.lm.sigImg = null; rerender(); },
+  capture() { U.cam = 'frozen'; U.flash = true; beep(); rerender(); U.flash = false; },
+  retake() { U.cam = 'live'; rerender(); },
+  confirmPh(v, el) { const t = +v, L = W.lm, o = el.dataset.k === 'fail' ? L.fphotos : L.photos; o[t] = Math.min(2, (o[t] || 0) + 1); U.cam = 'live'; rerender(); },
+  deliverDone(v) {
+    const t = +v, L = W.lm; L.status[t] = 'delivered';
+    if (ST(t).hero) { emit('driver.delivered'); go('lm-delivered', null, H.cn + ' delivered · next task unlocked'); }
+    else go('lm-tasks', null, ST(t).cn + ' delivered · next task unlocked');
+  },
+  reason(v) { W.lm.reason[curT] = v; go('lm-reason-sel', curT); },
+  rsnDD() { U.dd = !U.dd; rerender(); },
+  fcap() { W.lm.fphotos[curT] = 1; beep(); go('lm-fproof-done', curT); U.flash = true; rerender(); U.flash = false; },
+  fretake() { W.lm.fphotos[curT] = 0; go('lm-fproof', curT); },
+  pproof(v) { const L = W.lm, t = +v; if ((L.pproof[t] || 0) >= ST(t).pieces.length) return; L.pproof[t] = (L.pproof[t] || 0) + 1; beep(); U.flash = false; rerender(); toast(ST(t).pieces[L.pproof[t] - 1] + ' attempt photo captured'); },
+  failSubmit(v) {
+    const t = +v, L = W.lm; L.status[t] = 'failed'; L.reason[t] = L.reason[t] || 'CUSTOMER NOT AVAILABLE';
+    if (t === 3) { emit('driver.failed'); return go('lm-fdone', null, ST(t).cn + ' marked Undelivered · location captured'); }
+    go('lm-tasks', null, ST(t).cn + ' marked Undelivered · location captured');
+  }
+};
+function loadOne(n) {
+  const L = W.lm; L.loaded.push(n); L.sess.push(n); beep(); U.ld = n; rerender(); flashCam();
+  const i = document.getElementById('cnIn'); if (i) i.value = '';
+}
+function scanPiece(fm, t, p) {
+  const sc = fm ? W.fm.scanned : W.lm.scanned[t], sel = fm ? W.fm.sel : (W.lm.sel[t] = W.lm.sel[t] || []);
+  sc.push(p); if (!sel.includes(p)) sel.push(p); beep(); rerender(); flashCam();
+  toast(p + ' scanned · ' + sc.length + '/' + taskOf(fm ? 'fm' : 'lm', t).pieces.length);
+}
+
+stage.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]'); if (!el || !stage.contains(el)) return;
+  const fn = A[el.dataset.a]; if (!fn) return;
+  e.stopPropagation(); fn(el.dataset.v, el, e);
+});
+
+fromHash();
+})();
+</script>
+</body>
+</html>

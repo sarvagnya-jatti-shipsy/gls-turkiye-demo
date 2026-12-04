@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=380, initial-scale=1, user-scalable=no">
+<title>Can Yılmaz · Messages</title>
+<!--
+  GLS Türkiye demo · phone/consignee.html · the consignee's own phone (Can Yılmaz, Beşiktaş): Messages app + GLS web pages.
+  Renders at 380×800 (no device frame; Android status bar + gesture bar). Wed 13 Jan.
+
+  STATES (#s=<key>):
+    sms-ofd         09:34 · Messages thread "GLS": out-for-delivery SMS (window 10:45–11:45, tracking link, delivery OTP 4821)
+    track           09:35 · GLS tracking page from the link: live courier position on a Beşiktaş map, ETA window, OTP, status timeline
+    sms-near        (extra) 10:52 · thread + "your courier is on the way, you are the next stop" SMS
+    track-near      (extra) 10:53 · tracking page, courier one stop away, ETA ~11:00
+    sms-delivered   11:06 · thread + delivered SMS with the feedback link
+    feedback        11:07 · "Rate your delivery" page: 1–5 stars, quick tags, optional comment, SUBMIT
+    feedback-done   11:08 · thank-you page
+  Tap the links in the SMS to open the pages; the back arrow returns to the thread.
+  No reschedule, change-address or delivery-slot options anywhere (not a GLS capability at go-live).
+
+  EVENTS: none.
+  KEYS: ← → PageUp PageDown Home End f are forwarded to the shell (parent.postMessage({gls:'key', key}, '*')) when not typing.
+-->
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#000}
+body{font-family:Roboto,"Segoe UI","Helvetica Neue",Arial,sans-serif;color:#1f1f1f;font-size:14px;-webkit-font-smoothing:antialiased}
+#app{position:relative;width:100%;height:100%;display:flex;flex-direction:column;background:#000}
+.sbar{height:34px;flex:none;background:#000;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:4px 26px 0 30px;font-size:13.5px;font-weight:600}
+.sbar .r{display:flex;gap:5px;align-items:center}
+.gbar{height:16px;flex:none;background:#000;display:flex;justify-content:center}
+.gbar i{display:block;width:108px;height:4px;border-radius:3px;background:#e8e8e8;margin-top:5px}
+#stage{flex:1;min-height:0;position:relative;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+svg{display:block}
+/* ---------- Messages ---------- */
+.mbar{flex:none;height:60px;display:flex;align-items:center;gap:12px;padding:0 10px 0 6px;background:#f8fafd}
+.ib{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#1f1f1f;cursor:pointer}
+.ib:active{background:#e8eaed}
+.mav{width:36px;height:36px;border-radius:50%;background:#ffd100;color:#061ab1;font-weight:900;font-size:12.5px;display:grid;place-items:center;letter-spacing:-.2px}
+.mbar .who{flex:1;min-width:0}
+.mbar .who b{display:block;font-size:16px;font-weight:500}
+.mbar .who small{font-size:11.5px;color:#5f6368}
+.thread{flex:1;min-height:0;overflow-y:auto;padding:6px 12px 14px;background:#f8fafd}
+.thread::-webkit-scrollbar{display:none}
+.vbadge{margin:8px auto 4px;width:max-content;display:flex;align-items:center;gap:6px;font-size:11px;color:#5f6368;background:#eef1f5;border-radius:12px;padding:4px 10px}
+.day{text-align:center;font-size:11.5px;color:#5f6368;margin:14px 0 8px}
+.msg{display:flex;gap:8px;align-items:flex-end;margin:4px 0}
+.msg .mav{width:28px;height:28px;font-size:9.5px;flex:none}
+.bub{max-width:82%;background:#e9eef6;color:#1f1f1f;border-radius:20px 20px 20px 6px;padding:10px 14px;font-size:14px;line-height:1.42}
+.bub a{color:#0b57d0;text-decoration:underline;cursor:pointer;word-break:break-all}
+.bub b{font-weight:700;letter-spacing:.5px}
+.bub.new{animation:pop .4s ease}
+@keyframes pop{from{transform:translateY(8px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+.tm{font-size:10.5px;color:#70757a;margin:3px 0 8px 40px}
+.compose{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px 10px;background:#f8fafd}
+.compose div{flex:1;height:40px;border-radius:20px;background:#e9eef6;color:#5f6368;font-size:13px;display:flex;align-items:center;padding:0 16px}
+.compose span{color:#9aa0a6;font-size:12px;text-align:center;flex:1}
+.notif{position:absolute;left:10px;right:10px;top:8px;background:#fff;border-radius:18px;box-shadow:0 8px 26px rgba(0,0,0,.2);padding:11px 13px;display:flex;gap:11px;z-index:9;animation:drop .5s ease;cursor:pointer}
+.notif.out{animation:lift .4s ease forwards}
+@keyframes drop{from{transform:translateY(-40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes lift{to{transform:translateY(-40px);opacity:0}}
+.notif .ap{width:32px;height:32px;border-radius:50%;background:#0b57d0;color:#fff;display:grid;place-items:center;flex:none}
+.notif .tx{min-width:0;flex:1}
+.notif .h{font-size:11.5px;color:#5f6368;display:flex;gap:6px}
+.notif b{display:block;font-size:13px;margin-top:1px}
+.notif p{font-size:12.5px;color:#3c4043;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ---------- browser ---------- */
+.url{flex:none;display:flex;align-items:center;gap:6px;padding:8px 8px 8px 4px;background:#fff;border-bottom:1px solid #e8eaed}
+.url .bx{flex:1;height:38px;border-radius:19px;background:#f1f3f4;display:flex;align-items:center;gap:8px;padding:0 14px;font-size:13.5px;color:#202124;min-width:0}
+.url .bx span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.url .bx span i{font-style:normal;color:#80868b}
+.page{flex:1;min-height:0;overflow-y:auto;background:#f4f4f2}
+.page::-webkit-scrollbar{display:none}
+.gh{background:#061ab1;color:#fff;padding:12px 16px 16px}
+.gh .top{display:flex;align-items:center;justify-content:space-between}
+.gls{background:#ffd100;color:#061ab1;font-weight:900;font-size:15px;padding:2px 7px 1px;border-radius:3px;letter-spacing:.02em}
+.gh .lang{font-size:11px;color:#c7cdf2;letter-spacing:.04em}
+.gh .cn{font:12.5px ui-monospace,Menlo,monospace;color:#c7cdf2;margin-top:14px}
+.gh h1{font-size:21px;font-weight:700;margin-top:3px;line-height:1.2}
+.gh p{font-size:13px;color:#dfe3fb;margin-top:5px;line-height:1.4}
+.gh .eta{display:inline-flex;align-items:center;gap:7px;margin-top:10px;background:rgba(255,255,255,.12);border-radius:16px;padding:5px 11px;font-size:13px;font-weight:600}
+.gh .eta i{width:8px;height:8px;border-radius:50%;background:#7CFFB2;box-shadow:0 0 0 0 rgba(124,255,178,.6);animation:ping 1.6s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(124,255,178,.6)}100%{box-shadow:0 0 0 9px rgba(124,255,178,0)}}
+.card{background:#fff;margin:10px 10px 0;border-radius:10px;padding:13px 14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card h3{font-size:11.5px;color:#6b6b70;font-weight:700;margin-bottom:9px;text-transform:uppercase;letter-spacing:.06em}
+.map{margin:10px 10px 0;border-radius:10px;overflow:hidden;position:relative;height:214px;box-shadow:0 1px 3px rgba(0,0,0,.08);background:#a6dcef}
+.map .live{position:absolute;left:8px;top:8px;background:rgba(255,255,255,.95);border-radius:12px;padding:3px 9px;font-size:11px;color:#202124;display:flex;align-items:center;gap:6px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.map .live i{width:7px;height:7px;border-radius:50%;background:#1e9e47}
+.cour{display:flex;align-items:center;gap:12px}
+.cour .ph{width:42px;height:42px;border-radius:50%;background:#e8ecfb;color:#061ab1;font-weight:700;display:grid;place-items:center;font-size:14px;flex:none}
+.cour b{font-size:14.5px;display:block}
+.cour small{font-size:12px;color:#6b6b70}
+.cour .st{margin-left:auto;text-align:right;font-size:12px;color:#061ab1;font-weight:700;line-height:1.3}
+.otp{display:flex;align-items:center;gap:12px}
+.otp .dg{display:flex;gap:6px}
+.otp .dg span{width:34px;height:42px;border-radius:7px;background:#f1f3fb;border:1px solid #dfe4f5;display:grid;place-items:center;font:700 21px ui-monospace,Menlo,monospace;color:#061ab1}
+.otp p{font-size:12px;color:#5f6368;line-height:1.35}
+.tl{position:relative;padding-left:4px}
+.tl .r{display:flex;gap:12px;position:relative;padding-bottom:13px}
+.tl .r:last-child{padding-bottom:0}
+.tl .r:before{content:"";position:absolute;left:6px;top:14px;bottom:-1px;width:2px;background:#dfe3ea}
+.tl .r:last-child:before{display:none}
+.tl .r.done:before{background:#061ab1}
+.tl .d{width:14px;height:14px;border-radius:50%;border:2px solid #c4cad6;background:#fff;flex:none;margin-top:2px;position:relative;z-index:1}
+.tl .done .d{background:#061ab1;border-color:#061ab1}
+.tl .now .d{border-color:#061ab1;box-shadow:0 0 0 4px rgba(6,26,177,.15)}
+.tl b{font-size:13.5px;font-weight:600;display:block}
+.tl small{font-size:11.5px;color:#6b6b70}
+.tl .todo b{color:#9aa0a6;font-weight:500}
+.pg-foot{padding:16px 16px 22px;text-align:center;font-size:11px;color:#8e8e93;line-height:1.5}
+/* feedback */
+.stars{display:flex;justify-content:center;gap:8px;margin:6px 0 4px}
+.stars span{cursor:pointer;color:#d5d8de;transition:transform .12s}
+.stars span.on{color:#ffb400}
+.stars span:active{transform:scale(1.15)}
+.slbl{text-align:center;font-size:13px;color:#5f6368;min-height:18px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.tags span{border:1px solid #d5d9e3;border-radius:16px;padding:6px 12px;font-size:12.5px;color:#3c4043;cursor:pointer;background:#fff}
+.tags span.on{background:#e8ecfb;border-color:#061ab1;color:#061ab1;font-weight:600}
+textarea{width:100%;height:84px;border:1px solid #d5d9e3;border-radius:8px;padding:10px 11px;font:13.5px Roboto,Arial,sans-serif;color:#202124;resize:none;outline:0}
+textarea:focus{border-color:#061ab1}
+.sub{display:block;margin:14px 10px 0;height:46px;border-radius:8px;border:0;background:#061ab1;color:#fff;font:700 14px Roboto,Arial,sans-serif;letter-spacing:.04em;width:calc(100% - 20px);cursor:pointer}
+.sub.dis{background:#c4cad6;pointer-events:none}
+.thx{text-align:center;padding:30px 20px 8px}
+.thx .ok{width:66px;height:66px;border-radius:50%;background:#e6f6ec;color:#1e9e47;display:grid;place-items:center;margin:0 auto 14px;animation:pop .4s ease}
+.thx h2{font-size:21px}
+.thx p{font-size:13.5px;color:#5f6368;margin-top:6px;line-height:1.45}
+.pcl{display:flex;justify-content:space-between;font-size:12.5px;padding:4px 0;color:#3c4043}
+.pcl span:first-child{color:#6b6b70}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="sbar"><span id="clk">9:34</span><span class="r" id="sbi"></span></div>
+  <div id="stage"></div>
+  <div class="gbar"><i></i></div>
+</div>
+<script src="../shared/data.js"></script>
+<script>
+(function () {
+'use strict';
+const D = window.DEMO, H = D.hero, P = D.people, C = P.consignee, CR = P.courierLM, BR = D.branches.BSK;
+const stage = document.getElementById('stage');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const first = C.name.split(' ')[0];
+const TOKEN = 'k7Q2';
+const TRACK_URL = 'gls-tr.co/t/' + H.cn + '-' + TOKEN, RATE_URL = 'gls-tr.co/r/' + H.cn + '-' + TOKEN;
+const DELIV = D.heroTimeline[D.heroTimeline.length - 1].t.split(' ').pop(); // 11:05
+
+document.getElementById('sbi').innerHTML =
+  '<svg width="15" height="12" viewBox="0 0 15 12"><path d="M1 11h2V8H1zM5 11h2V6H5zM9 11h2V3.5H9zM13 11h1.5V1H13z" fill="#fff"/></svg>' +
+  '<svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5L.6 4a10.5 10.5 0 0 1 14.8 0z" fill="#fff"/></svg>' +
+  '<svg width="24" height="12" viewBox="0 0 24 12"><rect x=".7" y=".7" width="20" height="10.6" rx="2.6" fill="none" stroke="#fff" stroke-width="1.2"/><rect x="2.4" y="2.4" width="13" height="7.2" rx="1.3" fill="#fff"/><rect x="21.8" y="4" width="1.6" height="4" rx=".8" fill="#fff"/></svg>';
+
+const I = {
+  back: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M11 5l-7 7 7 7"/></svg>',
+  dots: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>',
+  lock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5f6368" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  shield: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1e8e3e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
+  msg: '<svg width="17" height="17" viewBox="0 0 24 24" fill="#fff"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg>',
+  star: '<svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.36l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93z"/></svg>',
+  check: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  tabs: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><text x="12" y="16" font-size="9" text-anchor="middle" fill="currentColor" stroke="none" font-family="Arial" font-weight="700">2</text></svg>'
+};
+
+/* ---------------- SMS texts (English, GLS Türkiye wording) ---------------- */
+const SMS = {
+  ofd: { t: '09:34', html: `GLS: Hello ${esc(first)}, your parcel ${H.cn} from ${esc(P.shipper.name)} is out for delivery today between <b>10:45–11:45</b>. Follow your courier live: <a data-a="open" data-v="track">${TRACK_URL}</a>\nYour delivery code is <b>${H.otp}</b>. Share it only with the GLS courier at handover.` },
+  near: { t: '10:52', html: `GLS: ${esc(CR.name.split(' ')[0])}, your GLS courier, is on the way. You are the next stop, expected around <b>11:00</b>. Live map: <a data-a="open" data-v="track-near">${TRACK_URL}</a> Delivery code: <b>${H.otp}</b>` },
+  del: { t: '11:06', html: `GLS: Your parcel ${H.cn} was delivered at ${DELIV} and received by ${esc(C.name)} (code verified). Thank you for choosing GLS! How did we do? Rate your delivery: <a data-a="open" data-v="feedback">${RATE_URL}</a>` }
+};
+const THREAD = { 'sms-ofd': ['ofd'], 'sms-near': ['ofd', 'near'], 'sms-delivered': ['ofd', 'near', 'del'] };
+const NOTE = { 'sms-ofd': 'ofd', 'sms-near': 'near', 'sms-delivered': 'del' };
+const CLOCK = { 'sms-ofd': '9:34', track: '9:35', 'sms-near': '10:52', 'track-near': '10:53', 'sms-delivered': '11:06', feedback: '11:07', 'feedback-done': '11:08' };
+const BACK = { track: 'sms-ofd', 'track-near': 'sms-near', feedback: 'sms-delivered', 'feedback-done': 'sms-delivered' };
+
+/* ---------------- Beşiktaş map (inline SVG, no tiles) ---------------- */
+const BOX = { la0: 41.0855, la1: 41.0385, ln0: 28.990, ln1: 29.046 }, MW = 360, MH = 214;
+const pt = (la, ln) => [((ln - BOX.ln0) / (BOX.ln1 - BOX.ln0)) * MW, ((BOX.la0 - la) / (BOX.la0 - BOX.la1)) * MH];
+const pts = a => a.map(p => pt(p[0], p[1]).map(v => v.toFixed(1)).join(',')).join(' ');
+const COAST = [[41.0385, 29.0036], [41.0405, 29.004], [41.0418, 29.0085], [41.0428, 29.0135], [41.044, 29.0185], [41.046, 29.0245], [41.048, 29.0285], [41.052, 29.032], [41.0565, 29.0345], [41.061, 29.0375], [41.066, 29.0415], [41.0705, 29.044], [41.074, 29.0428], [41.0775, 29.0432], [41.080, 29.0475], [41.0855, 29.0545]];
+const WATER = COAST.concat([[41.0855, 29.07], [41.0385, 29.07]]);
+const ROADS = [
+  [[41.0425, 29.0065], [41.048, 29.008], [41.056, 29.009], [41.0625, 29.010], [41.0665, 29.0075], [41.0735, 29.011], [41.080, 29.0115], [41.0855, 29.013]],
+  [[41.080, 29.0115], [41.0795, 29.020], [41.079, 29.030], [41.0785, 29.038], [41.079, 29.044]],
+  [[41.0425, 29.004], [41.0445, 29.0022], [41.048, 29.001], [41.052, 29.0005], [41.058, 29.000], [41.0665, 28.998]],
+  [[41.041, 29.005], [41.0428, 29.0125], [41.0445, 29.0195], [41.047, 29.0265], [41.053, 29.033], [41.060, 29.0365], [41.066, 29.0405], [41.072, 29.0425]],
+  [[41.0475, 29.0265], [41.052, 29.0235], [41.056, 29.0205], [41.061, 29.020], [41.066, 29.016], [41.0735, 29.011]],
+  [[41.0405, 28.9905], [41.048, 28.993], [41.056, 28.990]],
+  [[41.070, 29.014], [41.074, 29.023], [41.076, 29.030], [41.0705, 29.036], [41.066, 29.0405]],
+  [[41.069, 28.990], [41.0685, 28.998], [41.0665, 29.007]]
+];
+const PARKS = [[[41.0478, 29.0098], [41.0528, 29.0118], [41.0545, 29.0172], [41.0502, 29.0192], [41.0468, 29.0152]], [[41.0655, 29.0105], [41.0705, 29.0125], [41.0698, 29.0175], [41.0652, 29.0158]]];
+const LBL = [['ETİLER', 41.0832, 29.0300], ['ULUS', 41.0712, 29.0262], ['BALMUMCU', 41.0600, 29.0060], ['YILDIZ', 41.0497, 29.0148], ['ORTAKÖY', 41.0548, 29.0285], ['NİŞANTAŞI', 41.0500, 28.9960], ['LEVENT', 41.0812, 29.0030], ['Boğaziçi', 41.0560, 29.0420]];
+const HOME = [C.lat, C.lng], BRANCH = [BR.lat, BR.lng];
+/* courier path today: branch → Etiler (stops 1–3) → down to Ihlamurdere (stop 4 = Can) */
+const ROUTE = [BRANCH, [41.0625, 29.010], [41.0665, 29.0075], [41.0735, 29.011], [41.080, 29.0115], [41.0795, 29.020], [41.0790, 29.0362], [41.0785, 29.0322], [41.0772, 29.0268], [41.0735, 29.0215], [41.066, 29.016], [41.061, 29.020], [41.056, 29.0205], [41.052, 29.0235], [41.0475, 29.0215], [41.0445, 29.0195], [41.0428, 29.0125], [41.0445, 29.0055], HOME];
+function along(f) { // point at fraction f along ROUTE (by length)
+  const P = ROUTE.map(p => pt(p[0], p[1])); let tot = 0; const seg = [];
+  for (let i = 1; i < P.length; i++) { const d = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); seg.push(d); tot += d; }
+  let r = f * tot;
+  for (let i = 0; i < seg.length; i++) { if (r <= seg[i]) { const k = r / seg[i]; return [P[i][0] + (P[i + 1][0] - P[i][0]) * k, P[i][1] + (P[i + 1][1] - P[i][1]) * k, i]; } r -= seg[i]; }
+  return P[P.length - 1].concat([P.length - 1]);
+}
+function mapSvg(f) {
+  const PP = ROUTE.map(p => pt(p[0], p[1]).map(v => v.toFixed(1)).join(','));
+  const cur = along(f), done = PP.slice(0, cur[2] + 1).concat([cur[0].toFixed(1) + ',' + cur[1].toFixed(1)]);
+  const todo = [cur[0].toFixed(1) + ',' + cur[1].toFixed(1)].concat(PP.slice(cur[2] + 1));
+  const h = pt(HOME[0], HOME[1]), b = pt(BRANCH[0], BRANCH[1]);
+  let s = `<svg viewBox="0 0 ${MW} ${MH}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">`;
+  s += `<rect width="${MW}" height="${MH}" fill="#f2f1ec"/>`;
+  s += `<g fill="#cfe9c6">${PARKS.map(p => `<polygon points="${pts(p)}"/>`).join('')}</g>`;
+  s += `<polygon points="${pts(WATER)}" fill="#a6dcef" stroke="#8ecbe2" stroke-width=".8"/>`;
+  s += `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${ROADS.map(r => `<polyline points="${pts(r)}" stroke="#dcdad2" stroke-width="6"/>`).join('')}${ROADS.map(r => `<polyline points="${pts(r)}" stroke="#fff" stroke-width="4"/>`).join('')}</g>`;
+  s += `<g font-family="Roboto,Arial,sans-serif" font-size="8.5" fill="#7a7a7a" text-anchor="middle" letter-spacing=".5" paint-order="stroke" stroke="#f2f1ec" stroke-width="2.5">${LBL.map(l => { const p = pt(l[1], l[2]); return `<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}"${l[0] === 'Boğaziçi' ? ' fill="#4f8fb0" stroke="#a6dcef" font-style="italic" letter-spacing="0"' : ''}>${l[0]}</text>`; }).join('')}</g>`;
+  s += `<polyline points="${done.join(' ')}" fill="none" stroke="#9aa6d8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  s += `<polyline points="${todo.join(' ')}" fill="none" stroke="#061ab1" stroke-width="3" stroke-dasharray="1 6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  s += `<g transform="translate(${b[0].toFixed(1)},${b[1].toFixed(1)})"><rect x="-13" y="-8" width="26" height="15" rx="3" fill="#ffd100" stroke="#061ab1" stroke-width="1"/><text y="3.2" text-anchor="middle" font-size="8" font-weight="900" fill="#061ab1" font-family="Arial Black,Arial">GLS</text></g>`;
+  s += `<g transform="translate(${h[0].toFixed(1)},${(h[1] - 24).toFixed(1)})"><path d="M0 24 C-4 17 -11 13 -11 6 A11 11 0 0 1 11 6 C11 13 4 17 0 24z" fill="#d93025" stroke="#a50e0e" stroke-width="1"/><path d="M-5 7 L0 2.5 L5 7 V11 H-5z" fill="#fff"/></g>`;
+  s += `<g id="van" transform="translate(${cur[0].toFixed(1)},${cur[1].toFixed(1)})"><circle r="14" fill="rgba(6,26,177,.15)"><animate attributeName="r" values="9;16;9" dur="2s" repeatCount="indefinite"/></circle><circle r="8.5" fill="#061ab1" stroke="#fff" stroke-width="2"/><path d="M-4.2 -2 h5 v4.2 h-5z M.8 -.6 h2 l1.4 1.6 v1.2 h-3.4z" fill="#ffd100"/></g>`;
+  return s + '</svg>';
+}
+
+/* ---------------- screens ---------------- */
+function msgScr(key) {
+  const ids = THREAD[key], last = ids[ids.length - 1];
+  let body = `<div class="vbadge">${I.shield}Verified sender · GLS Türkiye</div><div class="day">Today · Wed 13 Jan</div>`;
+  ids.forEach(id => { body += `<div class="msg"><div class="mav">GLS</div><div class="bub ${id === last ? 'new' : ''}" style="white-space:pre-line">${SMS[id].html}</div></div><div class="tm">${SMS[id].t} · SMS</div>`; });
+  const n = SMS[NOTE[key]];
+  const plain = n.html.replace(/<[^>]+>/g, '').replace(/\n/g, ' ');
+  return `<div class="mbar"><div class="ib">${I.back}</div><div class="mav">GLS</div><div class="who"><b>GLS</b><small>GLS Türkiye · SMS</small></div><div class="ib">${I.dots}</div></div>
+    <div class="thread" id="thr">${body}</div>
+    <div class="compose"><span>This sender does not support replies</span></div>
+    <div class="notif" id="notif" data-a="noop"><div class="ap">${I.msg}</div><div class="tx"><div class="h"><span>Messages</span><span>·</span><span>now</span></div><b>GLS</b><p>${esc(plain)}</p></div></div>`;
+}
+function urlBar(u, back) {
+  return `<div class="url"><div class="ib" data-a="back" data-v="${back}">${I.back}</div><div class="bx">${I.lock}<span>${esc(u.split('/')[0])}<i>/${esc(u.split('/').slice(1).join('/'))}</i></span></div><div class="ib">${I.tabs}</div><div class="ib">${I.dots}</div></div>`;
+}
+function trackScr(key) {
+  const near = key === 'track-near';
+  const f = near ? 0.86 : 0.035;
+  const tl = [
+    ['Booked by ' + P.shipper.name, 'Mon 11 Jan · 16:42', 'done'],
+    ['Picked up in Kadıköy', 'Tue 12 Jan · 11:18', 'done'],
+    ['On its way across Istanbul', 'Tue 12 Jan · 22:00', 'done'],
+    ['At the GLS ' + BR.name + ' branch', 'Wed 13 Jan · 08:30', 'done'],
+    ['Out for delivery', 'Wed 13 Jan · 09:34' + (near ? ' · you are the next stop' : ''), 'now'],
+    ['Delivered', near ? 'Expected around 11:00' : 'Expected 10:45–11:45', 'todo']
+  ];
+  return `${urlBar(TRACK_URL, BACK[key])}
+    <div class="page">
+      <div class="gh"><div class="top"><span class="gls">GLS</span><span class="lang">EN · TR</span></div>
+        <div class="cn">${H.cn} · ${H.pieces} parcels</div>
+        <h1>${near ? 'Your courier is almost there' : 'Your parcel is out for delivery'}</h1>
+        <p>From ${esc(P.shipper.name)} to ${esc(C.name)}, ${esc(C.address.split(',').slice(0, 2).join(','))}</p>
+        <div class="eta"><i></i>${near ? 'Arriving around 11:00' : 'Today 10:45–11:45'}</div></div>
+      <div class="map" id="map">${mapSvg(f)}<div class="live"><i></i>Live · updated just now</div></div>
+      <div class="card"><div class="cour"><div class="ph">${CR.name.split(' ').map(w => w[0]).join('')}</div><div><b>${esc(CR.name)}</b><small>Your GLS courier · ${esc(CR.vehicle)}</small></div><div class="st">${near ? 'Next stop:<br>you' : '3 stops<br>before you'}</div></div></div>
+      <div class="card"><h3>Delivery code</h3><div class="otp"><div class="dg">${H.otp.split('').map(d => `<span>${d}</span>`).join('')}</div><p>Give this code to the courier when you receive the parcel.</p></div></div>
+      <div class="card"><h3>Parcel status</h3><div class="tl">${tl.map(r => `<div class="r ${r[2]}"><span class="d"></span><div><b>${esc(r[0])}</b><small>${esc(r[1])}</small></div></div>`).join('')}</div></div>
+      <div class="pg-foot">GLS Türkiye · Customer service 444 0 457<br>© GLS General Logistics Systems</div>
+    </div>`;
+}
+let FB = { stars: 0, tags: [], cmt: '' };
+const SL = ['', 'Very poor', 'Poor', 'Okay', 'Good', 'Excellent'];
+function feedbackScr() {
+  const tags = ['On time', 'Friendly courier', 'Parcel in good condition', 'Clear updates'];
+  return `${urlBar(RATE_URL, BACK.feedback)}
+    <div class="page">
+      <div class="gh"><div class="top"><span class="gls">GLS</span><span class="lang">EN · TR</span></div>
+        <div class="cn">${H.cn}</div><h1>How was your delivery?</h1><p>Delivered today at ${DELIV} by ${esc(CR.name)}.</p></div>
+      <div class="card" style="text-align:center"><h3>Rate your delivery</h3>
+        <div class="stars">${[1, 2, 3, 4, 5].map(n => `<span data-a="star" data-v="${n}" class="${n <= FB.stars ? 'on' : ''}">${I.star}</span>`).join('')}</div>
+        <div class="slbl">${FB.stars ? SL[FB.stars] : 'Tap a star'}</div></div>
+      <div class="card"><h3>What went well? (optional)</h3><div class="tags">${tags.map(t => `<span data-a="tag" data-v="${t}" class="${FB.tags.includes(t) ? 'on' : ''}">${t}</span>`).join('')}</div></div>
+      <div class="card"><h3>Comment (optional)</h3><textarea id="cmt" placeholder="Tell us more…">${esc(FB.cmt)}</textarea></div>
+      <button class="sub ${FB.stars ? '' : 'dis'}" data-a="submit">SUBMIT</button>
+      <div class="pg-foot">Your feedback goes to the GLS ${esc(BR.name)} branch.</div>
+    </div>`;
+}
+function doneScr() {
+  const st = FB.stars || 5;
+  return `${urlBar(RATE_URL, BACK['feedback-done'])}
+    <div class="page">
+      <div class="gh"><div class="top"><span class="gls">GLS</span><span class="lang">EN · TR</span></div><div class="cn">${H.cn}</div><h1>Feedback received</h1></div>
+      <div class="card"><div class="thx"><div class="ok">${I.check}</div><h2>Thank you, ${esc(first)}!</h2><p>We have shared your rating with the ${esc(BR.name)} branch and your courier.</p>
+        <div class="stars" style="margin-top:14px">${[1, 2, 3, 4, 5].map(n => `<span class="${n <= st ? 'on' : ''}" style="cursor:default">${I.star.replace(/40/g, '28')}</span>`).join('')}</div></div></div>
+      <div class="card"><h3>Your delivery</h3>
+        <div class="pcl"><span>Parcel</span><span>${H.cn} · ${H.pieces} pieces</span></div>
+        <div class="pcl"><span>Delivered</span><span>Wed 13 Jan · ${DELIV}</span></div>
+        <div class="pcl"><span>Received by</span><span>${esc(C.name)}</span></div>
+        <div class="pcl"><span>Courier</span><span>${esc(CR.name)}</span></div></div>
+      <div class="pg-foot">GLS Türkiye · Customer service 444 0 457</div>
+    </div>`;
+}
+const R = { 'sms-ofd': () => msgScr('sms-ofd'), 'sms-near': () => msgScr('sms-near'), 'sms-delivered': () => msgScr('sms-delivered'), track: () => trackScr('track'), 'track-near': () => trackScr('track-near'), feedback: feedbackScr, 'feedback-done': doneScr };
+
+/* ---------------- navigation ---------------- */
+let cur = 'sms-ofd', lastHash = '', vanTimer = null, notifTimer = null;
+function render(withNotif) {
+  document.getElementById('clk').textContent = CLOCK[cur];
+  stage.innerHTML = R[cur]();
+  clearInterval(vanTimer); clearTimeout(notifTimer);
+  const thr = document.getElementById('thr'); if (thr) thr.scrollTop = thr.scrollHeight;
+  const n = document.getElementById('notif');
+  if (n) { if (!withNotif) n.remove(); else notifTimer = setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 400); }, 3200); }
+  if (cur === 'track' || cur === 'track-near') { // the courier creeps along the route
+    let f = cur === 'track-near' ? 0.86 : 0.035; const end = cur === 'track-near' ? 0.93 : 0.09;
+    vanTimer = setInterval(() => { f = Math.min(end, f + 0.0015); const p = along(f), v = document.getElementById('van'); if (v) v.setAttribute('transform', 'translate(' + p[0].toFixed(1) + ',' + p[1].toFixed(1) + ')'); if (f >= end) clearInterval(vanTimer); }, 400);
+  }
+  const cm = document.getElementById('cmt'); if (cm) cm.addEventListener('input', () => { FB.cmt = cm.value; });
+}
+function go(key, notif) {
+  cur = key; lastHash = '#s=' + key;
+  if (location.hash !== lastHash) { try { history.replaceState(null, '', lastHash); } catch (e) { location.hash = lastHash; } }
+  render(notif);
+}
+function fromHash() {
+  const q = new URLSearchParams(location.hash.replace(/^#/, ''));
+  let k = q.get('s') || 'sms-ofd'; if (!R[k]) k = 'sms-ofd';
+  if (k === 'feedback') FB = { stars: 0, tags: [], cmt: '' };
+  if (k === 'feedback-done' && !FB.stars) FB = { stars: 5, tags: ['On time', 'Friendly courier'], cmt: '' };
+  cur = k; lastHash = location.hash; render(!!NOTE[k]);
+}
+window.addEventListener('hashchange', () => { if (location.hash === lastHash) return; fromHash(); });
+
+const A = {
+  noop() {},
+  open(v) { if (v === 'feedback') FB = { stars: 0, tags: [], cmt: '' }; go(v); },
+  back(v) { go(v); },
+  star(v) { FB.stars = +v; const cm = document.getElementById('cmt'); if (cm) FB.cmt = cm.value; const sc = stage.querySelector('.page').scrollTop; render(); stage.querySelector('.page').scrollTop = sc; },
+  tag(v) { const i = FB.tags.indexOf(v); if (i >= 0) FB.tags.splice(i, 1); else FB.tags.push(v); A.star(FB.stars); },
+  submit() { const cm = document.getElementById('cmt'); if (cm) FB.cmt = cm.value; if (!FB.stars) return; go('feedback-done'); }
+};
+stage.addEventListener('click', e => {
+  const el = e.target.closest('[data-a]'); if (!el || !stage.contains(el)) return;
+  const fn = A[el.dataset.a]; if (!fn) return; e.preventDefault(); e.stopPropagation(); fn(el.dataset.v, el);
+});
+document.addEventListener('keydown', e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'f', 'F'].indexOf(e.key) < 0 || window.parent === window) return;
+  e.preventDefault(); try { window.parent.postMessage({ gls: 'key', key: e.key }, '*'); } catch (x) {}
+});
+
+fromHash();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,770 @@
+<!--
+  GLS Türkiye demo · web/bags.html · Shipsy ops portal "Bags" module (Consignments → Bags)
+  STATES (#s=<key>):
+    list    – Bags list at Asia Hub – Sancaktepe (Action menu, Bag Tag chips). Honours &upto=N (heroTimeline index) to show GLSBAG045 at a later stage.
+    create  – Create Bag form (Pickup = Current Hub, Delivery = Destination Hub → IST_EU_HUB, Bag Type) + yellow "Help is here" panel.
+    scan    – GLSBAG045 allocated from virtual series GLSBAG001–999; scan 14 CNs (hero GLSTR10421 per piece), wrong-destination CN rejected, Seal Bag.
+    sealed  – Bag Detail of GLSBAG045: header card + Bag Details / Consignment List / Tracking tabs. Honours &upto=N and &tab=details|cns|tracking.
+    debag   – Europe Hub – İkitelli De-Bag: scan GLSBAG045, scan each CN (ticks), auto-complete → bag De-bagged, CNs Reached at Hub.
+  Extra hash params: &bag=GLSBAG044 (detail of another bag), &hub=EU (list at Europe hub).
+  EVENTS (parent.postMessage({gls:'event', name}, '*')):
+    bag.created   – Next on Create Bag allocates GLSBAG045 (moves to scan)
+    bag.sealed    – Seal Bag (moves to sealed)
+    bag.debagged  – last CN scanned on De-Bag (or Complete De-Bag)
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bags · Shipsy</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:13px;color:#262626;background:#f4f4f2;overflow:hidden}
+  a{color:#1565d8;text-decoration:none;cursor:pointer}
+  button{font-family:inherit;font-size:13px;cursor:pointer}
+  svg{display:block}
+  /* top bar */
+  .top{height:56px;background:#0d1b3e;color:#fff;display:flex;align-items:center;padding:0 16px 0 14px;gap:10px;position:relative;z-index:20}
+  .top .ham{width:20px;opacity:.9}
+  .gls{background:#ffd100;color:#061ab1;font-weight:800;font-size:13px;letter-spacing:.5px;padding:3px 7px;border-radius:3px;line-height:16px}
+  .top .title{font-size:16px;font-weight:500;margin-left:4px;white-space:nowrap}
+  .top .sp{flex:1}
+  .tsel{display:flex;align-items:center;height:32px;background:#1c2b4f;border-radius:2px;color:#fff;font-size:13px}
+  .tsel .lab{padding:0 10px;height:32px;display:flex;align-items:center;background:#24345b;white-space:nowrap;gap:6px;cursor:pointer}
+  .tsel .val{padding:0 10px;display:flex;align-items:center;gap:8px;white-space:nowrap;cursor:pointer;height:32px}
+  .tsel .val span{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+  .tsel input{background:#1c2b4f;border:0;color:#fff;height:32px;padding:0 10px;width:168px;font-size:13px;outline:none}
+  .tsel input::placeholder{color:#8f9bb6}
+  .tsel .ic{width:36px;display:flex;justify-content:center;align-items:center;height:32px;border-left:1px solid #2d3d63}
+  .tsel .date{padding:0 8px;white-space:nowrap}
+  .ticons{display:flex;align-items:center;gap:14px;margin-left:6px}
+  .bell{position:relative}
+  .bell b{position:absolute;top:-8px;right:-8px;background:#1565d8;color:#fff;border-radius:9px;font-size:10px;min-width:16px;height:16px;line-height:16px;text-align:center;font-weight:600}
+  .ava{width:26px;height:26px;border-radius:50%;background:#1565d8;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+  .dd{position:absolute;background:#fff;color:#262626;border-radius:4px;box-shadow:0 6px 16px rgba(0,0,0,.14),0 3px 6px -4px rgba(0,0,0,.12);padding:4px 0;z-index:50;min-width:180px}
+  .dd div{padding:7px 14px;cursor:pointer;white-space:nowrap}
+  .dd div:hover{background:#f0f5ff}
+  .dd div.on{background:#e6f0ff;font-weight:600}
+  /* filter bar */
+  .fbar{height:56px;background:#fff;display:flex;align-items:center;padding:0 16px 0 32px;gap:14px;border-bottom:1px solid #e8e8e8}
+  .isel{display:flex;border:1px solid #d9d9d9;border-radius:2px;height:24px;align-items:center}
+  .isel .s{width:120px;padding:0 8px;display:flex;justify-content:space-between;align-items:center;border-right:1px solid #d9d9d9;height:22px;color:#262626}
+  .isel input{border:0;outline:none;width:100px;padding:0 10px;font-size:12px;height:22px}
+  .lnk{color:#1565d8;display:flex;gap:6px;align-items:center;cursor:pointer}
+  .red{color:#e5484d;cursor:pointer}
+  .btn{height:32px;padding:0 15px;border-radius:2px;border:1px solid #d9d9d9;background:#fff;color:#262626;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .btn.p{background:#1652c8;border-color:#1652c8;color:#fff;font-weight:500}
+  .btn.p:hover{background:#1f63e0}
+  .btn.p[disabled]{background:#f5f5f5;border-color:#d9d9d9;color:#bfbfbf;cursor:not-allowed}
+  .btn.o{border-color:#1565d8;color:#1565d8;background:#eaf3ff}
+  .btn.ic{width:52px;justify-content:center;padding:0;border-color:#1565d8;color:#1565d8}
+  .pg{display:flex;align-items:center;gap:8px;color:#bfbfbf}
+  .pg b{color:#1565d8;font-weight:500}
+  .sel{height:32px;border:1px solid #d9d9d9;border-radius:2px;display:flex;align-items:center;gap:14px;padding:0 10px;background:#fff;white-space:nowrap}
+  /* table */
+  .tw{margin:0 0 0 8px;overflow:auto}
+  table.t{border-collapse:collapse;width:100%;background:#fff}
+  .t th{background:#f2f5f7;font-weight:600;text-align:left;padding:0 12px;height:44px;border-right:1px solid #eef1f3;white-space:nowrap;color:#262626}
+  .t td{padding:0 12px;height:46px;border-bottom:1px solid #f0f0f0;white-space:nowrap;background:#fafafa}
+  .t tr:hover td{background:#f0f6ff}
+  .t .cb{width:50px;text-align:center}
+  .t .cb span{display:inline-block;width:14px;height:14px;border:1px solid #d9d9d9;border-radius:2px;background:#fff;vertical-align:middle}
+  .t .cb span.on{background:#1565d8;border-color:#1565d8;position:relative}
+  .t .cb span.on:after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .t tr.hero td{background:#fffbe6}
+  .t tr.flash td{animation:fl 1.4s ease-out}
+  @keyframes fl{0%{background:#d9f7be}100%{}}
+  .chip{display:inline-block;border:1px solid;border-radius:6px;padding:3px 9px;font-size:12px;line-height:16px}
+  .chip.pos{color:#52c41a;border-color:#95de64;background:#f6ffed}
+  .chip.con{color:#fa8c16;border-color:#ffc069;background:#fff7e6}
+  .st{display:inline-block;font-size:12px;border-radius:3px;padding:1px 8px;line-height:18px}
+  .st.g{background:#f6ffed;color:#389e0d;border:1px solid #b7eb8f}
+  .st.b{background:#e6f4ff;color:#0958d9;border:1px solid #91caff}
+  .st.a{background:#fff7e6;color:#d46b08;border:1px solid #ffd591}
+  .st.r{background:#fff1f0;color:#cf1322;border:1px solid #ffa39e}
+  .st.n{background:#f5f5f5;color:#595959;border:1px solid #d9d9d9}
+  .kebab{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:3px;cursor:pointer;margin:auto}
+  .kebab:hover{background:#e6f0ff}
+  .t td.sticky,.t th.sticky{position:sticky;right:0;text-align:center;box-shadow:-4px 0 6px -4px rgba(0,0,0,.12)}
+  /* create */
+  .cwrap{display:flex;background:#fff;padding:16px;gap:24px;min-height:420px}
+  .cform{flex:1;padding:6px 0}
+  .cform h4{font-weight:400;font-size:14px;margin:6px 0 30px}
+  .frow{display:flex;align-items:flex-start;margin-bottom:26px}
+  .frow .fl{width:228px;padding:6px 12px 0;font-size:14px}
+  .radio{display:flex;align-items:center;gap:12px;margin:0 0 20px;cursor:pointer;height:32px}
+  .radio i{width:18px;height:18px;border-radius:50%;border:1px solid #c4c4c4;display:inline-block;position:relative;background:#fff}
+  .radio i.on{border:2px solid #1565d8}
+  .radio i.on:after{content:"";position:absolute;left:3px;top:3px;width:8px;height:8px;border-radius:50%;background:#1565d8}
+  .fsel{width:200px;height:32px;border:1px solid #d9d9d9;border-radius:2px;display:flex;align-items:center;justify-content:space-between;padding:0 11px;color:#bfbfbf;cursor:pointer;position:relative;background:#fff}
+  .fsel.v{color:#262626}
+  .fsel.err{border-color:#ff4d4f}
+  .ferr{color:#ff4d4f;font-size:12px;margin-top:4px}
+  .help{width:440px;background:#fdf6c3;padding:16px 16px 24px;font-size:14px;line-height:1.95;align-self:stretch}
+  .help h5{margin:0 0 4px;font-size:14px;display:flex;gap:6px;align-items:center}
+  .help ul{margin:0;padding-left:40px}
+  /* detail */
+  .pagehead{display:flex;align-items:center;justify-content:space-between;padding:18px 16px 14px}
+  .back{font-size:15px;font-weight:600;display:flex;gap:8px;align-items:center;cursor:pointer;color:#262626}
+  .hcard{background:#fff;border:1px solid #e3e3e3;border-radius:6px;margin:0 16px;padding:16px 26px 12px;display:flex;flex-wrap:wrap;gap:12px 24px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .hcard .f{min-width:64px}
+  .hcard .f s{display:block;text-decoration:none;font-size:11px;color:#595959;margin-bottom:3px}
+  .hcard .f b{font-weight:500;font-size:13px;min-height:16px;display:block;white-space:nowrap}
+  .hcard .f.nw{width:72px}
+  .t td.wrap{white-space:normal;min-width:180px;max-width:300px;line-height:1.35;padding-top:6px;padding-bottom:6px}
+  .tabs{display:flex;gap:2px;margin:14px 16px 0;background:#fff;padding:0 8px;align-items:flex-end;height:46px;justify-content:flex-start}
+  .tabs div{padding:12px 14px 11px;cursor:pointer;border-bottom:2px solid transparent;color:#262626}
+  .tabs div.on{color:#1565d8;border-bottom-color:#1565d8;font-weight:500}
+  .tabs .gear{margin-left:auto;align-self:center;color:#1565d8}
+  .tabbody{background:#fff;margin:6px 16px 0;padding:12px;border:1px solid #eee;overflow:auto}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 20px;padding:8px 14px}
+  .grid4 s{display:block;text-decoration:none;font-size:11px;color:#595959;margin-bottom:5px}
+  .grid4 b{font-weight:500}
+  .t.sm td{height:36px;background:#fff}
+  .t.sm th{height:36px}
+  /* scan / debag */
+  .two{display:flex;gap:14px;margin:12px 16px 0}
+  .panel{background:#fff;border:1px solid #e8e8e8;border-radius:4px}
+  .scanbar{display:flex;gap:10px;align-items:center;padding:14px 14px 10px}
+  .sinput{flex:1;max-width:460px;height:36px;border:1px solid #d9d9d9;border-radius:2px;display:flex;align-items:center;gap:8px;padding:0 10px;background:#fff}
+  .sinput.err{border-color:#ff4d4f;box-shadow:0 0 0 2px rgba(255,77,79,.12)}
+  .sinput.ok{border-color:#1565d8;box-shadow:0 0 0 2px rgba(21,101,216,.12)}
+  .sinput input{border:0;outline:none;flex:1;font-size:13px;font-family:ui-monospace,Menlo,monospace}
+  .alert{margin:0 14px 10px;padding:8px 12px;border-radius:2px;display:flex;gap:8px;align-items:flex-start;font-size:13px}
+  .alert.e{background:#fff2f0;border:1px solid #ffccc7}
+  .alert.w{background:#fffbe6;border:1px solid #ffe58f}
+  .alert.s{background:#f6ffed;border:1px solid #b7eb8f}
+  .side{width:300px;flex:none;display:flex;flex-direction:column;gap:12px}
+  .stats{display:grid;grid-template-columns:1fr 1fr 1fr;padding:14px 8px}
+  .stats div{text-align:center;border-right:1px solid #f0f0f0}
+  .stats div:last-child{border:0}
+  .stats b{display:block;font-size:22px;font-weight:600;color:#0d1b3e}
+  .stats s{text-decoration:none;font-size:11px;color:#8c8c8c}
+  .ptitle{padding:10px 14px;border-bottom:1px solid #f0f0f0;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+  .bm{padding:4px 14px 10px}
+  .bm table{width:100%;border-collapse:collapse;font-size:12px}
+  .bm td{padding:6px 0;border-bottom:1px dashed #eee;vertical-align:top}
+  .bm td:first-child{white-space:nowrap;color:#595959;padding-right:10px}
+  .bm td:last-child{text-align:right;font-weight:500}
+  .tick{width:18px;height:18px;border-radius:50%;background:#52c41a;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+  .pend{width:18px;height:18px;border-radius:50%;border:1.5px dashed #bfbfbf;display:inline-block;vertical-align:middle}
+  .half{width:18px;height:18px;border-radius:50%;background:#faad14;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;vertical-align:middle}
+  .prog{height:6px;background:#f0f0f0;border-radius:3px;overflow:hidden;margin:0 14px 12px}
+  .prog i{display:block;height:100%;background:#52c41a;transition:width .3s}
+  .empty{padding:60px 0;text-align:center;color:#bfbfbf}
+  .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+  /* modal + toast */
+  .mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:80;display:flex;align-items:flex-start;justify-content:center;padding-top:90px}
+  .modal{background:#fff;border-radius:4px;width:900px;box-shadow:0 6px 24px rgba(0,0,0,.2)}
+  .modal .mh{padding:14px 20px;border-bottom:1px solid #f0f0f0;font-weight:600;font-size:15px;display:flex;justify-content:space-between}
+  .modal .mb{padding:0 0 16px}
+  #toast{position:fixed;top:66px;left:50%;transform:translateX(-50%);z-index:99;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+  .tst{background:#fff;padding:9px 16px;border-radius:4px;box-shadow:0 6px 16px rgba(0,0,0,.14);display:flex;gap:8px;align-items:center;animation:tin .2s ease-out}
+  @keyframes tin{from{opacity:0;transform:translateY(-8px)}to{opacity:1}}
+  @media (max-width:1360px){ .hcard{gap:12px 16px;padding:14px 18px 10px} .hcard .f b{font-size:12px} .tsel input{width:120px} .tsel .val span{max-width:120px} .help{width:380px} .side{width:270px} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<script src="../shared/data.js"></script>
+<script>
+(function(){
+'use strict';
+const D = window.DEMO;
+const H = D.hero;
+const HERO_BAG = D.bags.find(b => b.hero) || D.bags[0];
+const $app = document.getElementById('app');
+
+/* ---------------- icons ---------------- */
+const I = {
+  ham:'<svg width="18" height="14" viewBox="0 0 18 14"><path d="M0 1h18M0 7h18M0 13h18" stroke="#fff" stroke-width="1.6"/></svg>',
+  down:(c)=>`<svg width="10" height="10" viewBox="0 0 10 10"><path d="M1 3l4 4 4-4" fill="none" stroke="${c||'currentColor'}" stroke-width="1.3"/></svg>`,
+  search:'<svg width="15" height="15" viewBox="0 0 16 16"><circle cx="7" cy="7" r="5" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M11 11l4 4" stroke="#fff" stroke-width="1.6"/></svg>',
+  cal:'<svg width="14" height="14" viewBox="0 0 14 14"><rect x="1" y="2" width="12" height="11" rx="1" fill="none" stroke="#fff" stroke-width="1.2"/><path d="M1 5h12M4 0v3M10 0v3" stroke="#fff" stroke-width="1.2"/></svg>',
+  apps:'<svg width="18" height="18" viewBox="0 0 18 18" fill="#fff"><rect x="0" y="0" width="4.5" height="4.5"/><rect x="6.75" y="0" width="4.5" height="4.5"/><rect x="13.5" y="0" width="4.5" height="4.5"/><rect x="0" y="6.75" width="4.5" height="4.5"/><rect x="6.75" y="6.75" width="4.5" height="4.5"/><rect x="13.5" y="6.75" width="4.5" height="4.5"/><rect x="0" y="13.5" width="4.5" height="4.5"/><rect x="6.75" y="13.5" width="4.5" height="4.5"/><rect x="13.5" y="13.5" width="4.5" height="4.5"/></svg>',
+  help:'<svg width="17" height="17" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7.5" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M6.8 7a2.3 2.3 0 114 1.5c-.8.6-1.3 1-1.3 2" fill="none" stroke="#fff" stroke-width="1.4"/><circle cx="9.5" cy="13" r=".9" fill="#fff"/></svg>',
+  bell:'<svg width="16" height="17" viewBox="0 0 16 18"><path d="M8 1.5a5 5 0 00-5 5v4L1.5 13h13L13 10.5v-4a5 5 0 00-5-5zM6 15a2 2 0 004 0" fill="none" stroke="#fff" stroke-width="1.4"/></svg>',
+  filter:'<svg width="13" height="13" viewBox="0 0 14 14"><path d="M1 1.5h12L8.3 7.2V12l-2.6 1.2V7.2z" fill="none" stroke="#1565d8" stroke-width="1.2"/></svg>',
+  dl:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 1v9M4.5 6.5L8 10l3.5-3.5M1.5 11v3.5h13V11" fill="none" stroke="#1565d8" stroke-width="1.4"/></svg>',
+  ref:'<svg width="17" height="17" viewBox="0 0 16 16"><path d="M13.5 8A5.5 5.5 0 113 4.5" fill="none" stroke="#1565d8" stroke-width="1.3"/><path d="M2.5 1.5v3.5H6" fill="none" stroke="#1565d8" stroke-width="1.3"/></svg>',
+  gear:'<svg width="18" height="18" viewBox="0 0 24 24" fill="#1565d8"><path d="M19.4 13a7.5 7.5 0 000-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 00-1.7-1L15 3.3h-4l-.4 2.6a7.6 7.6 0 00-1.7 1l-2.5-1-2 3.5L6.5 11a7.5 7.5 0 000 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5A3.5 3.5 0 1113 8.5a3.5 3.5 0 010 7z"/></svg>',
+  kebab:'<svg width="4" height="14" viewBox="0 0 4 14" fill="#262626"><circle cx="2" cy="2" r="1.4"/><circle cx="2" cy="7" r="1.4"/><circle cx="2" cy="12" r="1.4"/></svg>',
+  info:'<svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="7" fill="#262626"/><path d="M7 6v4.5" stroke="#fff" stroke-width="1.6"/><circle cx="7" cy="3.8" r="1" fill="#fff"/></svg>',
+  back:'<svg width="16" height="14" viewBox="0 0 16 14"><path d="M15 7H2M7 1.5L1.5 7 7 12.5" fill="none" stroke="#262626" stroke-width="1.6"/></svg>',
+  barcode:'<svg width="20" height="16" viewBox="0 0 20 16" fill="#595959"><rect x="1" y="1" width="1.5" height="14"/><rect x="4" y="1" width="1" height="14"/><rect x="6.5" y="1" width="2" height="14"/><rect x="10" y="1" width="1" height="14"/><rect x="12.5" y="1" width="1.5" height="14"/><rect x="15.5" y="1" width="1" height="14"/><rect x="17.5" y="1" width="1.5" height="14"/></svg>',
+  chk:'<svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.5 5.2l2.3 2.3 4.7-5" fill="none" stroke="#fff" stroke-width="1.8"/></svg>',
+  okc:'<svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#52c41a"/><path d="M4.5 8.2l2.3 2.3 4.7-5" fill="none" stroke="#fff" stroke-width="1.8"/></svg>',
+  errc:'<svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#ff4d4f"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="#fff" stroke-width="1.7"/></svg>',
+  warnc:'<svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#faad14"/><path d="M8 4v5" stroke="#fff" stroke-width="1.8"/><circle cx="8" cy="11.8" r="1.1" fill="#fff"/></svg>',
+  infoc:'<svg width="15" height="15" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#1565d8"/><path d="M8 7v5" stroke="#fff" stroke-width="1.8"/><circle cx="8" cy="4.5" r="1.1" fill="#fff"/></svg>'
+};
+
+/* ---------------- data derived for this module ---------------- */
+const HUBNAME = { AS: D.hubs.AS.name, EU: D.hubs.EU.name };
+const HUBCODE = { AS: D.hubs.AS.code, EU: D.hubs.EU.code };
+const BSK_PINS = ['34349','34357','34340','34337','34342','34345','34335','34330','34347','34353','34357','34340','34349'];
+const SISLI_PINS = ['34381','34384','34387','34394','34371','34360'];
+const EMP = { AS: 'IST_AS_OPS_MERTAS', EU: 'IST_EU_OPS_LKOC' };
+
+/* Hero bag: hero + 13 Beşiktaş-bound parcels. Bag-local weights are scaled so the bag sums to DEMO.bags kg. */
+function buildHeroCNs(){
+  const pool = D.parcels.filter(p => p.branch === 'BSK' && p.pieces === 1 && p.cn !== H.cn)
+    .slice().sort((a,b) => a.weightKg - b.weightKg).slice(0, HERO_BAG.cns - 1)
+    .sort((a,b) => a.cn < b.cn ? -1 : 1);
+  const target = Math.round((HERO_BAG.kg - H.weightKg) * 10);
+  const raw = pool.reduce((s,p) => s + p.weightKg, 0);
+  let w = pool.map(p => Math.max(3, Math.round(p.weightKg * target / raw)));
+  let diff = target - w.reduce((a,b) => a + b, 0);
+  w[w.indexOf(Math.max(...w))] += diff;
+  const rows = pool.map((p,i) => ({ cn: p.cn, pieces: 1, pieceIds: [p.cn], kg: w[i] / 10, service: p.service, pin: BSK_PINS[i % BSK_PINS.length],
+    declared: 250 + ((parseInt(p.cn.slice(5), 10) * 397) % 3200), consignee: p.consignee, hero: false }));
+  const hero = { cn: H.cn, pieces: H.pieces, pieceIds: H.pieceIds.slice(), kg: H.weightKg, service: H.service, pin: '34353', declared: H.declaredValueTRY, consignee: D.people.consignee.name, hero: true };
+  rows.splice(11, 0, hero); /* hero is the 12th CN scanned → 19:40, matches heroTimeline "Added to Bag" */
+  rows.forEach((r,i) => { r.time = '19:' + String(31 + Math.floor(i * 9 / 11)).padStart(2,'0'); });
+  return rows;
+}
+const HERO_CNS = buildHeroCNs();
+const WRONG = (function(){ const p = D.parcels.find(x => x.branch === 'KDK' && x.type === 'Delivery' && x.status === 'In Transit') || D.parcels[8]; return { cn: p.cn, dest: 'KADIKOY' }; })();
+/* scan tokens for the scan step: CN-level, hero per piece, one wrong-destination CN after the 6th CN */
+const SCAN_TOKENS = (function(){
+  const t = [];
+  HERO_CNS.forEach((r,i) => {
+    if (i === 6) t.push({ bad: true, code: WRONG.cn });
+    r.pieceIds.forEach(pid => t.push({ cn: r.cn, code: r.pieces > 1 ? pid : r.cn }));
+  });
+  return t;
+})();
+const DEBAG_TOKENS = (function(){ const t = []; HERO_CNS.forEach(r => r.pieceIds.forEach(pid => t.push({ cn: r.cn, code: r.pieces > 1 ? pid : r.cn }))); return t; })();
+const TOTAL_PIECES = HERO_CNS.reduce((s,r) => s + r.pieces, 0);
+
+/* stage of GLSBAG045: 0 not created · 1 Created · 2 Sealed · 3 Loaded · 4 In Transit · 5 Reached · 6 Unloaded · 7 De-bagged */
+const STAGE_NAME = ['—','Created','Sealed','Loaded','In Transit','Reached','Unloaded','De-bagged'];
+const STAGE_TIME = ['', '19:30', '19:50', '21:46', '22:00', '03:52', '04:08', '04:16'];
+function stageFromUpto(u){ if (u == null || isNaN(u)) return 0; if (u >= 12) return 7; if (u >= 11) return 6; if (u >= 10) return 5; if (u >= 9) return 4; if (u >= 8) return 3; if (u >= 7) return 2; return 0; }
+
+const S = {
+  stage: 0, hub: 'AS',
+  form: { pickup: 'hub', delivery: 'hub', dest: '', type: '', err: {} },
+  scanPtr: 0, scanned: {}, scanOrder: [], scanMsg: null, lastCn: null,
+  db: { bag: false, ptr: 0, scanned: {}, done: false, msg: null, warn: false, lastCn: null },
+  sel: {}, tab: 'details', bagId: HERO_BAG.id, upto: null
+};
+
+/* ---------------- helpers ---------------- */
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* times before noon belong to the Europe-hub night/morning of 13 Jan; evening times to 12 Jan */
+const isNextDay = t => parseInt(String(t), 10) < 12;
+const fmtList = t => (isNextDay(t) ? '13' : '12') + ' Jan, 2027, ' + t;
+const fmtDet = t => (isNextDay(t) ? '13' : '12') + '/01/2027, ' + t;
+const kg1 = n => (Math.round(n * 10) / 10).toFixed(1);
+const money = n => '₺' + n.toLocaleString('en-US');
+function emit(name){ try { if (window.parent) window.parent.postMessage({ gls: 'event', name: name }, '*'); } catch(e){} }
+function toast(msg, kind){
+  const box = document.getElementById('toast');
+  const el = document.createElement('div'); el.className = 'tst';
+  el.innerHTML = (kind === 'err' ? I.errc : kind === 'warn' ? I.warnc : kind === 'info' ? I.infoc : I.okc) + '<span>' + msg + '</span>';
+  box.appendChild(el); setTimeout(() => el.remove(), 3200);
+}
+function parseHash(){
+  const h = location.hash.replace(/^#/, ''); const o = {};
+  h.split('&').forEach(kv => { if (!kv) return; const i = kv.indexOf('='); o[decodeURIComponent(i < 0 ? kv : kv.slice(0,i))] = i < 0 ? '' : decodeURIComponent(kv.slice(i+1)); });
+  return o;
+}
+function go(s, extra){ location.hash = 's=' + s + (extra || ''); }
+function heroStage(){ return Math.max(S.stage, stageFromUpto(S.upto)); }
+
+/* scanned CN list currently in the hero bag */
+function heroCNsInBag(){
+  const st = heroStage();
+  if (st <= 1) return HERO_CNS.filter(r => S.scanned[r.cn]);
+  const partial = S.scanOrder.length && S.scanOrder.length < HERO_CNS.length && S.stage >= 2 && S.sealedPartial;
+  return partial ? HERO_CNS.filter(r => S.scanned[r.cn]) : HERO_CNS;
+}
+function heroBagRow(){
+  const st = heroStage(); const cns = heroCNsInBag();
+  const kg = st <= 1 ? cns.reduce((s,r) => s + r.kg, 0) : (cns.length === HERO_CNS.length ? HERO_BAG.kg : cns.reduce((s,r) => s + r.kg, 0));
+  return { id: HERO_BAG.id, status: STAGE_NAME[st], cns: cns.length, kg: kg, created: STAGE_TIME[1], updated: STAGE_TIME[st] || STAGE_TIME[1],
+    tag: HERO_BAG.tag, trip: st >= 3 ? H.mmTrip : '', type: HERO_BAG.type, origin: HERO_BAG.origin, destination: HERO_BAG.destination, hero: true };
+}
+function otherBag(id){
+  const b = D.bags.find(x => x.id === id);
+  const times = { GLSBAG043: ['18:52','19:24','21:12'], GLSBAG044: ['19:18','19:46'], GLSBAG046: ['19:52','19:52'] }[id] || ['19:00','19:00'];
+  return { id: b.id, status: b.status, cns: b.cns, kg: b.kg, created: times[0], sealed: times[1], loaded: times[2], updated: times[2] || times[1], tag: b.tag, trip: b.trip, type: b.type, origin: b.origin, destination: b.destination, cnDestination: b.cnDestination };
+}
+function bagsForHub(){
+  const st = heroStage(); const rows = [];
+  if (S.hub === 'AS') {
+    if (st >= 2 && D.bags.find(b => b.id === 'GLSBAG046')) rows.push(otherBag('GLSBAG046'));
+    if (st >= 1) rows.push(heroBagRow());
+    D.bags.filter(b => !b.hero && b.id !== 'GLSBAG046').sort((a,b) => a.id < b.id ? 1 : -1).forEach(b => rows.push(otherBag(b.id)));
+  } else {
+    if (st >= 4) rows.push(heroBagRow());
+    const b44 = otherBag('GLSBAG044'); if (st >= 4) { b44.status = st >= 7 ? 'De-bagged' : STAGE_NAME[Math.min(st, 6)]; b44.updated = st >= 7 ? '04:21' : STAGE_TIME[Math.min(st,6)]; rows.push(b44); }
+    const b43 = otherBag('GLSBAG043'); b43.status = 'De-bagged'; b43.updated = '03:41'; rows.push(b43);
+  }
+  return rows;
+}
+
+/* ---------------- top bar ---------------- */
+function topbar(title, mode){
+  /* mode: 'full' (list), 'hub' (hub selector only), 'none' */
+  let mid = '';
+  if (mode === 'full') {
+    mid = `<div class="tsel"><div class="lab">Vehicle No. ${I.down('#fff')}</div><input placeholder="Search Vehicle No."><div class="ic">${I.search}</div></div>
+      ${hubSel()}
+      <div class="tsel"><div class="lab">Last Updated ${I.down('#fff')}</div><div class="date">${S.hub === 'EU' ? '13/01/2027' : '12/01/2027'}</div><div class="date" style="opacity:.8">&rarr;</div><div class="date">${S.hub === 'EU' ? '13/01/2027' : '12/01/2027'}</div><div class="ic" style="border:0">${I.cal}</div></div>`;
+  } else if (mode === 'hub') mid = hubSel();
+  return `<div class="top"><div class="ham">${I.ham}</div><span class="gls">GLS</span><div class="title">${title}</div><div class="sp"></div>${mid}
+    <div class="ticons">${mode === 'full' ? I.apps : ''}${I.help}<div class="bell">${I.bell}<b>3</b></div><div class="ava">${S.hub === 'EU' ? 'L' : 'M'}</div></div></div>`;
+}
+function hubSel(){
+  return `<div class="tsel" style="position:relative"><div class="lab" style="cursor:default">Hub</div><div class="val" data-act="hubmenu"><span>${esc(HUBNAME[S.hub])}</span>${I.down('#fff')}</div>
+    <div class="dd" id="hubdd" style="display:none;top:36px;left:40px;min-width:230px">
+      <div data-hub="AS" class="${S.hub==='AS'?'on':''}">${esc(HUBNAME.AS)}</div><div data-hub="EU" class="${S.hub==='EU'?'on':''}">${esc(HUBNAME.EU)}</div>
+    </div></div>`;
+}
+
+/* ---------------- LIST ---------------- */
+function viewList(){
+  const rows = bagsForHub();
+  const tr = rows.map(b => `<tr class="${b.hero ? 'hero' : ''}">
+      <td class="cb"><span class="${S.sel[b.id] ? 'on' : ''}" data-sel="${b.id}"></span></td>
+      <td><a data-open="${b.id}">${b.id}</a></td>
+      <td>${esc(b.status)}</td>
+      <td>${b.cns}</td>
+      <td>${b.kg ? kg1(b.kg) : ''}</td>
+      <td>${fmtList(b.created)}</td>
+      <td>${fmtList(b.updated)}</td>
+      <td><span class="chip ${b.tag === 'Console' ? 'con' : 'pos'}">${b.tag}</span></td>
+      <td>${b.trip ? `<a>${b.trip}</a>` : ''}</td>
+      <td class="sticky" style="position:sticky;right:0"><div class="kebab" data-kebab="${b.id}">${I.kebab}</div></td></tr>`).join('');
+  return topbar('Bags', 'full') + `
+  <div class="fbar">
+    <div class="isel"><div class="s">Bag No. ${I.down('#8c8c8c')}</div><input placeholder="Search" id="bagq"></div>
+    <div class="lnk">${I.filter} More Filters</div>
+    <div class="red" data-act="reset">Reset All</div>
+    <div style="flex:1"></div>
+    <div style="position:relative"><button class="btn o" data-act="actmenu">Action</button>
+      <div class="dd" id="actdd" style="display:none;top:36px;right:0;min-width:210px">
+        ${['Create Bag','De-Bag','Inscan At Hub','Outscan at hub','Delete','Assign Third Party Carrier','Handover to Carrier','Print Manifest'].map(a => `<div data-action="${a}">${a}</div>`).join('')}
+      </div></div>
+    <div class="pg"><span>|&lsaquo;</span><span>&lsaquo;</span><b>1</b><span>&rsaquo;</span></div>
+    <div class="sel">50/page ${I.down('#8c8c8c')}</div>
+    <button class="btn ic">${I.dl}</button><button class="btn ic" data-act="refresh">${I.ref}</button><div>${I.gear}</div>
+  </div>
+  <div class="tw" style="height:calc(100vh - 112px)"><table class="t">
+    <thead><tr><th class="cb"><span style="display:inline-block;width:14px;height:14px;border:1px solid #d9d9d9;border-radius:2px;background:#fff"></span></th>
+      <th>Bag #</th><th>Status</th><th># of CNs</th><th>Weight(kg)</th><th>Creation Time</th><th>Last Updation Time</th><th>Bag Tag</th><th>Trip #</th><th class="sticky" style="width:90px">Actions</th></tr></thead>
+    <tbody>${tr || '<tr><td colspan="10" class="empty" style="background:#fff">No Data</td></tr>'}</tbody></table></div>
+  <div class="dd" id="rowdd" style="display:none;min-width:120px"><div data-row="print">Print</div><div data-row="edit">Edit</div></div>`;
+}
+
+/* ---------------- CREATE ---------------- */
+const DEST_HUBS = ['IST_EU_HUB'];
+const BAG_TYPES = ['Express Service Bag', 'Premium Service Bag'];
+function viewCreate(){
+  const f = S.form;
+  const radio = (grp, val, label) => `<div class="radio" data-radio="${grp}:${val}"><i class="${f[grp] === val ? 'on' : ''}"></i><span>${label}</span></div>`;
+  return topbar('Create Bag', 'hub') + `
+  <div style="padding:16px 16px 0"><div class="cwrap" style="padding:0;background:transparent;gap:16px">
+    <div class="cform" style="background:#fff;padding:22px 16px 30px">
+      <h4>Please fill in the details to create bag</h4>
+      <div class="frow"><div class="fl" style="padding-top:20px">Pickup Address</div><div>${radio('pickup','hub','Current Hub')}${radio('pickup','addr','Specify Address')}
+        ${f.pickup === 'addr' ? `<div class="fsel v" style="width:340px;margin-top:-8px">${esc(D.branches.KDK.address)}</div>` : ''}</div></div>
+      <div class="frow" style="margin-top:34px"><div class="fl" style="padding-top:20px">Delivery Address</div><div>
+        <div style="display:flex;align-items:center;gap:16px">${radio('delivery','hub','Destination Hub')}
+          <div style="position:relative;margin-bottom:20px"><div class="fsel ${f.dest ? 'v' : ''} ${f.err.dest ? 'err' : ''}" data-act="destmenu">${f.dest || 'Select Destination Hub'} ${I.down('#bfbfbf')}</div>
+            ${f.err.dest ? '<div class="ferr" style="position:absolute">Please select destination hub</div>' : ''}
+            <div class="dd" id="destdd" style="display:none;top:34px;left:0;width:200px;min-width:200px">${DEST_HUBS.map(h => `<div data-dest="${h}" class="${f.dest===h?'on':''}">${h}</div>`).join('')}</div></div></div>
+        ${radio('delivery','addr','Specify Address')}</div></div>
+      <div class="frow"><div class="fl">Bag Type</div><div style="position:relative">
+        <div class="fsel ${f.type ? 'v' : ''} ${f.err.type ? 'err' : ''}" data-act="typemenu">${f.type || 'Select Bag Type'} ${I.down('#bfbfbf')}</div>
+        ${f.err.type ? '<div class="ferr">Please select bag type</div>' : ''}
+        <div class="dd" id="typedd" style="display:none;top:34px;left:0;width:200px;min-width:200px">${BAG_TYPES.map(h => `<div data-type="${h}" class="${f.type===h?'on':''}">${h}</div>`).join('')}</div></div></div>
+      <div style="padding-left:228px"><button class="btn p" style="width:95px;justify-content:center" data-act="next">Next</button></div>
+    </div>
+    <div class="help">
+      <h5>${I.info} Help is here</h5>
+      <ul>
+        <li>Before creating a Bag, make sure to Upload Bag Master <a data-act="bm">Click Here</a> to upload bag Master</li>
+        <li><a data-act="bm">View Bag Master</a> in setup</li>
+        <li>If no series is available, make sure to add series<a data-act="vs" style="font-size:13px">Click Here</a> go to Virtual Series Tab, Add New</li>
+      </ul>
+    </div>
+  </div></div>`;
+}
+
+/* bagging master / virtual series modal (Setup → Network → Bagging) */
+function bagMasterModal(tab){
+  const rows = [['IST_AS_HUB','IST_EU_HUB','BESIKTAS'],['IST_AS_HUB','IST_EU_HUB','SISLI'],['IST_AS_HUB','IST_EU_HUB','IST_EU_HUB'],['IST_EU_HUB','IST_AS_HUB','KADIKOY'],['IST_EU_HUB','IST_AS_HUB','UMRANIYE'],['IST_EU_HUB','IST_AS_HUB','ATASEHIR']];
+  const next = heroStage() >= 2 ? 'GLSBAG047' : heroStage() >= 1 ? 'GLSBAG046' : 'GLSBAG045';
+  const body = tab === 'vs'
+    ? `<table class="t sm"><thead><tr><th>S.N.</th><th>Start</th><th>End</th><th>Count</th><th>Next In Series</th><th>Date of Issue</th></tr></thead>
+       <tbody><tr><td>1.</td><td>GLSBAG001</td><td>GLSBAG999</td><td>999</td><td><b>${next}</b></td><td>02-12-2026 14:39:02</td></tr></tbody></table>`
+    : `<table class="t sm"><thead><tr><th>S.N.</th><th>Origin Hub</th><th>Bag Destination Hub</th><th>Consignment Destination Hub</th><th>Active</th><th>Last Updated At</th></tr></thead>
+       <tbody>${rows.map((r,i) => `<tr><td>${i+1}.</td><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>TRUE</td><td>05-01-2027 11:18:51</td></tr>`).join('')}</tbody></table>`;
+  return `<div class="mask" data-act="closemodal"><div class="modal" data-stop="1"><div class="mh"><span>Setup · Network · Bagging</span><a data-act="closemodal" style="color:#8c8c8c">&#10005;</a></div>
+    <div class="tabs" style="margin:0 0 8px;border-bottom:1px solid #f0f0f0"><div class="${tab !== 'vs' ? 'on' : ''}" data-act="bm">Bagging Master</div><div class="${tab === 'vs' ? 'on' : ''}" data-act="vs">Virtual Series</div></div>
+    <div class="mb" style="padding:0 16px 16px">${body}</div></div></div>`;
+}
+
+/* ---------------- SCAN ---------------- */
+function viewScan(){
+  const rows = S.scanOrder.map(cn => HERO_CNS.find(r => r.cn === cn)).reverse();
+  const nCN = rows.length, nPc = rows.reduce((s,r) => s + S.scanned[r.cn], 0);
+  const kg = rows.reduce((s,r) => s + r.kg, 0);
+  const m = S.scanMsg;
+  const tr = rows.map((r,i) => {
+    const got = S.scanned[r.cn], full = got >= r.pieces;
+    return `<tr class="${r.hero ? 'hero' : ''} ${r.cn === S.lastCn ? 'flash' : ''}"><td>${nCN - i}.</td><td><a>${r.cn}</a></td>
+      <td>${full ? `<span class="tick">${I.chk}</span>` : `<span class="half">${got}</span>`} <span style="margin-left:6px">${got}/${r.pieces}</span></td>
+      <td>${kg1(r.kg)}</td><td>${r.service}</td><td>BESIKTAS</td><td>${r.pin}</td><td><span class="st g">Compliant</span></td><td>${fmtDet(r.time)}</td></tr>`;
+  }).join('');
+  const canSeal = nCN > 0;
+  return topbar('Create Bag', 'hub') + `
+  <div class="pagehead"><div class="back" data-act="tolist">${I.back} Back To Summary</div>
+    <div style="display:flex;gap:10px"><button class="btn" data-act="tolist">Save &amp; Exit</button><button class="btn p" data-act="seal" ${canSeal ? '' : 'disabled'}>Seal Bag</button></div></div>
+  <div class="hcard">
+    ${hf('Reference Number', HERO_BAG.id)}${hf('Status','Created')}${hf('Origin', HERO_BAG.origin)}${hf('Destination', HERO_BAG.destination)}
+    ${hf('Current Hub', HERO_BAG.origin)}${hf('Bag Type', HERO_BAG.type)}<div class="f"><s>Bag Tag</s><span class="chip pos" style="padding:0 8px">${HERO_BAG.tag}</span></div>
+    ${hf('Created at', fmtDet(STAGE_TIME[1]))}${hf('Virtual Series','GLSBAG001 – GLSBAG999')}
+  </div>
+  <div class="two">
+    <div class="panel" style="flex:1;min-width:0;display:flex;flex-direction:column;height:calc(100vh - 262px)">
+      <div class="scanbar">
+        <div class="sinput ${m && m.kind === 'e' ? 'err' : m && m.kind === 's' ? 'ok' : ''}">${I.barcode}<input id="scanin" placeholder="Scan / Enter CN or Piece No." autocomplete="off"></div>
+        <button class="btn p" data-act="scannext" ${S.scanPtr >= SCAN_TOKENS.length ? 'disabled' : ''}>Scan Next</button>
+        <div style="flex:1"></div>
+        <span style="color:#8c8c8c">Scanned</span><b style="font-size:15px">${nCN} CNs</b><span style="color:#d9d9d9">|</span><b style="font-size:15px">${kg1(kg)} kg</b>
+      </div>
+      ${m ? `<div class="alert ${m.kind}">${m.kind === 'e' ? I.errc : m.kind === 'w' ? I.warnc : I.okc}<div>${m.html}</div></div>` : ''}
+      <div style="overflow:auto;flex:1;border-top:1px solid #f0f0f0">
+      <table class="t sm"><thead><tr><th style="width:56px">S.No.</th><th>Reference Number</th><th>Pieces</th><th>Weight (Kg)</th><th>Service Type</th><th>CN Dstn. Hub</th><th>Dstn. Pincode</th><th>Bagging Master</th><th>Scanned At</th></tr></thead>
+      <tbody>${tr || `<tr><td colspan="9" class="empty" style="background:#fff">No consignments scanned</td></tr>`}</tbody></table></div>
+    </div>
+    <div class="side">
+      <div class="panel"><div class="stats"><div><b>${nCN}</b><s>CNs</s></div><div><b>${nPc}</b><s>Pieces</s></div><div><b>${kg1(kg)}</b><s>Weight (kg)</s></div></div></div>
+      <div class="panel"><div class="ptitle">Bagging Master <a data-act="bm" style="font-weight:400;font-size:12px">View</a></div>
+        <div class="bm"><table>
+          <tr><td>Origin Hub</td><td>IST_AS_HUB</td></tr><tr><td>Bag Destination Hub</td><td>IST_EU_HUB</td></tr>
+          <tr><td>CN Destination Hub</td><td>BESIKTAS<br>SISLI<br>IST_EU_HUB</td></tr><tr><td>Active</td><td>TRUE</td></tr></table></div></div>
+      <div class="panel"><div class="ptitle">Last Scan</div><div style="padding:12px 14px" class="mono">${S.lastCode ? esc(S.lastCode) : '<span style="color:#bfbfbf">—</span>'}</div></div>
+    </div>
+  </div>`;
+}
+const hf = (l, v) => `<div class="f"><s>${l}</s><b>${v == null || v === '' ? '' : esc(v)}</b></div>`;
+
+function doScan(code){
+  code = String(code || '').trim().toUpperCase();
+  if (!code) return;
+  S.lastCode = code;
+  if (code === WRONG.cn) {
+    S.scanMsg = { kind: 'e', html: `<b>${WRONG.cn}</b> not added. CN destination <b>KADIKOY</b> is not mapped to bag destination <b>IST_EU_HUB</b> in Bagging Master (IST_AS_HUB → IST_EU_HUB → BESIKTAS / SISLI / IST_EU_HUB).` };
+    S.lastCn = null; renderKeepFocus(); return;
+  }
+  const row = HERO_CNS.find(r => r.cn === code || r.pieceIds.indexOf(code) >= 0);
+  if (!row) { S.scanMsg = { kind: 'e', html: `<b>${esc(code)}</b>: Consignment not found or not inscanned at IST_AS_HUB.` }; renderKeepFocus(); return; }
+  const isPiece = row.pieces > 1 && code !== row.cn;
+  const got = S.scanned[row.cn] || 0;
+  if (got >= row.pieces) { S.scanMsg = { kind: 'w', html: `<b>${esc(code)}</b> is already in bag ${HERO_BAG.id}.` }; renderKeepFocus(); return; }
+  if (row.pieces > 1 && !isPiece) { S.scanMsg = { kind: 'w', html: `<b>${row.cn}</b> has ${row.pieces} pieces. Scan each piece (${row.pieceIds.join(', ')}).` }; renderKeepFocus(); return; }
+  S.scanned[row.cn] = got + 1;
+  if (S.scanOrder.indexOf(row.cn) < 0) S.scanOrder.push(row.cn);
+  S.lastCn = row.cn;
+  const now = S.scanned[row.cn];
+  S.scanMsg = row.pieces > 1
+    ? { kind: now < row.pieces ? 'w' : 's', html: now < row.pieces ? `Piece <b>${esc(code)}</b> added. ${row.pieces - now} more piece of <b>${row.cn}</b> to scan.` : `<b>${row.cn}</b>: all ${row.pieces} pieces added to ${HERO_BAG.id}.` }
+    : { kind: 's', html: `<b>${row.cn}</b> added to ${HERO_BAG.id}.` };
+  /* keep the auto-scan pointer in step with manual scans */
+  while (S.scanPtr < SCAN_TOKENS.length && isTokenDone(SCAN_TOKENS[S.scanPtr])) S.scanPtr++;
+  renderKeepFocus();
+}
+function isTokenDone(t){ if (t.bad) return !!t.done; const r = HERO_CNS.find(x => x.cn === t.cn); const got = S.scanned[t.cn] || 0; return r.pieces > 1 ? got > r.pieceIds.indexOf(t.code) : got >= 1; }
+function scanNext(){
+  while (S.scanPtr < SCAN_TOKENS.length && isTokenDone(SCAN_TOKENS[S.scanPtr])) S.scanPtr++;
+  const t = SCAN_TOKENS[S.scanPtr]; if (!t) return;
+  if (t.bad) t.done = true;
+  S.scanPtr++;
+  const inp = document.getElementById('scanin'); if (inp) inp.value = t.code;
+  setTimeout(() => doScan(t.code), 160);
+}
+
+/* ---------------- DETAIL ---------------- */
+function detailModel(id){
+  if (id === HERO_BAG.id) {
+    const st = Math.max(heroStage(), 2), b = heroBagRow();
+    const cur = st >= 5 ? 'IST_EU_HUB' : 'IST_AS_HUB';
+    const cns = heroCNsInBag().map(r => ({ ...r, curHub: cur, status: st >= 7 ? 'Reached at Hub' : st >= 3 && st <= 4 ? (st === 3 ? 'Loaded' : 'In Transit') : 'Bagged',
+      updated: st >= 7 ? '04:1' + Math.min(6, 1 + HERO_CNS.indexOf(r) % 6) : st >= 3 ? STAGE_TIME[Math.min(st, 6)] : r.time }));
+    const tr = [];
+    tr.push({ t: STAGE_TIME[1], s: 'Created', loc: 'IST_AS_HUB', emp: EMP.AS, ev: 'Bag Initiated', notes: 'Virtual series GLSBAG001–GLSBAG999' });
+    tr.push({ t: STAGE_TIME[2], s: 'Sealed', loc: 'IST_AS_HUB', emp: EMP.AS, ev: 'Bag Created at IST_AS_HUB', notes: b.cns + ' CNs · ' + kg1(b.kg) + ' kg' });
+    if (st >= 3) tr.push({ t: STAGE_TIME[3], s: 'Loaded', loc: 'IST_AS_HUB', emp: EMP.AS, ev: 'Bag Loaded to Trip ' + H.mmTrip, notes: 'Vehicle ' + H.mmVehicle + ' · IST_AS_HUB_DOCK_2' });
+    if (st >= 4) tr.push({ t: STAGE_TIME[4], s: 'In Transit', loc: 'IST_AS_HUB', emp: EMP.AS, ev: 'Trip Departed', notes: 'Seal ' + H.seal });
+    if (st >= 5) tr.push({ t: STAGE_TIME[5], s: 'Reached', loc: 'IST_EU_HUB', emp: EMP.EU, ev: 'Bag Reached at IST_EU_HUB', notes: 'Seal verified' });
+    if (st >= 6) tr.push({ t: STAGE_TIME[6], s: 'Unloaded', loc: 'IST_EU_HUB', emp: EMP.EU, ev: 'Bag Unloaded', notes: 'IST_EU_HUB_DOCK_1' });
+    if (st >= 7) tr.push({ t: STAGE_TIME[7], s: 'De-bagged', loc: 'IST_EU_HUB', emp: EMP.EU, ev: 'Bag De-bagged at IST_EU_HUB', notes: b.cns + '/' + b.cns + ' CNs scanned' });
+    return { b: { ...b, status: STAGE_NAME[st], updated: STAGE_TIME[st], trip: st >= 3 ? H.mmTrip : '' }, cur, cns, tr: tr.reverse(), value: cns.reduce((s,r) => s + r.declared, 0) };
+  }
+  const b = otherBag(id);
+  const used = new Set(HERO_CNS.map(r => r.cn));
+  const pool = D.parcels.filter(p => !used.has(p.cn) && p.cn !== WRONG.cn);
+  const start = { GLSBAG043: 0, GLSBAG044: 11 }[id] || 0;
+  const pick = pool.slice(start, start + b.cns);
+  const raw = pick.reduce((s,p) => s + p.weightKg, 0) || 1;
+  const pins = b.cnDestination === 'SISLI' ? SISLI_PINS : BSK_PINS;
+  const cns = pick.map((p,i) => ({ cn: p.cn, kg: Math.round(p.weightKg * b.kg / raw * 10) / 10, service: p.service, pin: pins[i % pins.length], declared: 250 + ((parseInt(p.cn.slice(5),10) * 397) % 3200),
+    curHub: b.status === 'Loaded' ? 'IST_AS_HUB' : 'IST_AS_HUB', status: b.status === 'Loaded' ? 'Loaded' : 'Bagged', updated: b.updated }));
+  const tr = [{ t: b.created, s: 'Created', loc: b.origin, emp: EMP.AS, ev: 'Bag Initiated', notes: '' }];
+  if (b.status !== 'Created') tr.push({ t: b.sealed, s: 'Sealed', loc: b.origin, emp: EMP.AS, ev: 'Bag Created at ' + b.origin, notes: b.cns + ' CNs' });
+  if (b.status === 'Loaded') tr.push({ t: b.loaded, s: 'Loaded', loc: b.origin, emp: EMP.AS, ev: 'Bag Loaded to Trip ' + b.trip, notes: '' });
+  return { b, cur: b.origin, cns, tr: tr.reverse(), value: cns.reduce((s,r) => s + r.declared, 0) };
+}
+function viewDetail(){
+  const id = S.bagId, m = detailModel(id), b = m.b;
+  let body = '';
+  if (S.tab === 'cns') {
+    body = `<table class="t sm"><thead><tr><th>S.No.</th><th>Reference Number</th><th>EWB Number</th><th>Eway Bill Expiry</th><th>Declared Value</th><th>Weight (Kg)</th><th>Service Type</th><th>Current Hub</th><th>Destination Pincode</th><th>Status</th><th>Last Updated</th></tr></thead>
+      <tbody>${m.cns.map((r,i) => `<tr class="${r.hero ? 'hero' : ''}"><td>${i+1}.</td><td><a>${r.cn}</a></td><td></td><td></td><td>${r.declared}</td><td>${kg1(r.kg)}</td><td>${r.service}</td><td>${r.curHub}</td><td>${r.pin}</td><td>${r.status}</td><td>${fmtDet(r.updated)}</td></tr>`).join('') || '<tr><td colspan="11" class="empty" style="background:#fff">No Data</td></tr>'}</tbody></table>`;
+  } else if (S.tab === 'tracking') {
+    body = `<table class="t sm"><thead><tr><th>Time</th><th>Status</th><th>Location</th><th>Employee Code</th><th>Event</th><th>Notes</th><th>Carrier Status</th><th>Carrier Failure Reason</th><th>Shipsy Failure Reason</th></tr></thead>
+      <tbody>${m.tr.map(r => `<tr><td>${fmtDet(r.t)}</td><td>${r.s}</td><td>${r.loc}</td><td>${r.emp}</td><td class="wrap">${esc(r.ev)}</td><td class="wrap">${esc(r.notes)}</td><td></td><td></td><td></td></tr>`).join('')}</tbody></table>`;
+  } else {
+    const NA = 'Not Available';
+    const pcs = id === HERO_BAG.id ? m.cns.reduce((s,r) => s + (r.pieces || 1), 0) : b.cns;
+    const f = [['Bag Tag', `<span class="chip ${b.tag === 'Console' ? 'con' : 'pos'}">${b.tag}</span>`, 1],
+      ['Actual Gross Weight (in Kgs)', b.kg ? kg1(b.kg + 0.6) : NA], ['Length (cm)', '70'], ['Breadth (cm)', '50'],
+      ['Height (cm)', '45'], ['Total Weight (kg)', b.kg ? kg1(b.kg) : NA], ['Total Volume (m3)', '0.158'], ['No. of Packages', pcs || NA],
+      ['Mode of shipment', 'Surface'], ['Package type', 'Bag'], ['Shipping Reference', NA], ['Commodity', NA],
+      ['Goods Description', NA], ['Actual Dimensions (in cm)', '70 x 50 x 45'], ['Creation Source', 'Ops Dashboard'], ['Origin Address', D.hubs.AS.name],
+      ['Destination Address', D.hubs.EU.name]];
+    body = `<div class="grid4">${f.map(x => `<div><s>${x[0]}</s>${x[2] ? x[1] : `<b>${esc(x[1])}</b>`}</div>`).join('')}</div>`;
+  }
+  return topbar('Bag Detail', 'none') + `
+  <div class="pagehead"><div class="back" data-act="tolist">${I.back} Back To Summary</div>
+    <div style="display:flex;gap:12px;align-items:center"><button class="btn p" data-act="3pl">Assign Third Party Carrier</button><button class="btn p" data-act="handover">Handover to Carrier</button>
+    <button class="btn ic" style="width:32px" data-act="refresh">${I.ref}</button></div></div>
+  <div class="hcard">
+    ${hf('Reference Number', b.id)}${hf('Trip#', b.trip || 'Not Available')}${hf('Status', b.status)}${hf('Bag Value', money(m.value))}
+    ${hf('Created at', fmtDet(b.created))}${hf('Last Updated', fmtDet(b.updated))}${hf('No. Of CN', b.cns)}${hf('Origin', b.origin)}${hf('Destination', b.destination)}
+    ${hf('Current Hub', m.cur)}<div class="f nw"><s>Carrier Account</s><b></b></div><div class="f nw"><s>Carrier Manifest No.</s><b></b></div>
+    <div style="flex-basis:100%;height:0"></div>${hf('Weight (Kg)', b.kg ? kg1(b.kg) : '')}${hf('Bag Type', b.type)}
+  </div>
+  <div class="tabs"><div class="${S.tab === 'details' ? 'on' : ''}" data-tab="details">Bag Details</div><div class="${S.tab === 'cns' ? 'on' : ''}" data-tab="cns">Consignment List</div><div class="${S.tab === 'tracking' ? 'on' : ''}" data-tab="tracking">Tracking</div><div class="gear">${I.gear}</div></div>
+  <div class="tabbody" style="height:calc(100vh - 336px)">${body}</div>`;
+}
+
+/* ---------------- DE-BAG (Europe hub) ---------------- */
+function viewDebag(){
+  const d = S.db;
+  const nCN = HERO_CNS.filter(r => (d.scanned[r.cn] || 0) >= r.pieces).length;
+  const nPc = HERO_CNS.reduce((s,r) => s + (d.scanned[r.cn] || 0), 0);
+  const st = d.done ? 'De-bagged' : 'Unloaded';
+  let main;
+  if (!d.bag) {
+    main = `<div class="panel" style="margin:0 16px">
+      <div class="ptitle">Bags to De-Bag at IST_EU_HUB <span style="font-weight:400;color:#8c8c8c">Trip ${H.mmTrip} · ${H.mmVehicle}</span></div>
+      <div class="scanbar"><div class="sinput ${d.msg && d.msg.kind === 'e' ? 'err' : ''}">${I.barcode}<input id="bagin" placeholder="Scan / Enter Bag Number" autocomplete="off"></div>
+        <button class="btn p" data-act="dbscanbag">Scan Next</button></div>
+      ${d.msg ? `<div class="alert ${d.msg.kind}">${d.msg.kind === 'e' ? I.errc : I.infoc}<div>${d.msg.html}</div></div>` : ''}
+      <div style="border-top:1px solid #f0f0f0"><table class="t sm"><thead><tr><th>Bag #</th><th>Status</th><th># of CNs</th><th>Weight(kg)</th><th>Origin</th><th>Trip #</th><th>Bag Tag</th><th>Last Updation Time</th></tr></thead><tbody>
+        <tr class="hero"><td><a>${HERO_BAG.id}</a></td><td>Unloaded</td><td>${HERO_BAG.cns}</td><td>${kg1(HERO_BAG.kg)}</td><td>IST_AS_HUB</td><td>${H.mmTrip}</td><td><span class="chip pos">${HERO_BAG.tag}</span></td><td>${fmtList('04:08')}</td></tr>
+        <tr><td><a>GLSBAG044</a></td><td>Unloaded</td><td>11</td><td>29.1</td><td>IST_AS_HUB</td><td>${H.mmTrip}</td><td><span class="chip pos">Positive</span></td><td>${fmtList('04:08')}</td></tr>
+      </tbody></table></div></div>`;
+  } else {
+    const tr = HERO_CNS.map((r,i) => {
+      const got = d.scanned[r.cn] || 0, full = got >= r.pieces;
+      return `<tr class="${r.hero ? 'hero' : ''} ${r.cn === d.lastCn ? 'flash' : ''}"><td>${i+1}.</td><td><a>${r.cn}</a></td><td>${r.pieces}</td><td>${kg1(r.kg)}</td><td>${r.service}</td><td>BESIKTAS</td><td>${r.pin}</td>
+        <td>${full ? `<span class="tick">${I.chk}</span>` : got ? `<span class="half">${got}</span>` : '<span class="pend"></span>'} <span style="margin-left:6px;color:#8c8c8c">${got}/${r.pieces}</span></td>
+        <td>${d.done ? '<span class="st g">Reached at Hub</span>' : full ? '<span class="st b">Scanned</span>' : 'Bagged'}</td></tr>`;
+    }).join('');
+    main = `<div class="hcard" style="margin-bottom:12px">
+        ${hf('Reference Number', HERO_BAG.id)}${hf('Trip#', H.mmTrip)}<div class="f"><s>Status</s><b>${d.done ? '<span class="st g">De-bagged</span>' : st}</b></div>
+        ${hf('No. Of CN', HERO_BAG.cns)}${hf('Origin', 'IST_AS_HUB')}${hf('Destination', 'IST_EU_HUB')}${hf('Current Hub', 'IST_EU_HUB')}${hf('Weight (Kg)', kg1(HERO_BAG.kg))}${hf('Bag Type', HERO_BAG.type)}
+        <div class="f"><s>Bag Tag</s><span class="chip pos" style="padding:0 8px">${HERO_BAG.tag}</span></div></div>
+      <div class="panel" style="margin:0 16px;display:flex;flex-direction:column;height:calc(100vh - 252px)">
+        <div class="scanbar"><div class="sinput ${d.msg && d.msg.kind === 'e' ? 'err' : ''}">${I.barcode}<input id="cnin" placeholder="Scan / Enter Consignment or Piece Number" autocomplete="off" ${d.done ? 'disabled' : ''}></div>
+          <button class="btn p" data-act="dbscancn" ${d.done ? 'disabled' : ''}>Scan Next</button><div style="flex:1"></div>
+          <span style="color:#8c8c8c">Scanned</span><b style="font-size:15px">${nCN} / ${HERO_CNS.length} CNs</b><span style="color:#d9d9d9">|</span><b style="font-size:15px">${nPc} / ${TOTAL_PIECES} pieces</b></div>
+        <div class="prog"><i style="width:${Math.round(nPc / TOTAL_PIECES * 100)}%"></i></div>
+        ${d.msg ? `<div class="alert ${d.msg.kind}">${d.msg.kind === 'e' ? I.errc : d.msg.kind === 'w' ? I.warnc : I.okc}<div>${d.msg.html}</div></div>` : ''}
+        <div style="overflow:auto;flex:1;border-top:1px solid #f0f0f0"><table class="t sm"><thead><tr><th style="width:56px">S.No.</th><th>Reference Number</th><th>Pieces</th><th>Weight (Kg)</th><th>Service Type</th><th>CN Destination Hub</th><th>Destination Pincode</th><th>Scan</th><th>Status</th></tr></thead>
+        <tbody>${tr}</tbody></table></div></div>`;
+  }
+  return topbar('De-Bag', 'hub') + `
+  <div class="pagehead"><div class="back" data-act="tolist">${I.back} Back To Summary</div>
+    <div style="display:flex;gap:10px">${d.done ? `<button class="btn" data-act="viewbag">View Bag</button>` : ''}
+    <button class="btn p" data-act="dbcomplete" ${!d.bag || d.done ? 'disabled' : ''}>${d.warn ? 'Complete Anyway' : 'Complete De-Bag'}</button></div></div>` + main;
+}
+function dbScanBag(code){
+  code = String(code || '').trim().toUpperCase(); if (!code) return;
+  const d = S.db;
+  if (code !== HERO_BAG.id) {
+    d.msg = code === 'GLSBAG044' ? { kind: 'i', html: `<b>GLSBAG044</b> is assigned to another operator for de-bagging.` } : { kind: 'e', html: `<b>${esc(code)}</b>: Bag not found at IST_EU_HUB.` };
+    render(); focus('bagin'); return;
+  }
+  d.bag = true; d.msg = { kind: 's', html: `Bag <b>${HERO_BAG.id}</b> opened · ${HERO_CNS.length} CNs · ${TOTAL_PIECES} pieces expected.` };
+  render(); focus('cnin');
+}
+function dbScanCN(code){
+  code = String(code || '').trim().toUpperCase(); if (!code) return;
+  const d = S.db; if (d.done) return;
+  const row = HERO_CNS.find(r => r.cn === code || r.pieceIds.indexOf(code) >= 0);
+  if (!row) { d.msg = { kind: 'e', html: `<b>${esc(code)}</b> is not in bag ${HERO_BAG.id}.` }; render(); focus('cnin'); return; }
+  const got = d.scanned[row.cn] || 0;
+  if (got >= row.pieces) { d.msg = { kind: 'w', html: `<b>${esc(code)}</b> already scanned.` }; render(); focus('cnin'); return; }
+  if (row.pieces > 1 && code === row.cn) { d.msg = { kind: 'w', html: `<b>${row.cn}</b> has ${row.pieces} pieces. Scan each piece.` }; render(); focus('cnin'); return; }
+  d.scanned[row.cn] = got + 1; d.lastCn = row.cn; d.warn = false;
+  d.msg = row.pieces > 1 && d.scanned[row.cn] < row.pieces ? { kind: 'w', html: `Piece <b>${esc(code)}</b> scanned. ${row.pieces - d.scanned[row.cn]} more piece of <b>${row.cn}</b>.` } : { kind: 's', html: `<b>${row.cn}</b> scanned.` };
+  const all = HERO_CNS.every(r => (d.scanned[r.cn] || 0) >= r.pieces);
+  if (all) finishDebag(); else { render(); focus('cnin'); }
+}
+function finishDebag(){
+  const d = S.db; d.done = true; d.warn = false; S.stage = 7;
+  const n = HERO_CNS.filter(r => (d.scanned[r.cn] || 0) >= r.pieces).length;
+  d.msg = { kind: 's', html: `De-bag complete. ${n}/${HERO_CNS.length} CNs marked <b>Reached at Hub</b> at IST_EU_HUB.` };
+  render(); toast(`De-bag complete · ${HERO_BAG.id} · ${n} CNs`, 'ok'); emit('bag.debagged');
+}
+function dbNext(){
+  const d = S.db;
+  while (d.ptr < DEBAG_TOKENS.length) {
+    const t = DEBAG_TOKENS[d.ptr], r = HERO_CNS.find(x => x.cn === t.cn), got = d.scanned[t.cn] || 0;
+    const done = r.pieces > 1 ? got > r.pieceIds.indexOf(t.code) : got >= 1;
+    if (!done) break; d.ptr++;
+  }
+  const t = DEBAG_TOKENS[d.ptr]; if (!t) return; d.ptr++;
+  const inp = document.getElementById('cnin'); if (inp) inp.value = t.code;
+  setTimeout(() => dbScanCN(t.code), 140);
+}
+
+/* ---------------- render / routing ---------------- */
+let CUR = 'list', MODAL = null;
+function focus(id){ const el = document.getElementById(id); if (el) el.focus(); }
+function renderKeepFocus(){ render(); focus('scanin'); }
+function render(){
+  let html;
+  if (CUR === 'create') html = viewCreate();
+  else if (CUR === 'scan') html = viewScan();
+  else if (CUR === 'sealed') html = viewDetail();
+  else if (CUR === 'debag') html = viewDebag();
+  else html = viewList();
+  if (MODAL) html += bagMasterModal(MODAL);
+  $app.innerHTML = html;
+}
+function route(){
+  const p = parseHash();
+  const s = ['list','create','scan','sealed','debag'].indexOf(p.s) >= 0 ? p.s : 'list';
+  S.upto = p.upto != null && p.upto !== '' ? parseInt(p.upto, 10) : null;
+  MODAL = null;
+  if (s === 'list') { S.hub = p.hub === 'EU' ? 'EU' : (CUR === 'debag' || CUR === 'sealed' && heroStage() >= 5 ? 'EU' : 'AS'); if (p.hub === 'AS') S.hub = 'AS'; }
+  if (s === 'create') { S.hub = 'AS'; S.form.err = {}; }
+  if (s === 'scan') { S.hub = 'AS'; S.stage = Math.max(S.stage, 1); if (!S.scanOrder.length) { S.scanMsg = { kind: 's', html: `Bag <b>${HERO_BAG.id}</b> created from virtual series GLSBAG001 – GLSBAG999. Scan consignments to add.` }; } }
+  if (s === 'sealed') {
+    S.stage = Math.max(S.stage, 2); S.bagId = p.bag && D.bags.find(b => b.id === p.bag) ? p.bag : HERO_BAG.id;
+    S.tab = ['details','cns','tracking'].indexOf(p.tab) >= 0 ? p.tab : (CUR === 'sealed' ? S.tab : 'details');
+    if (heroStage() >= 5 && S.bagId === HERO_BAG.id) S.hub = 'EU';
+  }
+  if (s === 'debag') { S.hub = 'EU'; S.stage = Math.max(S.stage, 6); }
+  CUR = s; render();
+  if (s === 'scan') focus('scanin');
+  if (s === 'debag') focus(S.db.bag ? 'cnin' : 'bagin');
+}
+window.addEventListener('hashchange', route);
+
+/* ---------------- interactions ---------------- */
+function closeMenus(except){ ['hubdd','actdd','rowdd','destdd','typedd'].forEach(id => { if (id !== except) { const e = document.getElementById(id); if (e) e.style.display = 'none'; } }); }
+function toggle(id){ const e = document.getElementById(id); if (!e) return; const show = e.style.display === 'none'; closeMenus(id); e.style.display = show ? 'block' : 'none'; }
+let ROWBAG = null;
+
+document.addEventListener('click', function(ev){
+  const t = ev.target;
+  const a = t.closest('[data-act]'), q = sel => t.closest(sel);
+  if (q('[data-hub]')) { S.hub = q('[data-hub]').dataset.hub; closeMenus(); if (CUR === 'list') render(); else go('list', '&hub=' + S.hub); return; }
+  if (q('[data-action]')) { closeMenus(); listAction(q('[data-action]').dataset.action); return; }
+  if (q('[data-sel]')) { const id = q('[data-sel]').dataset.sel; S.sel[id] = !S.sel[id]; render(); return; }
+  if (q('[data-open]')) { openBag(q('[data-open]').dataset.open); return; }
+  if (q('[data-kebab]')) {
+    ROWBAG = q('[data-kebab]').dataset.kebab; const r = q('[data-kebab]').getBoundingClientRect(); const dd = document.getElementById('rowdd');
+    closeMenus('rowdd'); dd.style.display = 'block'; dd.style.position = 'fixed'; dd.style.top = (r.bottom + 2) + 'px'; dd.style.left = (r.right - 120) + 'px'; return;
+  }
+  if (q('[data-row]')) { closeMenus(); if (q('[data-row]').dataset.row === 'print') toast(`Bag label for ${ROWBAG} sent to printer`, 'ok'); else openBag(ROWBAG); return; }
+  if (q('[data-radio]')) { const [g, v] = q('[data-radio]').dataset.radio.split(':'); S.form[g] = v; render(); return; }
+  if (q('[data-dest]')) { S.form.dest = q('[data-dest]').dataset.dest; S.form.err.dest = false; render(); return; }
+  if (q('[data-type]')) { S.form.type = q('[data-type]').dataset.type; S.form.err.type = false; render(); return; }
+  if (q('[data-tab]')) { S.tab = q('[data-tab]').dataset.tab; render(); return; }
+  if (a) {
+    const act = a.dataset.act;
+    if (act === 'closemodal') { if (t.closest('[data-stop]') && t.closest('a[data-act="closemodal"]') == null) return; MODAL = null; render(); return; }
+    if (act === 'hubmenu') { toggle('hubdd'); return; }
+    if (act === 'actmenu') { toggle('actdd'); return; }
+    if (act === 'destmenu') { toggle('destdd'); return; }
+    if (act === 'typemenu') { toggle('typedd'); return; }
+    if (act === 'reset') { S.sel = {}; const i = document.getElementById('bagq'); if (i) i.value = ''; render(); return; }
+    if (act === 'refresh') { render(); toast('Refreshed', 'info'); return; }
+    if (act === 'bm') { MODAL = 'bm'; render(); return; }
+    if (act === 'vs') { MODAL = 'vs'; render(); return; }
+    if (act === 'next') { createNext(); return; }
+    if (act === 'tolist') { go('list', CUR === 'debag' ? '&hub=EU' : ''); return; }
+    if (act === 'scannext') { scanNext(); return; }
+    if (act === 'seal') { sealBag(); return; }
+    if (act === '3pl') { toast('No third-party carrier account is mapped to ' + (S.hub === 'EU' ? 'IST_EU_HUB' : 'IST_AS_HUB'), 'warn'); return; }
+    if (act === 'handover') { toast('Assign a third-party carrier before handover', 'warn'); return; }
+    if (act === 'dbscanbag') { const i = document.getElementById('bagin'); if (i && i.value.trim()) dbScanBag(i.value); else { if (i) i.value = HERO_BAG.id; setTimeout(() => dbScanBag(HERO_BAG.id), 140); } return; }
+    if (act === 'dbscancn') { dbNext(); return; }
+    if (act === 'dbcomplete') {
+      const d = S.db; const left = HERO_CNS.filter(r => (d.scanned[r.cn] || 0) < r.pieces).length;
+      if (left && !d.warn) { d.warn = true; d.msg = { kind: 'w', html: `${left} CNs not scanned. They will be marked short in ${HERO_BAG.id}.` }; render(); return; }
+      finishDebag(); return;
+    }
+    if (act === 'viewbag') { go('sealed', '&tab=cns'); return; }
+  }
+  if (!t.closest('.dd') && !t.closest('[data-act]')) closeMenus();
+});
+document.addEventListener('keydown', function(ev){
+  if (ev.key !== 'Enter') return;
+  const id = ev.target && ev.target.id;
+  if (id === 'scanin') { doScan(ev.target.value); }
+  else if (id === 'bagin') dbScanBag(ev.target.value);
+  else if (id === 'cnin') dbScanCN(ev.target.value);
+  else if (id === 'bagq') { const v = ev.target.value.trim().toUpperCase(); if (v) { if (bagsForHub().some(b => b.id === v)) openBag(v); else toast('No bag ' + esc(v) + ' at this hub', 'warn'); } }
+});
+function openBag(id){ go('sealed', id === HERO_BAG.id ? '' : '&bag=' + id); }
+function listAction(name){
+  const sel = Object.keys(S.sel).filter(k => S.sel[k]);
+  if (name === 'Create Bag') { S.form = { pickup: 'hub', delivery: 'hub', dest: '', type: '', err: {} }; go('create'); return; }
+  if (name === 'De-Bag') { go('debag'); return; }
+  if (name === 'Print Manifest') { toast(sel.length ? `Manifest generated for ${sel.length} bag(s)` : 'Select at least one bag', sel.length ? 'ok' : 'warn'); return; }
+  if (!sel.length) { toast('Select at least one bag', 'warn'); return; }
+  if (name === 'Delete') { toast('Only bags in Created status can be deleted', 'warn'); return; }
+  if (name === 'Inscan At Hub' || name === 'Outscan at hub') { toast(`${name}: ${sel.length} bag(s) updated at ${HUBCODE[S.hub]}`, 'ok'); S.sel = {}; render(); return; }
+  toast('No third-party carrier account is mapped to ' + HUBCODE[S.hub], 'warn');
+}
+function createNext(){
+  const f = S.form; f.err = {};
+  if (f.delivery === 'hub' && !f.dest) f.err.dest = true;
+  if (!f.type) f.err.type = true;
+  if (f.err.dest || f.err.type) { render(); return; }
+  const btn = document.querySelector('[data-act="next"]'); if (btn) { btn.disabled = true; btn.textContent = '…'; }
+  setTimeout(() => {
+    S.stage = Math.max(S.stage, 1);
+    toast(`Bag ${HERO_BAG.id} created · ${HERO_BAG.origin} → ${f.dest || HERO_BAG.destination}`, 'ok');
+    emit('bag.created'); go('scan');
+  }, 450);
+}
+function sealBag(){
+  if (!S.scanOrder.length) return;
+  S.sealedPartial = S.scanOrder.length < HERO_CNS.length;
+  S.stage = Math.max(S.stage, 2); S.tab = 'details';
+  const cns = heroCNsInBag(); const kg = S.sealedPartial ? cns.reduce((s,r) => s + r.kg, 0) : HERO_BAG.kg;
+  toast(`Bag ${HERO_BAG.id} sealed · ${cns.length} CNs · ${kg1(kg)} kg`, 'ok');
+  emit('bag.sealed'); go('sealed');
+}
+
+route();
+})();
+</script>
+</body>
+</html>
