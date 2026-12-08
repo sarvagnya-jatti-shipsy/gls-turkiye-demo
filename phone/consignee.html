@@ -245,7 +245,7 @@ function trackScr(key) {
     ['Picked up in Kadıköy', 'Tue 12 Jan · 11:18', 'done'],
     ['On its way across Istanbul', 'Tue 12 Jan · 22:00', 'done'],
     ['At the GLS ' + BR.name + ' branch', 'Wed 13 Jan · 08:30', 'done'],
-    ['Out for delivery', 'Wed 13 Jan · 09:34' + (near ? ' · you are the next stop' : ''), 'now'],
+    ['Out for delivery', 'Wed 13 Jan · 09:34', 'now'],
     ['Delivered', near ? 'Expected around 11:00' : 'Expected 10:45–11:45', 'todo']
   ];
   return `${urlBar(TRACK_URL, BACK[key])}
@@ -256,7 +256,7 @@ function trackScr(key) {
         <p>From ${esc(P.shipper.name)} to ${esc(C.name)}, ${esc(C.address.split(',').slice(0, 2).join(','))}</p>
         <div class="eta"><i></i>${near ? 'Arriving around 11:00' : 'Today 10:45–11:45'}</div></div>
       <div class="map" id="map">${mapSvg(f)}<div class="live"><i></i>Live · updated just now</div></div>
-      <div class="card"><div class="cour"><div class="ph">${CR.name.split(' ').map(w => w[0]).join('')}</div><div><b>${esc(CR.name)}</b><small>Your GLS courier · ${esc(CR.vehicle)}</small></div><div class="st">${near ? 'Next stop:<br>you' : '3 stops<br>before you'}</div></div></div>
+      <div class="card"><div class="cour"><div class="ph">${CR.name.split(' ').map(w => w[0]).join('')}</div><div><b>${esc(CR.name)}</b><small>Your GLS courier · ${esc(CR.vehicle)}</small></div></div></div>
       
       <div class="card"><h3>Parcel status</h3><div class="tl">${tl.map(r => `<div class="r ${r[2]}"><span class="d"></span><div><b>${esc(r[0])}</b><small>${esc(r[1])}</small></div></div>`).join('')}</div></div>
       <div class="pg-foot">GLS Türkiye · Customer service 444 0 457<br>© GLS General Logistics Systems</div>
