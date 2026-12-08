@@ -49,15 +49,15 @@
 .sx .ov { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) 410px; gap: 16px; }
 .sx .chs { display: flex; flex-direction: column; min-height: 0; }
 .sx .chs .chr { flex: 1 1 0; min-height: 40px; height: auto; }
-.sx .chs-head, .sx .chr { display: grid; grid-template-columns: 34px 196px 206px minmax(0,1fr) 74px; align-items: center; gap: 10px; padding: 0 16px; }
+.sx .chs-head, .sx .chr { display: grid; grid-template-columns: 34px minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 74px; align-items: center; gap: 10px; padding: 0 16px; }
 .sx .chs-head { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-4); padding-top: 9px; padding-bottom: 7px; border-bottom: 1px solid var(--line); }
 .sx .chr { height: 46.5px; border: 0; border-bottom: 1px dashed var(--line); background: none; text-align: left; width: 100%; color: inherit; }
 .sx .chr:last-child { border-bottom: 0; }
 .sx .chr:hover { background: var(--brand-weak); }
 .sx .chr .no { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--brand); color: var(--brand); display: grid; place-items: center; font-weight: 700; font-size: 11.5px; background: #fff; }
 .sx .chr.custom .no { border-color: #d9a400; background: var(--sun-weak); color: var(--sun-ink); }
-.sx .chr .nm { font-weight: 650; color: var(--nav); font-size: 13.5px; line-height: 1.2; }
-.sx .chr .nm small { display: block; font-weight: 500; color: var(--ink-3); font-size: 11.5px; margin-top: 1px; }
+.sx .chr .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 650; color: var(--nav); font-size: 13.5px; line-height: 1.2; }
+.sx .chr .nm small { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--ink-3); font-size: 11.5px; margin-top: 1px; }
 .sx .chr .pp { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; line-height: 1.2; }
 .sx .chr .pp small { display: block; color: var(--ink-3); font-size: 11px; }
 .sx .av { width: 26px; height: 26px; border-radius: 50%; background: var(--nav); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; flex: 0 0 auto; letter-spacing: .02em; }

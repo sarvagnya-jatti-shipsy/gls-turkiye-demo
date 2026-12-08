@@ -13,6 +13,7 @@
   "Evening: failed deliveries unloaded at Beşiktaş" step (flm-lm-search) follows the same-day reattempt in chapter 10;
   4 Dec: chapter 5 is now the Kadıköy branch (FLM unload = Inscan at Hub, bagging at the origin branch, the 18:45 run KADIKOY_AS_000019:
   hubops br-load…br-departed) and chapter 6 starts with the Asia hub receiving that run (br-receive…br-unload) → +8 on later steps)
+  8 Dec: chapter 11 Returns (web/recon.html: rider recon + RTO, 5 steps) before Tracking history, now chapter 12.
   or #step=s1…s4 (chapter 0 · story slides, story/story.js). No hash opens the story.
   ?stubs=1 loads _stubs/stub.html instead of every screen; ?stubs=driver,hubops stubs only those (testing only).
   Screens talk to the shell with parent.postMessage({gls:'event', name}, '*').
@@ -230,7 +231,7 @@ var STUBS = new URLSearchParams(location.search).get('stubs'); // '1' = all file
 var CHAPTERS = {
   0: 'The story', 1: 'Booking', 2: 'Branch sees the order', 3: 'First-mile planning', 4: 'Courier pickup',
   5: 'Kadıköy branch: inscan, bag, load', 6: 'Asia hub: inscan & line-haul', 7: 'Europe hub: receive, sort, send',
-  8: "Hub manager's view", 9: 'Beşiktaş: receive & plan', 10: 'Last-mile delivery', 11: 'Tracking history',
+  8: "Hub manager's view", 9: 'Beşiktaş: receive & plan', 10: 'Last-mile delivery', 11: 'Returns: recon & RTO', 12: 'Tracking history',
   S: 'Setup'
 };
 
@@ -240,7 +241,7 @@ var MON = 'Mon 11 Jan ', TUE = 'Tue 12 Jan ', WED = 'Wed 13 Jan ';
 /* Chapter 0 · story slides (full stage, rendered by story/story.js). Hash: #step=s1…s4. Demo steps keep #step=1…N. */
 var STORY = [
   { chapter: 0, story: 'overview', label: "What we'll show today", persona: 'story', where: 'Istanbul · Asia → Europe', time: 'Mon 11 Jan → Wed 13 Jan',
-    say: 'One parcel, 11 chapters: who is on screen, which app, and what is custom for GLS' },
+    say: 'One parcel, 12 chapters: who is on screen, which app, and what is custom for GLS' },
   { chapter: 0, story: 'people', label: 'Who does what', persona: 'story', where: 'Roles from the FSD (§4.3, §4.4)', time: '',
     say: '13 GLS roles and their apps: the Hub Supervisor runs the hub day to day, the Hub Manager plans and monitors, branch managers plan and dispatch' },
   { chapter: 0, story: 'words', label: 'Words we use', persona: 'story', where: 'Glossary in GLS terms', time: '',
@@ -422,8 +423,19 @@ var STEPS = STORY.concat([
     say: 'GLSTR10433 is back in his Pending Tasks for the same trip; he delivers it like any other stop' },
   { chapter: 10, label: 'Evening: undelivered stay at Beşiktaş', persona: 'plannerBSK', where: BSK + ' · yard', time: WED + '17:34', phone: 'phone/hubops.html#s=flm-lm-unloaded', web: 'web/consignments.html#s=list-bsk&upto=18&eve=1&tab=failed', upto: 18,
     say: 'Ozan’s van is back: Selin scanned off the 2 parcels he could not deliver (stops 6 and 8), and they stay at Beşiktaş as Undelivered' },
-  // 11 · Tracking history
-  { chapter: 11, label: 'Full tracking history',  persona: 'plannerKDK', where: KDK, time: WED + '17:46', web: 'web/consignments.html#s=tracking&upto=18', upto: 18,
+  // 11 · Returns at Beşiktaş: rider recon (COD + consignment balance, trip sheet) and RTO of attempted orders (web/recon.html)
+  { chapter: 11, label: 'Rider reconciliation', persona: 'plannerBSK', where: BSK, time: WED + '17:36', web: 'web/recon.html#s=recon', upto: 18,
+    say: 'Selin opens Rider Reconciliation: every courier with assigned, delivered, undelivered and picked-up counts, CN balance, cash (COD) and POS balance; Ozan still has 2 to hand in' },
+  { chapter: 11, label: 'Reconcile Ozan: attempted orders + pickups', persona: 'plannerBSK', where: BSK, time: WED + '17:37', web: 'web/recon.html#s=recon-rider', upto: 18,
+    say: 'Consignment balance in two sections, attempted orders and pickups: Selin scans each parcel in, prints the trip sheet for Ozan to sign, and marks him reconciled' },
+  { chapter: 11, label: 'Cash balance (COD)', optional: true, persona: 'plannerBSK', where: BSK, time: WED + '17:38', web: 'web/recon.html#s=recon-rider&tab=cash', upto: 18,
+    say: 'COD and POS slips are parameters on the same screen: TRY 0.00 for GLS today, ready if COD or card payments come later' },
+  { chapter: 11, label: 'Attempted orders: mark return', persona: 'plannerBSK', where: BSK, time: WED + '17:40', web: 'web/recon.html#s=rto', upto: 18,
+    say: 'Every attempted order held at Beşiktaş with its total attempts (click for the history), last failure reason and days at the branch; one button, Mark return' },
+  { chapter: 11, label: 'Return journey + label printed', persona: 'plannerBSK', where: BSK, time: WED + '17:41', web: 'web/recon.html#s=rto-label', upto: 18,
+    say: 'One click marked GLSTR10371 for return, created the return journey RTO-GLSTR10371 to Hepsiburada and printed the label; it leaves on the 18:30 branch → hub run' },
+  // 12 · Tracking history
+  { chapter: 12, label: 'Full tracking history',  persona: 'plannerKDK', where: KDK, time: WED + '17:46', web: 'web/consignments.html#s=tracking&upto=18', upto: 18,
     say: 'Every scan from Mon 16:42 to Wed 11:05, with who, where and which app; the Delivered row carries the POD image URL (S3), so you can open the photo from here' },
   // Setup appendix
   { chapter: 'S', label: 'Route',                 persona: 'admin', where: 'Setup · Masters', web: 'web/middlemile.html#s=setup-route', say: 'The fixed line-haul and shuttle routes between hubs and branches' },
@@ -481,6 +493,8 @@ var EVENTS = {
   'driver.tripStarted':   { upto: 16, sync: ['web/planner.html#s=lm-live&upto=16'], advance: [['driver:lm-frozen', 'driver:lm-tasks']] },
   'driver.failed':        { upto: 16, sync: ['web/planner.html#s=lm-live&upto=16&failed=1', 'web/consignments.html#s=tracking&upto=16'] },
   'driver.reattempted':   { advance: [['driver:lm-reattempt', 'driver:lm-reattempted']] },
+  'recon.completed':      {},
+  'rto.marked':           {},
   'driver.delivered':     { upto: 18, sync: ['web/planner.html#s=lm-live&upto=18&failed=1', 'web/consignments.html#s=tracking&upto=18'],
                             advance: [['driver:lm-photo', 'driver:lm-delivered'], ['driver:lm-signature', 'driver:lm-delivered']] }
 };

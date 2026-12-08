@@ -1,0 +1,558 @@
+<!doctype html>
+<!--
+  GLS Türkiye demo · web/recon.html · Beşiktaş branch, Wed 13 Jan evening (Selin Kaya, branch manager)
+  Rider Reconciliation (layout of the Shipsy rider recon: rider list → Reconcile with Cash Balance + Consignment Balance tabs)
+  and the RTO screen for attempted orders held at the branch. Rider recon only: no bank deposit / remittance here.
+
+  STATES (#s=<key>)
+    recon        Rider list, Status filter "Non Settled" (chip toggles All). Columns as the product: Assigned, CN Delivered,
+                 CN Undelivered, CN Picked Up, CN Not Picked Up, CN Balance, Cash Balance (COD), POS Balance (slips + amount).
+                 Ozan Çelik (BESIKTAS000087) highlighted.
+    recon-rider  Reconcile one rider (&r=<rider code>, default BSK_C04 Ozan; &tab=cash for the Cash Balance tab).
+                 Consignment Balance tab: two sections, Attempted orders and Pickups, each with its scan status; the scan box
+                 scans the next expected parcel. Print trip sheet (returned orders + rider / branch signatures).
+                 Mark Reconciled (a gap warns, never blocks). Cash Balance tab: COD to settle + POS slips (TRY 0.00 for GLS today).
+                 Kemal Arı (BSK_C05) shows both sections filled. Fires recon.completed.
+    rto          Attempted orders held at Beşiktaş: total attempts (history on click), last failure reason, days at branch.
+                 One button per row "Mark return": marks it return, creates the return journey RTO-<CN> and prints its label. Bulk for ticked rows. Fires rto.marked.
+    rto-label    Same as rto with GLSTR10371 just marked: its return label open.
+  Extra: &done=1 = Ozan already reconciled.
+  EVENTS (parent.postMessage({gls:'event', name}, '*')): recon.completed · rto.marked
+-->
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rider Reconciliation</title>
+<script src="../shared/data.js"></script>
+<style>
+:root{
+  --nav:#0F1E37; --bg:#F5F4F2; --line:#e8e8e8; --line-2:#d9d9d9; --th:#F4F9FA;
+  --ink:#111; --ink-2:#262626; --ink-3:#595959; --ink-4:#8c8c8c;
+  --blue:#1659CB; --blue-2:#1249a8; --blue-weak:#eef4fd; --green:#20B249; --orange:#d48806; --red:#e0362c; --hl:#fffbe6;
+  --font:"Open Sans","Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:var(--font);font-size:12px;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;min-width:1240px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+svg{flex:none}
+/* nav */
+.nav{height:56px;background:var(--nav);color:#fff;display:flex;align-items:center;gap:14px;padding:4px 16px;position:sticky;top:0;z-index:20}
+.nav .ham{background:none;border:0;color:#fff;display:grid;place-items:center;padding:2px;position:relative}
+.nav .ptitle{font-size:14px;font-weight:600}
+.navr{margin-left:auto;display:flex;align-items:center;gap:14px}
+.hubpick{display:flex;align-items:center;height:24px}
+.hubpick .k{background:#ffffff1a;padding:0 10px;height:24px;line-height:24px;border-radius:2px 0 0 2px}
+.hubpick .v{background:#ffffff26;padding:0 10px;height:24px;line-height:24px;border-radius:0 2px 2px 0;min-width:200px;display:flex;justify-content:space-between;gap:10px}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--blue);display:grid;place-items:center;font-size:11px;font-weight:700}
+.nav-menu{position:absolute;top:44px;left:0;background:#fff;color:var(--ink);border-radius:4px;box-shadow:0 6px 24px rgba(0,0,0,.2);padding:4px 0;min-width:230px;z-index:40;text-align:left}
+.nav-menu div{padding:9px 14px;font-size:13px;cursor:pointer}
+.nav-menu div:hover{background:#f2f6fd}.nav-menu div.on{background:#e8f1ff;font-weight:600}
+/* filter bar */
+.fbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;height:56px;background:#fff;border:1px solid var(--line);border-bottom:0;margin:8px 8px 0}
+.fl,.fr{display:flex;align-items:center;gap:8px}
+.fchip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border:1px solid var(--line-2);border-radius:2px;background:#fff;font-size:12px;white-space:nowrap}
+.fchip.on{background:#f3ede4;border-color:#8c8c8c}
+.lbtn{background:none;border:0;color:var(--blue);padding:0 4px;font-size:12px}
+.lbtn.red{color:#ff4d4f}
+.btn{height:28px;padding:0 12px;border:1px solid var(--line-2);border-radius:2px;background:#fff;font-size:12px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--blue);color:var(--blue)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}.btn.pri:hover{background:var(--blue-2);color:#fff}
+.btn.dis{background:#f5f5f5;color:#bfbfbf;border-color:var(--line-2);cursor:default}
+.btn.danger{background:#ff4d4f;border-color:#ff4d4f;color:#fff}
+.btn.icon{width:28px;padding:0;justify-content:center}
+/* tables */
+.tpad{padding:4px;background:#fff;margin:0 8px 12px;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th{background:var(--th);vertical-align:bottom;font-size:12px;font-weight:600;color:var(--ink-2);text-align:left;padding:8px;border-bottom:1px solid #f0f0f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td{font-size:12px;padding:8px;border-bottom:1px solid #f0f0f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}
+td.num,th.num{text-align:right}
+table.wrap th{white-space:normal;line-height:1.3}
+tr.r:hover td{background:#fafafa}
+tr.hl td{background:var(--hl)}
+.posb{display:flex;gap:14px}.posb span{display:grid;line-height:1.2}.posb small{font-size:10px;color:var(--ink-4)}
+.cb{width:14px;height:14px;border:1px solid #c5c9d2;border-radius:2px;display:inline-block;vertical-align:middle;background:#fff;cursor:pointer;position:relative}
+.cb.on{background:var(--blue);border-color:var(--blue)}
+.cb.on::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:2px;padding:0 7px;font-size:11.5px;line-height:20px;border:1px solid}
+.chip.g{background:#f6ffed;color:#389e0d;border-color:#b7eb8f}
+.chip.o{background:#fff7e6;color:#d46b08;border-color:#ffd591}
+.chip.b{background:#e6f4ff;color:#0958d9;border-color:#91caff}
+.chip.n{background:#fafafa;color:#595959;border-color:#d9d9d9}
+.chip.r{background:#fff1f0;color:#cf1322;border-color:#ffa39e}
+.stat{display:inline-flex;align-items:center;gap:7px}.stat i{width:10px;height:10px;border-radius:50%;display:inline-block}
+/* reconcile */
+.goback{font-size:16px;font-weight:600;margin:12px 8px 4px;display:flex;gap:8px;align-items:center;cursor:pointer;width:max-content}
+.infocard{display:flex;justify-content:space-between;padding:8px 24px;margin:4px 24px;background:#fff;border:1px solid var(--line);border-radius:4px}
+.infocard .hint{font-size:12px;color:var(--ink-4);margin:4px 0}
+.infocard .ct{font-size:12px;color:var(--ink-3);font-weight:600;margin-bottom:4px}
+.tabs{display:flex;gap:28px;margin:10px 24px 0;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;padding:10px 0;font-size:14px;color:var(--ink-2);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--blue);border-bottom-color:var(--blue)}
+.tcard{background:#fff;border:1px solid var(--line);border-top:0;border-radius:0 0 4px 4px;padding:16px 24px;margin:0 24px 16px}
+.note{text-align:right;font-style:italic;color:var(--ink-4);font-size:12px;margin-bottom:8px}
+.settlerow{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
+.sb{display:flex;align-items:center;gap:14px}
+.sbh{width:120px;border-right:1px solid var(--line);font-weight:600;padding-right:8px}
+.lite{color:var(--ink-4);font-size:11px}
+.numin{height:28px;width:150px;border:1px solid var(--line-2);border-radius:2px;padding:0 8px;margin:0 16px;outline:0}
+.scanrow{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.scanrow input{height:32px;width:380px;border:1px solid var(--line-2);border-radius:2px;padding:0 10px;outline:0;font-size:13px}
+.scanrow input:focus{border-color:var(--blue)}
+.scanrow .res{margin-left:8px;font-size:12.5px}
+.bal{display:flex;gap:10px;margin-left:auto}
+.balbox{border:1px solid var(--line);border-radius:4px;padding:6px 14px;min-width:130px}
+.balbox small{display:block;color:var(--ink-4);font-size:11px}.balbox b{font-size:18px}
+.sec-h{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;margin:16px 0 8px}
+.sec-h .ct{font-weight:400;color:var(--ink-3)}
+.empty{padding:16px;text-align:center;color:var(--ink-4);border:1px dashed var(--line-2);border-radius:4px}
+.foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.bal-x{color:var(--red)}.bal-0{color:var(--green)}
+/* rto */
+.att{display:inline-grid;place-items:center;min-width:24px;height:22px;border-radius:11px;background:#fff7e6;color:#d46b08;border:1px solid #ffd591;font-weight:700;padding:0 7px}
+.pop{position:absolute;background:#fff;border-radius:4px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:10px 12px;z-index:50;width:440px}
+.pop h4{margin:0 0 6px;font-size:12.5px}
+.pop td{padding:5px 6px;font-size:11.5px}
+/* overlays */
+.msg{position:fixed;top:66px;left:50%;transform:translateX(-50%);background:#fff;border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.16);padding:9px 16px;font-size:13px;display:flex;align-items:center;gap:9px;z-index:90}
+.msg i{width:16px;height:16px;border-radius:50%;background:var(--green);display:inline-block}.msg.w i{background:#faad14}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:80;overflow:auto;padding:20px}
+.modal{background:#fff;border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.3);width:760px;max-width:100%}
+.modal.sm{width:480px}.modal.sheet-m{width:860px}
+.modal-h{display:flex;align-items:center;padding:13px 18px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px;gap:10px}
+.modal-h .x{margin-left:auto;background:none;border:0;font-size:18px;color:var(--ink-4)}
+.modal-b{padding:16px 18px;font-size:13px}
+.modal-f{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+.lbl-wrap{display:grid;grid-template-columns:330px 1fr;gap:18px;align-items:start}
+.lbl-wrap>svg{width:100%;height:auto;border:1px solid var(--line-2);border-radius:3px;display:block}
+.steps{display:grid;gap:9px;font-size:12.5px}
+.steps .st{display:flex;gap:9px;align-items:flex-start}
+.steps .st b{width:20px;height:20px;border-radius:50%;background:#f6ffed;color:#389e0d;display:grid;place-items:center;font-size:11px;flex:none}
+.steps .st.todo b{background:#e6f4ff;color:var(--blue)}
+.steps .st small{display:block;color:var(--ink-4);font-size:11.5px}
+.lbl-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.lbl-tabs button{border:1px solid var(--line-2);background:#fff;border-radius:2px;padding:3px 9px;font-size:11.5px}
+.lbl-tabs button.on{border-color:var(--blue);color:var(--blue);background:var(--blue-weak)}
+/* trip sheet (A4) */
+.sheet{background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif;font-size:11px;padding:22px 26px;border:1px solid var(--line-2)}
+.sheet .sh-top{display:flex;align-items:center;gap:12px;border-bottom:2px solid #111;padding-bottom:8px}
+.sheet .sh-top h3{margin:0;font-size:16px}
+.sheet .sh-top .r{margin-left:auto;text-align:right;font-size:10.5px}
+.sheet .meta{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 14px;margin:10px 0 4px}
+.sheet .meta small{display:block;color:#666;font-size:9px;text-transform:uppercase;letter-spacing:.03em}
+.sheet .meta b{font-size:11px}
+.sheet h4{margin:12px 0 4px;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em}
+.sheet table th{white-space:normal;background:#f2f2f2;font-size:10px;padding:4px 6px;border:1px solid #bbb;color:#111}
+.sheet table td{font-size:10.5px;padding:4px 6px;border:1px solid #bbb;color:#111;white-space:normal}
+.sheet .tot{display:flex;gap:24px;margin-top:10px;font-size:11px}
+.sheet .sign{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:26px}
+.sheet .sign div{border-top:1px solid #111;padding-top:4px;font-size:10px;min-height:34px}
+.sheet .decl{margin-top:14px;font-size:10px;color:#333}
+@media print{
+  body{background:#fff;min-width:0}
+  body.printing>*:not(#printArea){display:none!important}
+  #printArea{display:block!important}
+  #printArea .sheet{border:0;padding:0}
+}
+#printArea{display:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="printArea"></div>
+<script>
+(function () {
+'use strict';
+var D = window.DEMO, P = D.people || {}, H = D.hero || {};
+var pc = function (cn) { return (D.parcels || []).filter(function (p) { return p.cn === cn; })[0] || {}; };
+var OZ = P.courierLM || { name: 'Ozan Çelik', id: 'BSK_C04', vehicle: '34 BSK 104', make: 'Ford Transit', phone: '+90 536 *** ** 64' };
+var SELIN = String(P.plannerBSK || 'Selin Kaya').split(' (')[0];
+var NOW = '17:36';
+function money(v) { return 'TRY ' + (v || 0).toFixed(2); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function emit(n) { try { if (parent !== window) parent.postMessage({ gls: 'event', name: n }, '*'); } catch (e) { } }
+
+/* ---------- riders of the day (planner roster) ---------- */
+var c24 = pc('GLSTR10424'), c23 = pc('GLSTR10423');
+var SHIPPERS = ['Kuşdili Ev Tekstili', 'Moda Tekstil A.Ş.', 'Hepsiburada', 'Koton', 'LC Waikiki', 'Mavi', 'Defacto', 'Boyner'];
+var NAMES = ['Mehmet Arslan', 'Zeynep Doğan', 'Ali Kurt', 'Fatma Yıldız', 'Hasan Polat', 'Ebru Şen', 'Kerem Tunç', 'Seda Erdem', 'Okan Bulut', 'Gizem Acar'];
+var REASONS = ['Customer not available', 'Premises closed', 'Customer asked to reschedule', 'Wrong address'];
+function mk(id, n, trip, veh, make, ph, dA, dD, pA, pP, scanned, settled, at, extra) {
+  var r = { id: id, n: n, trip: trip, veh: veh, make: make, ph: ph, dA: dA, dD: dD, pA: pA, pP: pP, settled: settled, at: at };
+  r.und = dA - dD; r.np = pA - pP; r.asg = dA + pA;
+  var base = 10500 + (+id.slice(-2)) * 41;
+  r.att = extra && extra.att || [];
+  for (var i = r.att.length; i < r.und; i++) r.att.push({ cn: 'GLSTR' + (base + i), pcs: 1, who: NAMES[(i + base) % NAMES.length], stop: 6 + i * 7, reason: REASONS[(i + base) % 4], n: 1 + (i % 2), t: (11 + i) + ':' + (10 + i * 7) });
+  r.pu = [];
+  for (var j = 0; j < pP; j++) r.pu.push({ cn: 'PU-BSK-000' + (420 + (+id.slice(-2)) * 20 + j), awb: 'GLSTR' + (base + 300 + j), pcs: 1 + (j % 3 === 0 ? 1 : 0), who: SHIPPERS[(j + base) % SHIPPERS.length], t: (13 + (j % 4)) + ':' + (10 + j * 3 % 50) });
+  r.scanned = {};
+  var all = r.att.map(function (x) { return x.cn; }).concat(r.pu.map(function (x) { return x.cn; }));
+  // scanned in already: first `scanned` items, but leave the last attempted + last pickup open when not all are in
+  var open = all.length - scanned, skip = {};
+  if (open > 0 && r.att.length) skip[r.att[r.att.length - 1].cn] = 1;
+  if (open > 1 && r.pu.length) skip[r.pu[r.pu.length - 1].cn] = 1;
+  all.forEach(function (c) { if (!skip[c] && Object.keys(r.scanned).length < scanned) r.scanned[c] = 1; });
+  return r;
+}
+var RIDERS = [
+  mk('BSK_C01', 'Serdar Koç', 'BESIKTAS000081', '34 BKT 316', 'Fiat Doblo', '+90 541 *** ** 26', 66, 63, 18, 18, 21, true, '16:58'),
+  mk('BSK_C02', 'Volkan Er', 'BESIKTAS000082', '34 FHL 220', 'Renault Kangoo', '+90 532 *** ** 70', 84, 79, 0, 0, 0, false),
+  mk('BSK_C03', 'Erdem Tan', 'BESIKTAS000083', '34 NV 4407', 'Fiat Doblo', '+90 543 *** ** 12', 78, 75, 0, 0, 3, true, '17:21'),
+  mk(OZ.id, OZ.name, H.lmTrip || 'BESIKTAS000087', OZ.vehicle, OZ.make || 'Ford Transit', OZ.phone, 8, 6, 0, 0, 0, false, '', { att: [
+    { cn: 'GLSTR10424', pcs: c24.pieces || 1, who: c24.consignee || 'Esra Yalçın', stop: 6, reason: 'Customer not available', n: 1, t: '11:31' },
+    { cn: 'GLSTR10423', pcs: c23.pieces || 1, who: c23.consignee || 'Ayşe Koç', stop: 8, reason: 'Premises closed', n: 1, t: '11:58' }] }),
+  mk('BSK_C05', 'Kemal Arı', 'BESIKTAS000084', '34 RZ 718', 'Ford Transit', '+90 542 *** ** 38', 77, 74, 18, 16, 17, false),
+  mk('BSK_C09', 'Gökhan Sarı', 'BESIKTAS000085', '34 LT 905', 'Fiat Doblo', '+90 544 *** ** 63', 70, 68, 0, 0, 2, true, '16:49'),
+  mk('BSK_C06', 'Ufuk Bal', 'BESIKTAS000086', '34 DKR 64', 'Renault Kangoo', '+90 555 *** ** 91', 61, 59, 0, 0, 0, false)
+];
+RIDERS[3].hero = true;
+RIDERS[1].onTrip = true;
+function nScanned(r) { return Object.keys(r.scanned).length; }
+function toHand(r) { return r.att.length + r.pu.length; }
+function cnBal(r) { return toHand(r) - nScanned(r); }
+
+/* ---------- attempted orders held at Beşiktaş ---------- */
+var A = function (d, t, who, reason) { return { d: d, t: t, who: who, reason: reason }; };
+var RTO = [
+  { cn: 'GLSTR10371', who: 'Mehmet Arslan', cust: 'Hepsiburada', pcs: 1, kg: 2.3, days: 2,
+    hist: [A('11 Jan', '14:22', 'Kemal Arı', 'Customer not available'), A('12 Jan', '11:05', 'Kemal Arı', 'Customer not available'), A('13 Jan', '10:12', 'Kemal Arı', 'Customer not available')] },
+  { cn: 'GLSTR10366', who: 'Seda Erdem', cust: 'LC Waikiki', pcs: 1, kg: 1.4, days: 0,
+    hist: [A('13 Jan', '14:05', 'Erdem Tan', 'Customer refused delivery')] },
+  { cn: 'GLSTR10349', who: 'Gizem Acar', cust: 'Kuşdili Ev Tekstili', pcs: 2, kg: 7.9, days: 3,
+    hist: [A('10 Jan', '15:40', 'Ufuk Bal', 'Premises closed'), A('11 Jan', '12:18', 'Ufuk Bal', 'Customer not available'), A('12 Jan', '16:02', 'Ufuk Bal', 'Customer not available')] },
+  { cn: 'GLSTR10358', who: 'Tolga Uçar', cust: 'Defacto', pcs: 1, kg: 3.1, days: 1,
+    hist: [A('12 Jan', '10:47', 'Serdar Koç', 'Wrong address'), A('12 Jan', '16:20', 'Serdar Koç', 'Wrong address'), A('13 Jan', '13:31', 'Serdar Koç', 'Wrong address')] },
+  { cn: 'GLSTR10424', who: c24.consignee || 'Esra Yalçın', cust: c24.customer || 'Koton', pcs: c24.pieces || 1, kg: c24.weightKg || 5.7, days: 0, oz: true,
+    hist: [A('13 Jan', '11:31', OZ.name, 'Customer not available')] },
+  { cn: 'GLSTR10423', who: c23.consignee || 'Ayşe Koç', cust: c23.customer || 'Moda Tekstil A.Ş.', pcs: c23.pieces || 1, kg: c23.weightKg || 6.4, days: 0, oz: true,
+    hist: [A('13 Jan', '11:58', OZ.name, 'Premises closed')] },
+  { cn: 'GLSTR10379', who: 'İrem Çakır', cust: 'Mavi', pcs: 1, kg: 0.9, days: 1,
+    hist: [A('12 Jan', '12:40', 'Gökhan Sarı', 'Premises closed'), A('13 Jan', '12:55', 'Gökhan Sarı', 'Premises closed')] },
+  { cn: 'GLSTR10382', who: 'Okan Bulut', cust: 'Boyner', pcs: 1, kg: 4.2, days: 1,
+    hist: [A('12 Jan', '15:10', 'Volkan Er', 'Customer not available'), A('13 Jan', '15:48', 'Volkan Er', 'Customer asked to reschedule')] }
+];
+RTO.forEach(function (o) { o.att = o.hist.length; o.last = o.hist[o.hist.length - 1]; o.rto = null; });
+var RET_ADDR = { 'Moda Tekstil A.Ş.': (P.shipper && P.shipper.address) || 'Caferağa Mah., Moda Cad. No:112, Kadıköy, İstanbul 34710', _: 'Return address on the customer contract' };
+var RET_BR = { 'Moda Tekstil A.Ş.': 'KADIKOY', 'Kuşdili Ev Tekstili': 'KADIKOY', Hepsiburada: 'ESENYURT', 'LC Waikiki': 'BAGCILAR', Defacto: 'BAGCILAR', Koton: 'ESENYURT', Mavi: 'BAKIRKOY', Boyner: 'ESENYURT' };
+
+/* ---------- state ---------- */
+var S = { st: 'recon', r: OZ.id, tab: 'cn', all: false, rtab: 'att', sel: {}, pop: null, modal: null, menu: false, toast: null, lblI: 0, scanMsg: '' };
+var BASE = RIDERS.map(function (r) { return { s: JSON.stringify(r.scanned), settled: r.settled, at: r.at }; });
+function reset() {
+  RIDERS.forEach(function (r, i) { r.scanned = JSON.parse(BASE[i].s); r.settled = BASE[i].settled; r.at = BASE[i].at; });
+  RTO.forEach(function (o) { o.rto = null; o.applied = false; });
+}
+function readHash() {
+  var q = new URLSearchParams(location.hash.slice(1)), st = q.get('s') || 'recon';
+  if (['recon', 'recon-rider', 'rto', 'rto-label'].indexOf(st) < 0) st = 'recon';
+  reset();
+  S.st = st === 'rto-label' ? 'rto' : st; S.r = q.get('r') || OZ.id; S.tab = q.get('tab') === 'cash' ? 'cash' : 'cn';
+  S.modal = null; S.pop = null; S.menu = false; S.sel = {}; S.scanMsg = ''; S.rtab = 'att';
+  if (q.get('done') === '1') { var o = RIDERS[3]; o.att.forEach(function (x) { o.scanned[x.cn] = 1; }); o.settled = true; o.at = '17:41'; }
+  if (st === 'rto-label') markRto(['GLSTR10371'], true);
+  render();
+}
+function setHash(st, extra) { history.replaceState(null, '', '#s=' + st + (extra || '')); }
+function toast(t, warn) { S.toast = { t: t, w: warn }; clearTimeout(toast.h); toast.h = setTimeout(function () { S.toast = null; render(); }, 3200); }
+function rider() { return RIDERS.filter(function (x) { return x.id === S.r; })[0] || RIDERS[3]; }
+
+/* ---------- icons ---------- */
+var IC = {
+  menu: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg>',
+  down: '<svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 3.5 5 6.5 8 3.5"/></svg>',
+  back: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10H4M9 4.5 3.5 10 9 15.5"/></svg>',
+  reload: '<svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M16.5 10a6.5 6.5 0 1 1-2-4.7M16.5 3v3.5H13"/></svg>',
+  dl: '<svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3.5 16.5h13"/></svg>',
+  ext: '<svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 3h6v6M17 3l-8 8M15 12v5H3V5h5"/></svg>',
+  scan: '<svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M14 2.5h2.5a1 1 0 0 1 1 1V6M17.5 14v2.5a1 1 0 0 1-1 1H14M6 17.5H3.5a1 1 0 0 1-1-1V14M6 6.5v7M8.5 6.5v7M11.5 6.5v7M14 6.5v7"/></svg>',
+  print: '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5.5 7V2.5h9V7M5.5 14.5h-2a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1h-2M5.5 11.5h9v6h-9z"/></svg>',
+  ret: '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4 3.5 8l4 4"/><path d="M3.5 8h9a4 4 0 0 1 0 8h-3"/></svg>',
+  q: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="7.5"/><path d="M8 8a2 2 0 1 1 2.7 1.9c-.5.2-.7.6-.7 1.1v.5M10 14v.2" stroke-linecap="round"/></svg>',
+  bell: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 14V9a5 5 0 0 1 10 0v5l1.5 1.5h-13zM8.5 17.5a1.6 1.6 0 0 0 3 0"/></svg>'
+};
+
+function shell(title, body) {
+  return '<div class="nav"><button class="ham" data-a="menu">' + IC.menu +
+    (S.menu ? '<div class="nav-menu"><div data-a="nav" data-v="recon" class="' + (S.st !== 'rto' ? 'on' : '') + '">Rider Reconciliation</div>' +
+      '<div data-a="nav" data-v="rto" class="' + (S.st === 'rto' ? 'on' : '') + '">RTO · Attempted Orders</div></div>' : '') +
+    '</button><img src="../shared/gls-logo.png" alt="GLS" style="height:22px;border-radius:3px"><span class="ptitle">' + title + '</span>' +
+    '<div class="navr"><span class="hubpick"><span class="k">Hub</span><span class="v">Beşiktaş (BESIKTAS) ' + IC.down + '</span></span>' +
+    '<span style="color:#aab3cc">13/01/2027 ' + NOW + '</span>' + IC.q + IC.bell + '<span class="avatar">SK</span></div></div>' + body;
+}
+
+/* ---------- 1 · Rider list ---------- */
+function viewList() {
+  var rows = RIDERS.filter(function (r) { return S.all || !r.settled; });
+  var h = '<div class="fbar"><div class="fl"><span class="fchip">Rider ' + IC.down + '</span>' +
+    '<span class="fchip on" data-a="allToggle" style="cursor:pointer">Status: ' + (S.all ? 'All' : 'Non Settled') + ' ' + IC.down + '</span>' +
+    '<button class="lbtn red" data-a="allReset">Reset All</button></div>' +
+    '<div class="fr"><span>View Rider Transactions <button class="lbtn" style="padding:0">here</button> ' + IC.ext + '</span>' +
+    '<button class="btn">Actions ' + IC.down + '</button><button class="btn icon">' + IC.reload + '</button></div></div>';
+  h += '<div class="tpad"><table class="wrap"><colgroup><col style="width:100px"><col style="width:130px"><col style="width:124px"><col style="width:80px"><col style="width:92px"><col style="width:104px">' +
+    '<col style="width:96px"><col style="width:118px"><col style="width:88px"><col style="width:130px"><col style="width:140px"><col style="width:112px"><col style="width:96px"></colgroup>' +
+    '<thead><tr><th>Rider Code</th><th>Rider Name</th><th>Trip</th><th class="num">Assigned</th><th class="num">CN Delivered</th><th class="num">CN Undelivered</th>' +
+    '<th class="num">CN Picked Up</th><th class="num">CN Not Picked Up</th><th class="num">CN Balance</th><th>Cash Balance</th><th>POS Balance</th><th>Status</th><th>Actions</th></tr></thead><tbody>';
+  rows.forEach(function (r) {
+    var b = r.onTrip ? '—' : cnBal(r);
+    h += '<tr class="r' + (r.hero ? ' hl' : '') + '"><td>' + r.id + '</td><td>' + esc(r.n) + '</td><td>' + r.trip + '</td><td class="num">' + r.asg + '</td>' +
+      '<td class="num">' + r.dD + '</td><td class="num">' + r.und + '</td><td class="num">' + r.pP + '</td><td class="num">' + r.np + '</td>' +
+      '<td class="num"><b class="' + (b ? 'bal-x' : 'bal-0') + '">' + b + '</b></td><td>' + money(0) + '</td>' +
+      '<td><span class="posb"><span><b>0</b><small>Slips</small></span><span><b>0.00</b><small>Amount</small></span></span></td>' +
+      '<td>' + (r.settled ? '<span class="stat"><i style="background:#20B249"></i>Settled</span>' : r.onTrip ? '<span class="stat"><i style="background:#1659CB"></i>On trip</span>' : '<span class="stat"><i style="background:red"></i>Non Settled</span>') + '</td>' +
+      '<td>' + (r.onTrip ? '<span style="color:#bfbfbf">Reconcile</span>' : '<button class="lbtn" style="padding:0" data-a="rider" data-v="' + r.id + '">' + (r.settled ? 'View' : 'Reconcile') + '</button>') + '</td></tr>';
+  });
+  return shell('Rider Reconciliation', h + '</tbody></table></div>');
+}
+
+/* ---------- 2 · Reconcile one rider ---------- */
+function infoCard(r) {
+  return '<div class="goback" data-a="nav" data-v="recon">' + IC.back + ' Go Back</div><div class="infocard">' +
+    '<div><div class="hint">Rider Code</div><div class="ct">' + r.id + '</div></div>' +
+    '<div><div class="hint">Rider Name</div><div class="ct">' + esc(r.n) + ' | 📱 ' + r.ph + '</div></div>' +
+    '<div><div class="hint">Vehicle#</div><div class="ct">' + r.veh + ' | ' + r.make + '</div></div>' +
+    '<div><div class="hint">Trip</div><div class="ct">' + r.trip + '</div></div>' +
+    '<div><div class="hint">Hub</div><div class="ct">Beşiktaş (BESIKTAS)</div></div></div>';
+}
+function attTable(r) {
+  if (!r.att.length) return '<div class="empty">No attempted orders on this trip</div>';
+  var h = '<table><colgroup><col style="width:44px"><col style="width:130px"><col style="width:170px"><col style="width:60px"><col style="width:60px"><col style="width:76px"><col><col style="width:120px"></colgroup>' +
+    '<thead><tr><th>S.N.</th><th>CN #</th><th>Consignee</th><th class="num">Pieces</th><th>Stop</th><th class="num">Attempts</th><th>Failure reason</th><th>Scan status</th></tr></thead><tbody>';
+  r.att.forEach(function (x, i) {
+    h += '<tr class="r"><td>' + (i + 1) + '</td><td>' + x.cn + '</td><td>' + esc(x.who) + '</td><td class="num">' + x.pcs + '</td><td>' + (x.stop || '—') + '</td>' +
+      '<td class="num">' + (x.n || 1) + '</td><td>' + esc(x.reason) + ' <span style="color:#bfbfbf">· ' + x.t + '</span></td>' +
+      '<td>' + (r.scanned[x.cn] ? '<span class="chip g">Scanned</span>' : '<span class="chip n">Not Scanned</span>') + '</td></tr>';
+  });
+  return h + '</tbody></table>';
+}
+function puTable(r) {
+  if (!r.pu.length) return '<div class="empty">No pickups on this trip</div>';
+  var h = '<table><colgroup><col style="width:44px"><col style="width:130px"><col style="width:130px"><col style="width:190px"><col style="width:60px"><col style="width:90px"><col><col style="width:120px"></colgroup>' +
+    '<thead><tr><th>S.N.</th><th>Pickup #</th><th>CN #</th><th>Shipper</th><th class="num">Pieces</th><th>Picked at</th><th></th><th>Scan status</th></tr></thead><tbody>';
+  r.pu.forEach(function (x, i) {
+    h += '<tr class="r"><td>' + (i + 1) + '</td><td>' + x.cn + '</td><td>' + x.awb + '</td><td>' + esc(x.who) + '</td><td class="num">' + x.pcs + '</td><td>' + x.t + '</td><td></td>' +
+      '<td>' + (r.scanned[x.cn] ? '<span class="chip g">Scanned</span>' : '<span class="chip n">Not Scanned</span>') + '</td></tr>';
+  });
+  return h + '</tbody></table>';
+}
+function viewRider() {
+  var r = rider(), b = cnBal(r);
+  var attIn = r.att.filter(function (x) { return r.scanned[x.cn]; }).length, puIn = r.pu.filter(function (x) { return r.scanned[x.cn]; }).length;
+  var h = infoCard(r);
+  h += '<div class="tabs"><button class="' + (S.tab === 'cash' ? 'on' : '') + '" data-a="tab" data-v="cash">Cash Balance (' + (0).toFixed(2) + ')</button>' +
+    '<button class="' + (S.tab === 'cn' ? 'on' : '') + '" data-a="tab" data-v="cn">Consignment Balance (' + b + ')</button></div><div class="tcard">';
+  if (S.tab === 'cash') {
+    h += '<div class="note">*Cash Balance Is The Cash To Be Collected Against COD Delivered Consignments</div>' +
+      '<div class="settlerow"><div class="sb"><div class="sbh">COD Reconciliation</div><div><b>Balance: 0.00</b><div class="lite">Cash To Be Collected</div></div>' +
+      '<input class="numin" placeholder="Settle Amount" value="0.00"><button class="btn dis">Settle</button></div>' +
+      '<div class="fr"><button class="btn icon">' + IC.dl + '</button><button class="btn icon">' + IC.reload + '</button></div></div>' +
+      '<div class="settlerow" style="border-top:1px solid var(--line);padding-top:12px"><div class="sb"><div class="sbh">POS Slips</div><div><b>0 Slips · 0.00</b><div class="lite">Card payments to match</div></div></div></div>' +
+      '<div class="empty">No COD consignments on this trip</div>';
+  } else {
+    h += '<div class="scanrow">' + (r.settled ? '' : '<input id="scanIn" placeholder="Scan or type CN # / Pickup #" autocomplete="off"><button class="btn pri" data-a="scan">' + IC.scan + 'Scan</button><span class="res">' + (S.scanMsg || '') + '</span>') +
+      '<div class="bal"><div class="balbox"><small>Attempted orders</small><b class="' + (r.att.length - attIn ? 'bal-x' : 'bal-0') + '">' + attIn + ' / ' + r.att.length + '</b></div>' +
+      '<div class="balbox"><small>Pickups</small><b class="' + (r.pu.length - puIn ? 'bal-x' : 'bal-0') + '">' + puIn + ' / ' + r.pu.length + '</b></div>' +
+      '<div class="balbox"><small>Consignment balance</small><b class="' + (b ? 'bal-x' : 'bal-0') + '">' + b + '</b></div></div></div>';
+    h += '<div class="sec-h">Attempted orders <span class="ct">' + r.att.length + ' undelivered, back to the branch</span></div>' + attTable(r);
+    h += '<div class="sec-h">Pickups <span class="ct">' + r.pu.length + ' picked up, to hand in' + (r.np ? ' · ' + r.np + ' not picked up' : '') + '</span></div>' + puTable(r);
+    h += '<div class="foot"><button class="btn" data-a="sheet">' + IC.print + 'Print trip sheet</button>' +
+      (r.settled ? '<span class="chip g" style="line-height:28px">Reconciled ' + r.at + ' · ' + SELIN + '</span>' + (r.hero ? '<button class="btn pri" data-a="nav" data-v="rto">' + IC.ret + 'Open RTO · Attempted Orders</button>' : '') :
+        '<button class="btn pri" data-a="complete">Mark Reconciled</button>') + '</div>';
+  }
+  return shell('Rider Reconciliation', h + '</div>');
+}
+function doScan() {
+  var r = rider(); if (r.settled) return;
+  var inp = document.getElementById('scanIn'), v = (inp && inp.value || '').trim().toUpperCase().replace(/^(GLSTR\d+)-\d+$/, '$1');
+  var want = r.att.map(function (x) { return x.cn; }).concat(r.pu.map(function (x) { return x.cn; })).filter(function (c) { return !r.scanned[c]; });
+  var all = r.att.map(function (x) { return x.cn; }).concat(r.pu.map(function (x) { return x.cn; }), r.pu.map(function (x) { return x.awb; }));
+  if (!v) v = want[0];
+  var pu = r.pu.filter(function (x) { return x.awb === v; })[0]; if (pu) v = pu.cn;
+  if (!v) S.scanMsg = '<span style="color:#389e0d;font-weight:600">All consignments scanned in</span>';
+  else if (r.scanned[v]) S.scanMsg = '<span style="color:#d46b08;font-weight:600">' + esc(v) + ' already scanned</span>';
+  else if (all.indexOf(v) < 0) S.scanMsg = '<span style="color:#cf1322;font-weight:600">' + esc(v) + ' is not on this rider’s balance</span>';
+  else { r.scanned[v] = 1; S.scanMsg = '<span style="color:#389e0d;font-weight:600">✓ ' + v + ' scanned in at BESIKTAS</span>'; }
+  render(); var i = document.getElementById('scanIn'); if (i) i.focus();
+}
+function complete(force) {
+  var r = rider(), left = cnBal(r);
+  if (left > 0 && !force) { S.modal = { t: 'gap', n: left }; render(); return; }
+  r.settled = true; r.at = '17:41'; S.modal = null; S.scanMsg = '';
+  toast(left ? r.n + ' reconciled with ' + left + ' missing · branch manager alerted' : r.n + ' reconciled · consignment balance 0', !!left);
+  emit('recon.completed'); render();
+}
+
+/* trip sheet: returned orders, signed by the rider and the branch */
+function sheetHtml(r) {
+  var rows = function (list, pu) {
+    if (!list.length) return '<tr><td colspan="7" style="text-align:center;color:#777">None</td></tr>';
+    return list.map(function (x, i) {
+      return '<tr><td>' + (i + 1) + '</td><td>' + (pu ? x.cn + '<br>' + x.awb : x.cn) + '</td><td>' + esc(x.who) + '</td><td style="text-align:right">' + x.pcs + '</td>' +
+        '<td>' + (pu ? 'Picked up ' + x.t : esc(x.reason) + ' · ' + x.t) + '</td><td style="text-align:right">' + (pu ? '—' : (x.n || 1)) + '</td><td style="text-align:center">' + (r.scanned[x.cn] ? '✓' : '✗ missing') + '</td></tr>';
+    }).join('');
+  };
+  var head = '<thead><tr><th style="width:26px">#</th><th style="width:120px">' + '%K%' + '</th><th>%W%</th><th style="width:44px">Pcs</th><th>%R%</th><th style="width:56px">Attempts</th><th style="width:70px">Received</th></tr></thead>';
+  var pcsA = r.att.reduce(function (a, x) { return a + x.pcs; }, 0), pcsP = r.pu.reduce(function (a, x) { return a + x.pcs; }, 0);
+  return '<div class="sheet"><div class="sh-top"><img src="../shared/gls-logo.png" alt="GLS" style="height:26px"><h3>Trip sheet · returns to branch</h3>' +
+    '<div class="r">GLS Türkiye · Beşiktaş (BESIKTAS)<br>Printed 13/01/2027 ' + NOW + '</div></div>' +
+    '<div class="meta"><div><small>Rider</small><b>' + esc(r.n) + ' (' + r.id + ')</b></div><div><small>Trip</small><b>' + r.trip + '</b></div>' +
+    '<div><small>Vehicle</small><b>' + r.veh + '</b></div><div><small>Date</small><b>13/01/2027</b></div>' +
+    '<div><small>Assigned</small><b>' + r.asg + '</b></div><div><small>Delivered</small><b>' + r.dD + '</b></div>' +
+    '<div><small>Undelivered</small><b>' + r.und + '</b></div><div><small>Picked up / not picked up</small><b>' + r.pP + ' / ' + r.np + '</b></div></div>' +
+    '<h4>Attempted orders returned (' + r.att.length + ')</h4><table>' + head.replace('%K%', 'CN #').replace('%W%', 'Consignee').replace('%R%', 'Failure reason') + '<tbody>' + rows(r.att, false) + '</tbody></table>' +
+    '<h4>Pickups handed in (' + r.pu.length + ')</h4><table>' + head.replace('%K%', 'Pickup # / CN #').replace('%W%', 'Shipper').replace('%R%', 'Note') + '<tbody>' + rows(r.pu, true) + '</tbody></table>' +
+    '<div class="tot"><span>Parcels returned: <b>' + (r.att.length + r.pu.length) + '</b> (' + (pcsA + pcsP) + ' pcs)</span><span>Received at branch: <b>' + nScanned(r) + '</b></span>' +
+    '<span>COD collected: <b>' + money(0) + '</b></span><span>POS slips: <b>0</b></span></div>' +
+    '<div class="decl">I confirm I handed over the parcels marked received above.</div>' +
+    '<div class="sign"><div>Rider signature<br>' + esc(r.n) + '</div><div>Branch staff signature<br>' + SELIN + ' · Branch manager</div></div></div>';
+}
+function viewSheet() {
+  var r = rider();
+  return '<div class="modal-bg" data-a="closeM"><div class="modal sheet-m" data-a="noop"><div class="modal-h">' + IC.print + 'Trip sheet · ' + esc(r.n) + ' · ' + r.trip +
+    '<button class="x" data-a="closeM">×</button></div><div class="modal-b" style="background:#f5f5f5">' + sheetHtml(r) + '</div>' +
+    '<div class="modal-f"><button class="btn" data-a="closeM">Close</button><button class="btn pri" data-a="print">' + IC.print + 'Print</button></div></div></div>';
+}
+
+/* ---------- 3 · RTO · attempted orders ---------- */
+function viewRto() {
+  var att = RTO.filter(function (o) { return !o.rto; }), done = RTO.filter(function (o) { return o.rto; });
+  var rows = S.rtab === 'done' ? done : att;
+  var selN = Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).length, allOn = rows.length && rows.every(function (o) { return S.sel[o.cn]; });
+  var h = '<div class="tabs" style="margin:10px 8px 0;background:#fff;padding:0 14px"><button class="' + (S.rtab === 'att' ? 'on' : '') + '" data-a="rtab" data-v="att">Attempted (' + att.length + ')</button>' +
+    '<button class="' + (S.rtab === 'done' ? 'on' : '') + '" data-a="rtab" data-v="done">Marked return (' + done.length + ')</button></div>';
+  h += '<div class="fbar" style="margin-top:0;border-top:0"><div class="fl"><span class="fchip">Rider ' + IC.down + '</span><span class="fchip">Failure reason ' + IC.down + '</span>' +
+    '<span class="fchip">Customer ' + IC.down + '</span><button class="lbtn red">Reset All</button></div><div class="fr">' +
+    (selN ? '<button class="btn pri" data-a="bulk">' + IC.ret + 'Mark return (' + selN + ')</button>' : '') +
+    '<button class="btn icon">' + IC.dl + '</button><button class="btn icon">' + IC.reload + '</button></div></div>';
+  h += '<div class="tpad"><table><colgroup><col style="width:36px"><col style="width:112px"><col style="width:130px"><col style="width:140px"><col style="width:50px">' +
+    '<col style="width:76px"><col style="width:190px"><col style="width:118px"><col style="width:110px"><col style="width:76px"><col style="width:170px"></colgroup>' +
+    '<thead><tr><th>' + (S.rtab === 'att' && rows.length ? '<span class="cb' + (allOn ? ' on' : '') + '" data-a="selAll"></span>' : '') + '</th><th>CN #</th><th>Consignee</th><th>Customer</th><th class="num">Pcs</th>' +
+    '<th class="num">Attempts</th><th>Last failure reason</th><th>Last attempt</th><th>Rider</th><th class="num">At branch</th><th>' + (S.rtab === 'done' ? 'Return CN' : 'Action') + '</th></tr></thead><tbody>';
+  if (!rows.length) h += '<tr><td colspan="11" style="text-align:center;color:#bfbfbf;height:70px">No data</td></tr>';
+  rows.forEach(function (o) {
+    h += '<tr class="r' + (o.oz ? ' hl' : '') + '"><td>' + (o.rto ? '' : '<span class="cb' + (S.sel[o.cn] ? ' on' : '') + '" data-a="sel" data-v="' + o.cn + '"></span>') + '</td>' +
+      '<td>' + o.cn + '</td><td>' + esc(o.who) + '</td><td>' + esc(o.cust) + '</td><td class="num">' + o.pcs + '</td>' +
+      '<td class="num"><button class="lbtn" data-a="hist" data-v="' + o.cn + '" title="Attempt history" style="padding:0"><span class="att">' + o.att + '</span></button></td>' +
+      '<td title="' + esc(o.last.reason) + '">' + esc(o.last.reason) + '</td><td>' + o.last.d + ', ' + o.last.t + '</td><td>' + esc(o.last.who) + '</td>' +
+      '<td class="num">' + (o.days ? o.days + ' d' : 'today') + '</td>' +
+      '<td>' + (o.rto ? '<button class="lbtn" style="padding:0" data-a="label" data-v="' + o.cn + '">' + o.rto + '</button> <span class="chip g">Label printed</span>' :
+        '<button class="btn pri" data-a="mark" data-v="' + o.cn + '">' + IC.ret + 'Mark return</button>') + '</td></tr>';
+  });
+  return shell('RTO · Attempted Orders', h + '</tbody></table></div>');
+}
+function histPop() {
+  var o = RTO.filter(function (x) { return x.cn === S.pop.cn; })[0]; if (!o) return '';
+  var h = '<div class="pop" style="left:' + S.pop.x + 'px;top:' + S.pop.y + 'px"><h4>' + o.cn + ' · ' + o.att + ' attempt' + (o.att > 1 ? 's' : '') + '</h4><table><tbody>';
+  o.hist.forEach(function (a, i) { h += '<tr><td style="width:30px">' + (i + 1) + '</td><td style="width:110px">' + a.d + ', ' + a.t + '</td><td style="width:100px">' + esc(a.who) + '</td><td>' + esc(a.reason) + '</td></tr>'; });
+  return h + '</tbody></table></div>';
+}
+/* one button: mark RTO → return consignment RTO-<CN> + label → print; scanning the label onto the parcel applies it */
+function markRto(cns, silent) {
+  cns.forEach(function (cn) { var o = RTO.filter(function (x) { return x.cn === cn; })[0]; if (o && !o.rto) { o.rto = 'RTO-' + cn; o.applied = false; } delete S.sel[cn]; });
+  S.modal = { t: 'label', cns: cns.slice() }; S.lblI = 0;
+  if (!silent) emit('rto.marked');
+}
+function retInfo(o) {
+  var br = RET_BR[o.cust] || 'ESENYURT';
+  return { br: br, route: br === 'KADIKOY' ? 'BESIKTAS → IST_EU_HUB → IST_AS_HUB → ' + br : 'BESIKTAS → IST_EU_HUB → ' + br, addr: RET_ADDR[o.cust] || RET_ADDR._ };
+}
+function why(o) { return o.att + ' attempt' + (o.att > 1 ? 's' : '') + ' · ' + o.last.reason; }
+function labelSvg(o) {
+  var ri = retInfo(o), bars = '', x = 24, seed = 0;
+  for (var i = 0; i < o.rto.length; i++) seed += o.rto.charCodeAt(i) * (i + 3);
+  while (x < 306) { seed = (seed * 9301 + 49297) % 233280; var w = 1 + (seed % 4); bars += '<rect x="' + x + '" y="298" width="' + w + '" height="62" fill="#111"/>'; x += w + 1 + (seed % 3); }
+  return '<svg viewBox="0 0 330 430" xmlns="http://www.w3.org/2000/svg" font-family="Arial, sans-serif">' +
+    '<rect width="330" height="430" fill="#fff"/>' +
+    '<rect x="14" y="14" width="52" height="24" rx="3" fill="#ffd100"/><text x="40" y="31" text-anchor="middle" font-size="14" font-weight="800" fill="#0a1c6b">GLS</text>' +
+    '<rect x="196" y="12" width="120" height="28" fill="#111"/><text x="256" y="31" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">RETURN · RTO</text>' +
+    '<line x1="14" y1="50" x2="316" y2="50" stroke="#111"/>' +
+    '<text x="14" y="68" font-size="9" fill="#555">FROM</text><text x="14" y="82" font-size="11" font-weight="700">GLS Beşiktaş branch (BESIKTAS)</text>' +
+    '<text x="14" y="96" font-size="9.5">Balmumcu Mah., Çevirmeci Cad. No:16, Beşiktaş</text>' +
+    '<text x="14" y="118" font-size="9" fill="#555">RETURN TO</text><text x="14" y="134" font-size="13" font-weight="700">' + esc(o.cust) + '</text>' +
+    '<text x="14" y="149" font-size="9.5">' + esc(ri.addr.length > 58 ? ri.addr.slice(0, 58) + '…' : ri.addr) + '</text>' +
+    '<line x1="14" y1="164" x2="316" y2="164" stroke="#111"/>' +
+    '<text x="14" y="190" font-size="28" font-weight="800">' + ri.br + '</text><text x="316" y="190" text-anchor="end" font-size="11">' + o.pcs + ' pc · ' + o.kg.toFixed(1) + ' kg</text>' +
+    '<text x="14" y="210" font-size="9.5">' + ri.route + '</text>' +
+    '<line x1="14" y1="222" x2="316" y2="222" stroke="#111"/>' +
+    '<text x="14" y="240" font-size="9" fill="#555">ORIGINAL CN</text><text x="120" y="240" font-size="11" font-weight="700">' + o.cn + '</text>' +
+    '<text x="14" y="256" font-size="9" fill="#555">REASON</text><text x="120" y="256" font-size="10">' + esc(why(o)) + '</text>' +
+    '<text x="14" y="272" font-size="9" fill="#555">CREATED</text><text x="120" y="272" font-size="10">13/01/2027 ' + NOW + ' · ' + SELIN + '</text>' +
+    bars + '<text x="165" y="380" text-anchor="middle" font-size="14" font-weight="700" letter-spacing="1">' + o.rto + '</text>' +
+    '<text x="165" y="410" text-anchor="middle" font-size="9" fill="#555">Next: branch → hub run BESIKTAS_EU_000052 · 18:30</text></svg>';
+}
+function viewLabel() {
+  var cns = S.modal.cns, o = RTO.filter(function (x) { return x.cn === cns[S.lblI]; })[0];
+  var h = '<div class="modal-bg" data-a="closeM"><div class="modal" data-a="noop"><div class="modal-h">' + IC.ret + (cns.length > 1 ? cns.length + ' marked return · labels printed' : o.cn + ' marked return · label printed') +
+    '<button class="x" data-a="closeM">×</button></div><div class="modal-b">';
+  if (cns.length > 1) h += '<div class="lbl-tabs">' + cns.map(function (c, i) {
+    var x = RTO.filter(function (y) { return y.cn === c; })[0];
+    return '<button data-a="lblI" data-v="' + i + '" class="' + (i === S.lblI ? 'on' : '') + '">' + x.rto + '</button>'; }).join('') + '</div>';
+  h += '<div class="lbl-wrap">' + labelSvg(o) + '<div class="steps">' +
+    '<div class="st"><b>✓</b><div>Marked return<small>' + o.cn + ' · ' + esc(why(o)) + '</small></div></div>' +
+    '<div class="st"><b>✓</b><div>Return journey created<small>' + o.rto + ' → ' + esc(o.cust) + ' · ' + retInfo(o).route + '</small></div></div>' +
+    '<div class="st"><b>✓</b><div>Return label printed<small>Branch label printer · 100 × 150 mm · stick it on the parcel; it goes on the 18:30 branch → hub run</small></div></div>' +
+    '<div style="display:flex;gap:8px;margin-top:4px"><button class="btn" data-a="reprint">' + IC.print + ' Reprint</button></div>' +
+    '</div></div></div><div class="modal-f">' +
+    (cns.length > 1 && S.lblI < cns.length - 1 ? '<button class="btn" data-a="lblI" data-v="' + (S.lblI + 1) + '">Next label ›</button>' : '') +
+    '<button class="btn pri" data-a="closeM">Done</button></div></div></div>';
+  return h;
+}
+function viewGap() {
+  return '<div class="modal-bg" data-a="closeM"><div class="modal sm" data-a="noop"><div class="modal-h">Please confirm<button class="x" data-a="closeM">×</button></div>' +
+    '<div class="modal-b">' + S.modal.n + ' consignment' + (S.modal.n > 1 ? 's are' : ' is') + ' not scanned in. Mark reconciled anyway? They are marked missing on the rider and the branch manager is alerted.</div>' +
+    '<div class="modal-f"><button class="btn" data-a="closeM">Keep scanning</button><button class="btn danger" data-a="force">Reconcile with missing</button></div></div></div>';
+}
+
+/* ---------- render + events ---------- */
+function render() {
+  var h = S.st === 'recon-rider' ? viewRider() : S.st === 'rto' ? viewRto() : viewList();
+  if (S.pop) h += histPop();
+  if (S.modal && S.modal.t === 'label') h += viewLabel();
+  if (S.modal && S.modal.t === 'gap') h += viewGap();
+  if (S.modal && S.modal.t === 'sheet') h += viewSheet();
+  if (S.toast) h += '<div class="msg' + (S.toast.w ? ' w' : '') + '"><i></i>' + esc(S.toast.t) + '</div>';
+  document.getElementById('app').innerHTML = h;
+  document.title = S.st === 'rto' ? 'RTO · Attempted Orders' : 'Rider Reconciliation';
+}
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-a]');
+  if (!b) { if (S.pop || S.menu) { S.pop = null; S.menu = false; render(); } return; }
+  var a = b.getAttribute('data-a'), v = b.getAttribute('data-v');
+  if (a === 'noop') return;
+  if (a !== 'hist') S.pop = null;
+  if (a !== 'menu') S.menu = false;
+  if (a === 'menu') { S.menu = !S.menu; render(); return; }
+  if (a === 'nav') { S.st = v; S.modal = null; S.scanMsg = ''; setHash(v); render(); return; }
+  if (a === 'allToggle') { S.all = !S.all; render(); return; }
+  if (a === 'allReset') { S.all = false; render(); return; }
+  if (a === 'rider') { S.st = 'recon-rider'; S.r = v; S.tab = 'cn'; S.scanMsg = ''; setHash('recon-rider', '&r=' + v); render(); var i = document.getElementById('scanIn'); if (i) i.focus(); return; }
+  if (a === 'tab') { S.tab = v; render(); return; }
+  if (a === 'scan') { doScan(); return; }
+  if (a === 'complete') { complete(false); return; }
+  if (a === 'force') { complete(true); return; }
+  if (a === 'sheet') { S.modal = { t: 'sheet' }; render(); return; }
+  if (a === 'print') { var pa = document.getElementById('printArea'); pa.innerHTML = sheetHtml(rider()); document.body.classList.add('printing'); try { window.print(); } catch (x) { } document.body.classList.remove('printing'); return; }
+  if (a === 'closeM') { if (e.target !== b && b.classList.contains('modal-bg')) return; S.modal = null; render(); return; }
+  if (a === 'rtab') { S.rtab = v; S.sel = {}; render(); return; }
+  if (a === 'sel') { S.sel[v] = !S.sel[v]; render(); return; }
+  if (a === 'selAll') { var on = !RTO.filter(function (o) { return !o.rto; }).every(function (o) { return S.sel[o.cn]; }); RTO.forEach(function (o) { if (!o.rto) S.sel[o.cn] = on; }); render(); return; }
+  if (a === 'hist') { var rc = b.getBoundingClientRect(); S.pop = S.pop && S.pop.cn === v ? null : { cn: v, x: Math.min(innerWidth - 460, rc.left), y: rc.bottom + window.scrollY + 6 }; render(); return; }
+  if (a === 'mark') { markRto([v]); toast(v + ' marked return · label RTO-' + v + ' printed'); render(); return; }
+  if (a === 'bulk') { var l = Object.keys(S.sel).filter(function (k) { return S.sel[k]; }); markRto(l); toast(l.length + ' marked return · ' + l.length + ' labels printed'); render(); return; }
+  if (a === 'label') { S.modal = { t: 'label', cns: [v] }; S.lblI = 0; render(); return; }
+  if (a === 'lblI') { S.lblI = +v; render(); return; }
+  if (a === 'reprint') { toast('Label sent to the printer again'); render(); return; }
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter' && e.target.id === 'scanIn') { doScan(); return; }
+  if (e.key === 'Escape' && (S.modal || S.pop)) { S.modal = null; S.pop = null; render(); return; }
+  if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || window.parent === window) return;
+  if (['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'f', 'F'].indexOf(e.key) >= 0) { e.preventDefault(); try { parent.postMessage({ gls: 'key', key: e.key }, '*'); } catch (x) { } }
+});
+window.addEventListener('hashchange', readHash);
+readHash();
+})();
+</script>
+</body>
+</html>
