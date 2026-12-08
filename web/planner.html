@@ -85,6 +85,7 @@ button{cursor:pointer}
 .btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
 .btn.pri:hover{background:var(--brand-hover);color:#fff}
 .btn.sm{padding:3px 8px;font-size:12px}
+.lp .foot .btn.sm{min-height:32px;padding:5px 12px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.ghost{border-color:transparent;background:transparent;color:var(--brand);padding-left:4px;padding-right:4px}
 .chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap;line-height:18px}
@@ -107,7 +108,7 @@ body.showfit .fit{display:inline-block}
 .tabs .n{font-weight:500;color:var(--ink-4);margin-left:4px}
 /* mockup bar */
 .mockbar{position:fixed;left:12px;bottom:10px;z-index:40;display:flex;align-items:center;gap:10px;background:#fff;border:1px dashed #B9A6F0;border-radius:10px;padding:5px 8px 5px 12px;box-shadow:var(--shadow-lg);font-size:12px}
-.mockbar .lab{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--ai);text-transform:uppercase}
+.mockbar .lab{font-size:11.5px;font-weight:700;color:var(--ai)}
 .mockbar .seg button{padding:3px 9px;font-size:12px}
 .mockbar label{display:flex;align-items:center;gap:5px;color:var(--ink-3);white-space:nowrap}
 /* PLAN */
@@ -127,7 +128,7 @@ body.showfit .fit{display:inline-block}
 .lp .list{flex:1;overflow:auto;padding:8px}
 .lp .foot{border-top:1px solid var(--line);padding:9px 10px;display:flex;flex-direction:column;gap:7px;background:var(--surface-2);border-radius:0 0 8px 8px}
 .foot .row{display:flex;align-items:center;gap:6px}
-.foot select{flex:1;min-width:0;border:1px solid var(--line-strong);border-radius:4px;padding:4px 6px;font-size:12.5px;background:#fff}
+.foot select{flex:1;min-width:0;border:1px solid #8A8F98;border-radius:4px;padding:4px 6px;font-size:12.5px;background:#fff}
 .tcard{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:7px;display:grid;grid-template-columns:20px 1fr;gap:4px 8px;cursor:pointer;background:#fff}
 .tcard.on{border-color:var(--tc);box-shadow:0 0 0 1px var(--tc) inset}
 .tcard.draft{border-style:dashed}
@@ -142,11 +143,14 @@ body.showfit .fit{display:inline-block}
 .tcard input{margin-top:3px}
 .hintbox{font-size:12px;color:var(--ink-3);padding:2px 4px 8px}
 .ugrp{margin-bottom:10px}
-.ugrp h4{margin:4px 2px 5px;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);display:flex;gap:6px;align-items:center}
+.ugrp h4{margin:4px 2px 5px;font-size:12.5px;font-weight:600;color:var(--ink-3);display:flex;gap:6px;align-items:center}
 .urow{display:grid;grid-template-columns:18px 1fr auto;gap:2px 8px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;margin-bottom:5px;background:#fff;cursor:pointer;font-size:12.5px}
 .urow.sel{background:var(--brand-weak);border-color:#AFC8F0}
 .urow .t{font-weight:600}
 .urow .d{grid-column:2/4;font-size:11.5px;color:var(--ink-3)}
+.urow .d .who{color:var(--ink-2);font-weight:500}
+.urow .d.why{color:var(--ink-3);font-style:italic}
+.urow .svc{font-size:10px;font-weight:700;color:var(--warn,#B4540A);border:1px solid currentColor;border-radius:3px;padding:0 4px;margin-left:4px;vertical-align:1px}
 .pk{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:3px;font-size:9.5px;font-weight:700;color:#fff;background:var(--warn)}
 .cgrid{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
 .cgrid .mapcard{order:-1;min-width:0;flex:1}
@@ -202,7 +206,7 @@ svg.rmap{width:100%;height:100%;display:block;background:#F2F2EF}
 .nitem .tt{font-weight:600;font-size:13px}
 .nitem .tx{font-size:12.5px;color:var(--ink-3)}
 .nitem .acts{display:flex;flex-direction:column;gap:5px;align-items:flex-end}
-.nsub{padding:6px 14px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);background:var(--surface-2);border-bottom:1px solid var(--line)}
+.nsub{padding:6px 14px;font-size:12px;font-weight:600;color:var(--ink-3);background:var(--surface-2);border-bottom:1px solid var(--line)}
 table.tt{width:100%;border-collapse:collapse;font-size:13px}
 .tt th{text-align:left;font-size:12px;font-weight:600;color:var(--ink-3);padding:8px 10px;border-bottom:1px solid var(--line);background:var(--surface-2);white-space:nowrap}
 .tt td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -237,7 +241,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:13px}
 .orow{display:grid;grid-template-columns:20px 112px minmax(0,1fr) 62px 30px 36px 128px;gap:8px;padding:7px 16px;border-bottom:1px solid #F1EFEB;font-size:12.5px;align-items:center}
 .orow.hd{background:#fff;font-weight:600;font-size:11.5px;color:var(--ink-3)}
 .orow.gone>span:not(.keep){text-decoration:line-through;color:var(--ink-4)}
-.btn.danger{background:#DC2626;border-color:#DC2626;color:#fff}.btn.danger:disabled{background:#F3F4F6;border-color:var(--line-strong);color:var(--ink-4)}
+.btn.danger{background:#DC2626;border-color:#DC2626;color:#fff}.btn.danger:disabled{background:#F3F4F6;border-color:var(--line-strong);color:#6B6B6B}
 .srow{display:grid;grid-template-columns:28px 44px 1fr auto;gap:8px;padding:6px 16px;border-bottom:1px solid #F1EFEB;font-size:12.5px;align-items:center}
 .srow .ix{color:var(--ink-4);font-size:11px;text-align:right}
 .srow.next{background:#FFFBEB}
@@ -257,7 +261,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:13px}
 .pick.dis{opacity:.6}
 .pick .why{grid-column:2/5;font-size:11.5px;color:var(--ok)}
 .rec{font-size:10.5px;font-weight:700;color:#fff;background:var(--ok);border-radius:3px;padding:0 5px;margin-left:6px}
-.sec{font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);margin:6px 0 6px}
+.sec{font-size:12.5px;font-weight:600;color:var(--ink-3);margin:6px 0 6px}
 .toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--nav);color:#fff;padding:9px 16px;border-radius:8px;font-size:13px;z-index:60;box-shadow:var(--shadow-lg)}
 
 .mlmap{position:absolute;inset:0}
@@ -265,23 +269,23 @@ table.tt{width:100%;border-collapse:collapse;font-size:13px}
 .mlnote{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;background:#fff;border:1px solid #E5E5E5;border-radius:6px;padding:7px 14px;font-size:12px;color:#555;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .mapwrap .maplibregl-ctrl-attrib{font-size:10px}
 .mzl{text-align:center;line-height:1.15;pointer-events:none;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
-.mzl b{display:block;font-size:12px;font-weight:700}.mzl small{display:block;font-size:9px;color:#555;font-weight:500}
+.mzl b{display:block;font-size:12px;font-weight:700}.mzl small{display:block;font-size:11px;color:#555;font-weight:500}
 .mbrw{width:16px;height:16px}
 .mbr{display:block;width:16px;height:16px;border-radius:3px;background:#0B1F44;border:1.5px solid #fff;box-sizing:border-box;color:#FFD100;font-size:10px;font-weight:800;line-height:13px;text-align:center}
 .mbl{position:absolute;right:20px;top:0;white-space:nowrap;font-size:11px;font-weight:700;color:#0B1F44;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
 .mpk{width:12px;height:12px;border-radius:2px;border:1.2px solid #fff;box-sizing:border-box;color:#fff;font-size:8px;font-weight:800;line-height:10px;text-align:center;box-shadow:0 0 0 .5px rgba(0,0,0,.25)}
 .mnx{font-size:10px;font-weight:700;background:#fff;border:1px solid;border-radius:3px;padding:0 4px;white-space:nowrap;pointer-events:none}
 .mnum{font-size:9.5px;font-weight:700;pointer-events:none;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
-.mins{font-size:10px;font-weight:700;color:#D9480F;background:#fff;border-radius:3px;padding:1px 5px;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.2);pointer-events:none}
-.mun{width:12px;height:12px;border-radius:50%;border:2.4px solid #D9480F;background:#fff;box-sizing:border-box;cursor:pointer;color:#D9480F;font-size:8.5px;font-weight:800;line-height:9px;text-align:center}
+.mins{font-size:10px;font-weight:700;color:#B93C0B;background:#fff;border-radius:3px;padding:1px 5px;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.2);pointer-events:none}
+.mun{width:12px;height:12px;border-radius:50%;border:2.4px solid #C2410C;background:#fff;box-sizing:border-box;cursor:pointer;color:#B93C0B;font-size:8.5px;font-weight:800;line-height:9px;text-align:center}
 .mun.pk{width:14px;height:14px;border-radius:2px}
-.mun.sel{background:#D9480F;color:#fff}
+.mun.sel{background:#C2410C;border-color:#C2410C;color:#fff}
 .mun.sel::after{content:'';position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border:2.2px solid #D9480F;border-radius:50%;box-sizing:border-box;animation:mlp 1.6s infinite;pointer-events:none}
 @keyframes mlp{0%{transform:scale(.65);opacity:1}50%{transform:scale(1.45);opacity:.15}100%{transform:scale(.65);opacity:1}}
 .mcrw{width:20px;height:20px;cursor:pointer}
-.mcr{display:block;width:20px;height:20px;border-radius:50%;box-sizing:border-box;font-size:9px;font-weight:700;line-height:16px;text-align:center}
+.mcr{display:block;width:20px;height:20px;border-radius:50%;box-sizing:border-box;font-size:10px;font-weight:700;line-height:16px;text-align:center}
 .mcl{position:absolute;left:24px;top:2px;white-space:nowrap;font-size:11px;font-weight:600;color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
-.mcb{position:absolute;left:12px;top:-8px;width:14px;height:14px;border-radius:50%;color:#fff;font-size:9px;font-weight:700;line-height:14px;text-align:center}
+.mcb{position:absolute;left:12px;top:-8px;width:15px;height:15px;border-radius:50%;color:#fff;font-size:10px;font-weight:700;line-height:14px;text-align:center}
 .maplibregl-popup-content{padding:5px 9px;font:12px 'Open Sans',sans-serif}
 .dgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;height:calc(100vh - 54px - 268px);min-height:520px}
 .inbox{display:flex;flex-direction:column;min-height:0;min-width:0}
@@ -317,7 +321,20 @@ table.tt{width:100%;border-collapse:collapse;font-size:13px}
 .ghead .gcnt{min-width:18px;text-align:center;border-radius:9px;font-size:11px;font-weight:700;background:#E5E3DF;color:var(--ink-2);padding:0 5px}
 .adet{padding:6px 12px 9px 40px;background:var(--brand-weak);border-bottom:1px solid var(--line);font-size:12px;color:var(--ink-2)}
 .adet .mrow{display:grid;grid-template-columns:minmax(0,1fr) 110px 88px;gap:8px;padding:2px 0;border-bottom:1px dashed #D6E2F5}
-.aempty{padding:28px 16px;text-align:center;color:var(--ink-3);font-size:13px}
+.aempty{padding:28px 16px 8px;text-align:center;color:var(--ink-3);font-size:13px}
+.ahint{margin:14px 16px;padding:12px 14px;border:1px dashed var(--line-strong);border-radius:8px;color:var(--ink-3);font-size:12.5px;line-height:1.5}
+.ahint b{color:var(--ink-2);font-weight:600}
+.mclu{display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 4px;border-radius:14px;background:#fff;border:1px solid var(--line-strong);box-shadow:0 1px 3px rgba(0,0,0,.18);font-size:11.5px;font-weight:600;color:var(--ink-2);white-space:nowrap;cursor:default}
+.mclu .n{display:inline-block;min-width:20px;height:20px;border-radius:10px;background:var(--brand);color:#fff;text-align:center;line-height:20px;font-size:11px}
+.mclu .r{display:inline-block;min-width:16px;height:16px;border-radius:8px;background:#B91C1C;color:#fff;text-align:center;line-height:16px;font-size:10px;margin-left:2px}
+html,body{overflow-x:clip}
+.narrow{display:none}
+@media (max-width:900px){.narrow{display:block;position:fixed;inset:0;z-index:200;background:var(--nav);color:#fff;padding:40px 28px;font-size:16px;line-height:1.5}.narrow b{display:block;font-size:20px;margin-bottom:8px}}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.appbar :focus-visible{outline-color:#fff}
+button:focus:not(:focus-visible){outline:none}
+.btn:active:not(:disabled),.seg button:active,.tabs button:active{transform:translateY(1px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 .agsum{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;padding:7px 12px;border-bottom:1px solid var(--line);background:var(--ai-weak);font-size:12px}
 .agsum>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dmap{min-width:0}
@@ -365,7 +382,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:13px}
 .arun .hd{display:flex;align-items:center;gap:8px}
 .arun .kv{display:grid;grid-template-columns:150px 1fr;gap:3px 10px;margin-top:8px}.arun .kv>span:nth-child(odd){color:var(--ink-3)}
 .arun .note{margin-top:10px;padding:7px 10px;border-radius:6px;background:var(--ai-weak);color:var(--ink-2)}
-.arun .sec{margin-top:12px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)}
+.arun .sec{margin-top:12px;font-size:12px;font-weight:600;color:var(--ink-3)}
 .arun .res div{padding:6px 0;border-bottom:1px solid var(--line)}
 .arun .left{display:flex;align-items:center;gap:8px;margin-top:8px;padding:7px 10px;border-radius:6px;background:var(--warn-weak);color:var(--warn)}
 .arun .ft{display:flex;align-items:center;gap:8px;margin-top:10px}
@@ -379,6 +396,7 @@ table.tt{width:100%;border-collapse:collapse;font-size:13px}
 .mlsvgm .mzl,.mlsvgm .mnx,.mlsvgm .mnum,.mlsvgm .mins{pointer-events:none}
 </style></head>
 <body>
+<div class="narrow" role="note"><b>Plan &amp; Dispatch is a desktop screen</b>Open it on a laptop or a screen at least 1000px wide. Couriers use the GLS courier app on their phones.</div>
 <header class="appbar"><div class="appbar-in" id="bar"></div></header>
 <main id="main"></main>
 <div class="mockbar" id="mock"></div>
@@ -565,7 +583,7 @@ function ctxLM(){var C={k:'lm'},cl=PPL.courierLM||{},cg=PPL.consignee||{},fe=DM.
   var FMM=ctxMAHFM();
   C.PK=pkRows(PK0,function(k){return 'PU-BSK-000'+(410+k);},function(m,t){var i=FMM[t].indexOf(m);return C.MAH[t][(i<0?0:i)%C.MAH[t].length];});
   var tk=HP.hubToBranchTrip||'IST_EU_HUB000327',TKR=['Off hub truck '+tk+' · in 08:30 · after the 07:30 plan run','Aktarma kamyonu '+tk+' · 08:30’da geldi · 07:30 planından sonra'];
-  C.UD=[{id:HP.cn||'GLSTR10421',type:'del',cons:cg.name||'Can Yılmaz',mah:'Sinanpaşa',addr:'Ihlamurdere Cad. No:38 D:5',zi:0,grp:'truck',r:[TKR[0]+' · '+(HP.pieces||2)+' pcs · '+(HP.service||'EXPRESS'),TKR[1]+' · '+(HP.pieces||2)+' parça · '+(HP.service||'EXPRESS')],age:0,kg:HP.weightKg||6.4,vis:[0],past:false,n:1,
+  C.UD=[{id:HP.cn||'GLSTR10421',type:'del',cons:cg.name||'Can Yılmaz',mah:'Sinanpaşa',addr:'Ihlamurdere Cad. No:38 D:5',zi:0,grp:'truck',r:[TKR[0]+' · '+(HP.pieces||2)+' pcs · '+(HP.service||'EXPRESS'),TKR[1]+' · '+(HP.pieces||2)+' parça · '+(HP.service||'EXPRESS')],age:0,kg:HP.weightKg||6.4,vis:[0],past:false,n:1,svc:HP.service||'EXPRESS',
     hero:true,pref:HP.lmTrip||'BESIKTAS000087',ll:[cg.lat||41.0449,cg.lng||29.0021],sn:HP.lmStop||4,eta:'11:02',lg:'C',pcs:HP.pieces||2}];
   [['GLSTR10410',2],['GLSTR10412',5],['GLSTR10413',1],['GLSTR10414',3],['GLSTR10415',4],['GLSTR10418',0],['GLSTR10420',2],['GLSTR10422',5],['GLSTR10425',3]].forEach(function(a,k){var p=pc(a[0]);
     C.UD.push({id:a[0],type:'del',cons:p.consignee||C.CONS[k],mah:C.MAH[a[1]][k%C.MAH[a[1]].length],zi:a[1],grp:'truck',r:TKR,age:0,kg:p.weightKg||2,vis:[0],past:false,n:1});});
@@ -775,6 +793,7 @@ function mlFit(mid,anim){var m=ML[mid],sp=MLSPEC[mid];if(m&&!m.map){svgDraw(mid)
 function mlEnsure(mid){var m=ML[mid];if(m)return m;m=ML[mid]={el:document.createElement('div'),map:null,ok:false,fail:false,mk:[],fitKey:null,z:0};m.el.className='mlmap';m.el.setAttribute('data-ml',mid);
   if(MLOFF||!window.maplibregl){m.fail=true;return m;}
   try{m.map=new maplibregl.Map({container:m.el,style:MLSTYLE,center:LL(BRP),zoom:12.5,attributionControl:{compact:false},dragRotate:false,pitchWithRotate:false,keyboard:false});}catch(e){m.map=null;m.fail=true;return m;}
+  if(window.ResizeObserver){try{new ResizeObserver(function(){if(m.map)m.map.resize();}).observe(m.el);}catch(e){}}
   var errs=0;m.map.on('error',function(){errs++;if(!m.ok||errs>=4)mlOffline();});
   if(m.map.touchZoomRotate)m.map.touchZoomRotate.disableRotation();
   if(mid==='addr')m.map.on('click',function(e){S.apin=[+e.lngLat.lng.toFixed(6),+e.lngLat.lat.toFixed(6)];var sp=MLSPEC.addr;if(sp&&sp.mk[0]){sp.mk[0].ll=S.apin;mlData('addr');}});
@@ -856,7 +875,7 @@ function candTxt(cd){return cd?(cd.base&&cd.free?X(cd.cn+' · free now, at the b
 function whyTxt(w){return {newtrip:X('new trip from the branch','şubeden yeni sefer'),zone:X('same zone','aynı bölge'),near:X('nearest route with room','yeri olan en yakın rota'),out:X('outside '+CX.N.br+' zones · nearest route',CX.N.br+' bölgeleri dışında · en yakın rota'),pick:X('your choice','sizin seçiminiz'),pref:X(CX.N.pref[0],CX.N.pref[1])}[w]||'';}
 function autoTick(){Object.keys(S.atick||{}).forEach(function(id){delete S.tick[id];});S.atick={};S.mz=1;
   effPlan().trips.forEach(function(t){if(S.tick[t.id])return;var ks=Object.keys(S.tick);if(ks.length>=3)delete S.tick[ks[0]];S.tick[t.id]=1;S.atick[t.id]=1;});}
-function pinSel(id){S.ptab='unp';S.scrollSel=id;var u=itemById(id);if(u&&addrBlocked(u)){toast(X('Fix the address first · then it can go on a trip','Önce adresi düzeltin · sonra sefere eklenebilir'));render();return;}selU(id);}
+function pinSel(id){S.ptab='unp';S.scrollSel=id;var u=itemById(id);if(u&&addrBlocked(u)){toast(X('Fix the address to put it on a trip','Sefere eklemek için adresi düzeltin'));render();return;}selU(id);}
 
 /* ============ header + mock bar ============ */
 function alertsOpen(){return ALERTS().filter(function(a){return a.hitl&&!S.done[a.id];}).length;}
@@ -919,9 +938,11 @@ function tripCard(t){var on=!!S.tick[t.id],c=ci(),p=load(t),pk=pksOf(t),cr=couri
   if(t.id)h+='<div class="meta"><a href="#" style="color:var(--brand);text-decoration:none;font-weight:600" onclick="event.preventDefault();event.stopPropagation();openDrawer(\''+t.id+'\')">'+X('View orders · add / remove','Gönderiler · ekle / çıkar')+' ›</a></div>';
   return h+'</div></div>';}
 function urow(u){var sel=!!S.sel[u.id],pick=u.type==='pick',bl=addrBlocked(u),fx=S.fixed[u.id],ak=S.asked[u.id],aw=agOn(u.id);
-  var cb=aw?'<input type="checkbox" disabled title="'+X('With the planning agent · wait for it to finish','Planlama ajanında · bitmesini bekleyin')+'">':bl?'<input type="checkbox" disabled title="'+X('Can’t be added to a trip until the address is fixed','Adres düzeltilene kadar sefere eklenemez')+'">':'<input type="checkbox" '+(sel?'checked':'')+' onclick="event.stopPropagation();selU(\''+u.id+'\')">';
-  var h='<div class="urow'+(sel?' sel':'')+(bl?' blk':'')+(aw?' agw':'')+'" data-id="'+u.id+'"'+(aw?' title="'+X('With the planning agent · can’t be added manually until it finishes','Planlama ajanında · bitene kadar elle eklenemez')+'"':bl?' title="'+X('Not eligible for Add to trip until the address is fixed','Adres düzeltilene kadar sefere eklenemez')+'"':' onclick="selU(\''+u.id+'\')"')+'>'+cb+'<div class="t">'+(pick?'<span class="pk">P</span> '+esc(u.cust):esc(u.cons))+' <span class="mono soft" style="font-weight:400">'+u.id+'</span></div><div>'+(aw?'<span class="agtag">✦ '+X('With planning agent','Planlama ajanında')+'</span>':'')+(pick&&pkPast(u)?chip('c-bad',X('Past promise','Söz tarihi geçti')):ageChip(u))+'</div>';
-  h+='<div class="d">'+esc(u.mah)+(u.addr?' · '+esc(u.addr):'')+' · '+(pick?u.n+X(' parcels',' gönderi')+' · '+X('slot ','aralık ')+u.slot+' · '+pkKind(u):u.kg+' kg · '+(fx?'<span style="color:var(--ok)">'+X('Address fixed: ','Adres düzeltildi: ')+esc(fx)+'</span>':u.r[L()?1:0]))+'</div>';
+  var cb=aw?'<input type="checkbox" disabled title="'+X('With the planning agent · wait for it to finish','Planlama ajanında · bitmesini bekleyin')+'">':bl?'<input type="checkbox" disabled title="'+X('Fix the address to add this to a trip','Sefere eklemek için adresi düzeltin')+'">':'<input type="checkbox" '+(sel?'checked':'')+' onclick="event.stopPropagation();selU(\''+u.id+'\')">';
+  var h='<div class="urow'+(sel?' sel':'')+(bl?' blk':'')+(aw?' agw':'')+'" data-id="'+u.id+'"'+(aw?' title="'+X('With the planning agent · you can add it once the agent finishes','Planlama ajanında · ajan bitince ekleyebilirsiniz')+'"':bl?' title="'+X('Fix the address to add this to a trip','Sefere eklemek için adresi düzeltin')+'"':' onclick="selU(\''+u.id+'\')"')+'>'+cb+'<div class="t"><span class="mono">'+(pick?'<span class="pk">P</span> ':'')+u.id+'</span>'+(u.svc?' <span class="svc">'+u.svc+'</span>':'')+'</div><div>'+(aw?'<span class="agtag">✦ '+X('With planning agent','Planlama ajanında')+'</span>':'')+(pick&&pkPast(u)?chip('c-bad',X('Past promise','Söz tarihi geçti')):ageChip(u))+'</div>';
+  h+='<div class="d"><span class="who">'+esc(pick?u.cust:u.cons)+'</span> · '+esc(u.mah)+' · '+(pick?u.n+X(' parcels',' gönderi')+' · '+X('slot ','aralık ')+u.slot:(u.pcs||1)+X(' pc',' parça')+' · '+u.kg+' kg')+'</div>';
+  var why=fx?'<span style="color:var(--ok)">'+X('Address fixed: ','Adres düzeltildi: ')+esc(fx)+'</span>':pick?(u.kind==='plan'?'':esc(pkKind(u))):(u.grp==='truck'||u.grp==='ring')?'':esc(u.r[L()?1:0]);
+  if(why)h+='<div class="d why">'+why+'</div>';
   if(bl)h+='<div class="ua">'+(ak?'<span class="ag">Clara</span> <span class="agl">'+X('asked consignee ','alıcıya sordu ')+ak+'</span>':'')+'<span class="sp"></span><button class="btn sm" onclick="event.stopPropagation();S.modal=\'addr:'+u.id+'\';S.apin=null;render()">'+X('Fix address','Adresi düzelt')+'</button>'+(ak?'':'<button class="btn sm" onclick="event.stopPropagation();claraAsk(\''+u.id+'\')">'+X('Clara: ask consignee','Clara: alıcıya sor')+'</button>')+'</div>';
   return h+'</div>';}
 function claraAsk(id){var u=itemById(id);S.asked[id]=hm(nowMin()+2);toast(X('Clara asked '+u.cons+' for the full address on WhatsApp · the reply updates the parcel','Clara '+u.cons+'’dan WhatsApp’ta tam adresi istedi · yanıt gönderiye işlenir'));render();}
@@ -933,7 +954,7 @@ function addrModal(){var id=S.modal.slice(5),u=itemById(id);if(!u)return '';var 
   h+='<label class="sec" for="afx" style="display:block">'+X('Address','Adres')+'</label><input id="afx" class="afx" value="'+esc(addrSug(u))+'">';
   h+='<div class="sec" style="margin-top:10px">'+X('Pin','Konum')+' <span class="hint" style="text-transform:none;letter-spacing:0;font-weight:400">'+X('· click the map to move the pin to the door','· pini kapıya taşımak için haritaya tıklayın')+'</span></div><div style="height:220px"><div class="mapwrap" data-mid="addr">'+zoomCtl('addr')+'</div></div>';
   h+='</div><div class="mf"><span class="hint" style="margin-right:auto">'+X('Saved addresses go back to Başarsoft for geocoding.','Kaydedilen adresler konumlama için Başarsoft’a gider.')+'</span><button class="btn" onclick="closeL()">'+X('Cancel','İptal')+'</button><button class="btn pri" onclick="saveAddr(\''+id+'\')">'+X('Save address','Adresi kaydet')+'</button></div></div>';return h;}
-function saveAddr(id){var v=(document.getElementById('afx')||{}).value||'';S.fixed[id]=v.trim()||'—';S.modal=null;S.apin=null;toast(X('Address saved and geocoded · item can now go on a trip','Adres kaydedildi ve konumlandı · kalem artık sefere eklenebilir'));render();}
+function saveAddr(id){var v=(document.getElementById('afx')||{}).value||'';S.fixed[id]=v.trim()||'—';S.modal=null;S.apin=null;toast(X('Address saved and geocoded · ready for a trip','Adres kaydedildi ve konumlandı · sefere hazır'));render();}
 function planLeft(){var c=ci(),u=unplanned(),tr=allTrips();
   var h='<div class="card lp"><div class="tabs"><button aria-selected="'+(S.ptab==='trips')+'" onclick="S.ptab=\'trips\';render()">'+X('Trips','Seferler')+'<span class="n">'+tr.length+'</span></button><button aria-selected="'+(S.ptab==='unp')+'" onclick="S.ptab=\'unp\';render()">'+X('Unplanned','Planlanmamış')+'<span class="n">'+u.length+'</span></button></div><div class="list">';
   if(S.ptab==='trips'){tr.slice().sort(function(a,b){var sh=S.ag&&S.ag.show;return sh&&agChg(a)!==agChg(b)?(agChg(a)?-1:1):load(b)-load(a);}).forEach(function(t){h+=tripCard(t);});}
@@ -950,11 +971,13 @@ function planLeft(){var c=ci(),u=unplanned(),tr=allTrips();
   if(mix)h+='<div class="split">'+splitTxt(epf,sl)+'</div>';
   h+='<div class="row">'+(ntn?'<button class="btn pri sm" onclick="addToTrip()">'+(mix?X('Add pickups + create delivery trip','Alımları ekle + teslimat seferi'):X('Create delivery trip','Teslimat seferi oluştur'))+'</button>':'<button class="btn pri sm" '+(ns?'':'disabled')+' onclick="addToTrip()">'+X('Add to trip','Sefere ekle')+'</button><button class="btn sm" '+(ns?'':'disabled')+' onclick="openCustom()">+ '+X('Create new trip','Yeni sefer oluştur')+'</button>')+(ns?(agRun()?'<button class="btn sm" disabled><span class="spin"></span>'+X('Planning agent running…','Planlama ajanı çalışıyor…')+'</button>':'<button class="btn sm" onclick="rerun()">✦ '+X('Planning agent · '+ns+' selected','Planlama ajanı · '+ns+' seçili')+'</button>'):'')+fit('std')+'</div>';
   return h+'</div></div>';}
-function loadChart(){var tr=allTrips().slice().sort(function(a,b){return load(b)-load(a);}),W=1000,H=150,Lf=34,R=10,T=12,B=26,bw=(W-Lf-R)/Math.max(tr.length,1),ymax=110,tgt=85;
+var LCW=1000;
+function loadChart(){var tr=allTrips().slice().sort(function(a,b){return load(b)-load(a);}),W=LCW,H=150,Lf=34,R=10,T=12,B=26,bw=(W-Lf-R)/Math.max(tr.length,1),ymax=110,tgt=85;
   function y(v){return T+(H-T-B)*(1-Math.min(v,ymax)/ymax);}
+  function clash(v){return Math.abs(y(v)-4-y(tgt))<11&&y(0)-y(v)>20;}function vy(v){return clash(v)?y(v)+14:y(v)-4;}
   var s='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none">';
   [0,25,50,75,100].forEach(function(v){s+='<line class="grid-l" x1="'+Lf+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text class="axis" x="'+(Lf-6)+'" y="'+(y(v)+3)+'" text-anchor="end">'+v+'%</text>';});
-  tr.forEach(function(t,i){var v=load(t),x=Lf+i*bw+bw*0.18,w=bw*0.64;s+='<rect x="'+x+'" y="'+y(v)+'" width="'+w+'" height="'+(y(0)-y(v))+'" fill="'+t.col+'" opacity="'+(S.tick[t.id]?.9:.55)+'" rx="2"><title>'+esc(courierOf(t)||'—')+' · '+volOf(t).toFixed(1)+' m³ · '+n(kgOf(t))+' kg</title></rect><text class="axis" x="'+(x+w/2)+'" y="'+(y(v)-4)+'" text-anchor="middle" style="font-weight:600;fill:#333">'+v+'%</text><text class="axis" x="'+(x+w/2)+'" y="'+(H-12)+'" text-anchor="middle">'+t.z+'</text>';});
+  tr.forEach(function(t,i){var v=load(t),x=Lf+i*bw+bw*0.18,w=bw*0.64;s+='<rect x="'+x+'" y="'+y(v)+'" width="'+w+'" height="'+(y(0)-y(v))+'" fill="'+t.col+'" opacity="'+(S.tick[t.id]?.9:.55)+'" rx="2"><title>'+esc(courierOf(t)||'—')+' · '+volOf(t).toFixed(1)+' m³ · '+n(kgOf(t))+' kg</title></rect><text class="axis" x="'+(x+w/2)+'" y="'+vy(v)+'" text-anchor="middle" style="font-weight:600;fill:'+(clash(v)?'#fff':'#333')+'">'+v+'%</text><text class="axis" x="'+(x+w/2)+'" y="'+(H-12)+'" text-anchor="middle">'+t.z+'</text>';});
   s+='<line x1="'+Lf+'" x2="'+(W-R)+'" y1="'+y(tgt)+'" y2="'+y(tgt)+'" stroke="#333" stroke-dasharray="4 3"/><text class="axis" x="'+(W-R-2)+'" y="'+(y(tgt)-4)+'" text-anchor="end">'+X('Target 85% of van volume','Hedef araç hacminin %85’i')+'</text>';
   s+='<text class="axis" x="'+Lf+'" y="'+(H-1)+'">'+X('Fullest','En dolu')+'</text><text class="axis" x="'+(W-R)+'" y="'+(H-1)+'" text-anchor="end">'+X('Emptiest','En boş')+'</text></svg>';
   var room='<div class="room"><div style="font-weight:600;margin-bottom:4px">'+X('Room left per trip','Sefer başına boş yer')+'</div>'+tr.map(function(t){var r=roomV(t),kg=capKg(t)-kgOf(t);return '<div class="rr"><span><span class="sw" style="display:inline-block;width:8px;height:8px;border-radius:2px;background:'+t.col+';margin-right:5px"></span>'+(courierOf(t)?esc(courierOf(t).split(' ')[0]):'<span style="color:var(--bad)">'+X('No courier','Kurye yok')+'</span>')+' <span class="mono soft">'+t.z+'</span></span><span class="num" style="text-align:right">'+(r<0?'<b style="color:var(--bad)">'+r.toFixed(1)+'</b>':r.toFixed(1))+' m³</span><span class="num soft" style="text-align:right;font-size:11px">'+(kg<0?'<b style="color:var(--bad)">'+kg+'</b>':kg)+' kg</span></div>';}).join('')+'</div>';
@@ -981,7 +1004,7 @@ function renderPlan(){var c=ci();
   h+='<div class="kstrip">'+planKpis()+'</div>';
   h+='<div class="pgrid">'+planLeft()+'<div class="cgrid">'+loadChart()+planMap()+'</div></div>';
   var nd=S.draftN;
-  h+='<div class="card draftbar'+(nd?' has':'')+'"><b class="num">'+nd+'</b> '+X(nd===1?'change in draft':'changes in draft','değişiklik taslakta')+'<span class="hint">'+X('Courier apps update when you apply. Stops already on vans stay locked.','Kurye uygulamaları uyguladığınızda güncellenir. Araçtaki duraklar kilitli kalır.')+'</span><span class="sp"></span><button class="btn" '+(nd?'':'disabled')+' onclick="discard()">'+X('Discard','Vazgeç')+'</button><button class="btn pri" '+(nd?'':'disabled')+' onclick="apply()">'+X('Apply changes','Değişiklikleri uygula')+'</button></div>';
+  h+='<div class="card draftbar'+(nd?' has':'')+'"><b class="num">'+nd+'</b> '+X(nd===1?'change in draft':'changes in draft','değişiklik taslakta')+'<span class="hint">'+X('Courier apps update when you apply. Stops on vans stay locked.','Uyguladığınızda kurye uygulamaları güncellenir. Araçtaki duraklar kilitli kalır.')+'</span><span class="sp"></span><button class="btn" '+(nd?'':'disabled')+' onclick="discard()">'+X('Discard','Vazgeç')+'</button><button class="btn pri" '+(nd?'':'disabled')+' onclick="apply()">'+X('Apply changes','Değişiklikleri uygula')+'</button></div>';
   return h+'</div>';}
 function tick(id){if(S.tick[id]){delete S.tick[id];}else{if(Object.keys(S.tick).length>=3){toast(X('Up to 3 trips on the map. Untick one first.','Haritada en fazla 3 sefer. Önce birinin işaretini kaldırın.'));return;}S.tick[id]=1;}render();}
 function selU(id){if(agOn(id)){toast(X('With the planning agent · wait for it to finish','Planlama ajanında · bitmesini bekleyin'));return;}if(S.sel[id])delete S.sel[id];else S.sel[id]=true;S.totrip=null;autoTick();render();}
@@ -994,7 +1017,7 @@ function totripSel(ns){var ok=okTrips(),o=ns?'':'<option value="" selected>'+X('
   else if(ns){var ts=ep.trips;if(ts.length===1){var t=ts[0],w='zone';Object.keys(ep.per).forEach(function(k){if(ep.per[k].t===t)w=ep.per[k].why;});first=t.id;o+='<option value="'+t.id+'">'+X('Suggested: ','Önerilen: ')+esc((courierOf(t)||'').split(' ')[0])+' '+t.z+' · '+whyTxt(w)+' · '+roomV(t).toFixed(1)+X(' m³ room',' m³ boş')+'</option>';}
     else if(ts.length>1){first='__auto';o+='<option value="__auto">'+X('Mixed zones · suggested per item','Karma bölgeler · kalem başına öneri')+' ('+ts.length+X(' trips',' sefer')+')</option>';}
     else o+='<option value="">'+X('No trip fits · create a new trip','Uygun sefer yok · yeni sefer oluşturun')+'</option>';}
-  ok.forEach(function(t){if(t.id===first)return;var st=started(t),dis=st&&hasD&&!hasP;o+='<option value="'+t.id+'"'+(sv===t.id?' selected':'')+(dis?' disabled':'')+'>'+esc(courierOf(t))+' · '+t.z+' · '+(dis?X('Started — parcel is at the branch','Yola çıktı — gönderi şubede'):X('room ','boş ')+roomV(t).toFixed(1)+' m³ ('+load(t)+'%)'+(st?' · '+stTxt(t):t.dtrip?' · '+X('leaves ','çıkış ')+t.st:''))+'</option>';});
+  ok.forEach(function(t){if(t.id===first)return;var st=started(t),dis=st&&hasD&&!hasP;o+='<option value="'+t.id+'"'+(sv===t.id?' selected':'')+(dis?' disabled':'')+'>'+esc(courierOf(t))+' · '+t.z+' · '+(dis?X('Started · parcel is at the branch','Yola çıktı · gönderi şubede'):X('room ','boş ')+roomV(t).toFixed(1)+' m³ ('+load(t)+'%)'+(st?' · '+stTxt(t):t.dtrip?' · '+X('leaves ','çıkış ')+t.st:''))+'</option>';});
   return '<select id="totrip" style="flex:1;min-width:0;font-size:12px" '+(ns?'':'disabled')+' onchange="S.totrip=this.value||null;autoTick();render()">'+o+'</select>';}
 function addToTrip(){var it=selItems(),ep=effPlan(),cnt={},bad=0,none=0,n=0,nt=ntDel(ep,it),npk=0;
   it.forEach(function(x){var e=ep.per[x.id];if(!e||e.why==='addr'){bad++;return;}if(e.why==='newtrip')return;if(!e.t){none++;return;}if(x.type==='pick')npk++;S.placed[x.id]={to:e.t.id,draft:true};S.draftN++;delete S.sel[x.id];n++;var k=esc((courierOf(e.t)||'').split(' ')[0])+' '+e.t.z;cnt[k]=(cnt[k]||0)+1;S.tick[e.t.id]=1;});
@@ -1052,7 +1075,7 @@ function agLeftN(g){return g.la+g.lz+g.lf+g.lr;}
 function agLeftWhy(g){var p=[];
   if(g.la)p.push([g.la,X('need address fix','adres düzeltmesi gerekiyor')]);if(g.lz)p.push([g.lz,X('outside zone','bölge dışı')]);if(g.lf)p.push([g.lf,X('failed pickup · tomorrow’s plan','alınamayan alım · yarınki plan')]);if(g.lr)p.push([g.lr,X('no trip has room','hiçbir seferde yer yok')]);
   return p.length===1?p[0][1]:p.map(function(x){return x[0]+' '+x[1];}).join(', ');}
-function agLeftTxt(g){var n_=agLeftN(g);return n_?X(n_+' not placed — ',n_+' kalem yerleşmedi — ')+agLeftWhy(g):'';}
+function agLeftTxt(g){var n_=agLeftN(g);return n_?X(n_+' not placed: ',n_+' kalem yerleşmedi: ')+agLeftWhy(g):'';}
 function agOrdTxt(g){return X(g.n+' orders ('+g.nd+(g.nd===1?' delivery':' deliveries')+', '+g.np+(g.np===1?' pickup':' pickups')+')',g.n+' sipariş ('+g.nd+' teslimat, '+g.np+' alım)');}
 /* one line per trip the agent changed */
 function agTripLines(g){var out=[];allTrips().forEach(function(t){if(!g.chg[t.id])return;var nm='<b>'+esc((courierOf(t)||t.cn||'').split(' ')[0])+'</b> <span class="mono">'+t.z+'</span>';
@@ -1062,17 +1085,17 @@ function agTripLines(g){var out=[];allTrips().forEach(function(t){if(!g.chg[t.id
 function agRunCard(g,old){var run=g.st==='run',ln=agLeftN(g||{}),st=run?'<span class="chip c-ai"><span class="spin"></span>'+X('Running…','Çalışıyor…')+'</span>':ln?chip('c-amber',X('Completed with issues','Sorunlarla tamamlandı')):chip('c-ok',X('Completed','Tamamlandı'));
   var h='<div class="arun'+(old?' old':'')+'"><div class="hd"><b>'+X('Planning agent','Planlama ajanı')+'</b>'+st+'<span class="sp"></span><span class="soft mono">'+(run?g.at:g.fin)+'</span></div>';
   h+='<div class="kv"><span>'+X('Sent','Gönderildi')+'</span><span>'+g.at+' · '+esc(CX.N.user)+'</span>';
-  h+='<span>'+X('Completed','Tamamlandı')+'</span><span>'+(run?'<span class="soft">'+X('not yet · usually 3–6 min · you’ll be notified','henüz değil · genelde 3–6 dk · bildirim alacaksınız')+'</span>':g.fin)+'</span>';
+  h+='<span>'+X('Completed','Tamamlandı')+'</span><span>'+(run?'<span class="soft">'+X('running · 3–6 min · you get a notification','çalışıyor · 3–6 dk · bildirim alırsınız')+'</span>':g.fin)+'</span>';
   h+='<span>'+X('Orders sent','Gönderilen siparişler')+'</span><span>'+agOrdTxt(g)+'</span></div>';
-  if(run){h+='<div class="note">'+X('These orders are locked in Unplanned while the agent works. You can keep planning everything else.','Ajan çalışırken bu siparişler Planlanmamış’ta kilitli. Diğer her şeyi planlamaya devam edebilirsiniz.')+'</div></div>';return h;}
+  if(run){h+='<div class="note">'+X('The agent holds these orders in Unplanned while it works. Keep planning the rest.','Ajan çalışırken bu siparişleri Planlanmamış’ta tutar. Gerisini planlamaya devam edin.')+'</div></div>';return h;}
   var tl=agTripLines(g);
   h+='<div class="sec">'+X('Result','Sonuç')+'</div><div class="res">'+(tl.length?tl.map(function(l){return '<div>'+l+'</div>';}).join(''):'<div class="soft">'+X('Nothing could be placed','Yerleştirilebilen kalem olmadı')+'</div>')+'</div>';
-  if(ln)h+='<div class="left"><span><b>'+X(ln+' not placed','Yerleşmeyen '+ln)+'</b> — '+agLeftWhy(g)+'</span><span class="sp"></span>'+(old?'':'<button class="btn sm" onclick="agOpenUnp()">'+X('Open in Unplanned','Planlanmamış’ta aç')+'</button>')+'</div>';
+  if(ln)h+='<div class="left"><span><b>'+X(ln+' not placed','Yerleşmeyen '+ln)+'</b>: '+agLeftWhy(g)+'</span><span class="sp"></span>'+(old?'':'<button class="btn sm" onclick="agOpenUnp()">'+X('Open in Unplanned','Planlanmamış’ta aç')+'</button>')+'</div>';
   h+='<div class="ft"><span class="soft">'+(tl.length?X('Courier apps updated '+g.fin,'Kurye uygulamaları güncellendi '+g.fin):'')+'</span><span class="sp"></span>'+(old||!tl.length?'':'<button class="btn sm pri" onclick="agShowPlan()">'+X('Show on plan','Planda göster')+'</button>')+'</div>';
   return h+'</div>';}
 function agDrawer(){var runs=(S.ag?[S.ag]:[]).concat(S.agHist||[]);
-  var h='<div class="scrim" onclick="closeL()"></div><div class="drawer agd"><div class="dh"><div style="display:flex;align-items:center;gap:8px"><b style="font-size:16px">✦ '+X('Planning agent runs','Planlama ajanı çalışmaları')+'</b><span class="sp"></span><button class="x" onclick="closeL()">×</button></div><div class="hint" style="margin-top:2px">'+X('Requests run in the background. Results land here and on the plan; you get a notification when each one finishes.','İstekler arka planda çalışır. Sonuçlar buraya ve plana düşer; her biri bitince bildirim alırsınız.')+'</div></div><div class="db">';
-  h+=runs.length?runs.map(function(g,i){return agRunCard(g,i>0);}).join(''):'<div class="aempty">'+X('No planning agent runs today yet.','Bugün henüz planlama ajanı çalışmadı.')+'</div>';
+  var h='<div class="scrim" onclick="closeL()"></div><div class="drawer agd"><div class="dh"><div style="display:flex;align-items:center;gap:8px"><b style="font-size:16px">✦ '+X('Planning agent runs','Planlama ajanı çalışmaları')+'</b><span class="sp"></span><button class="x" onclick="closeL()">×</button></div><div class="hint" style="margin-top:2px">'+X('Each request runs in the background. You see the result here and on the plan, with a notification when it finishes.','Her istek arka planda çalışır. Sonucu burada ve planda görürsünüz; bitince bildirim alırsınız.')+'</div></div><div class="db">';
+  h+=runs.length?runs.map(function(g,i){return agRunCard(g,i>0);}).join(''):'<div class="aempty">'+X('No planning agent runs today.','Bugün planlama ajanı çalışmadı.')+'</div>';
   return h+'</div></div>';}
 function agShowPlan(){var g=S.ag;if(!g||g.st!=='done')return;g.show=true;S.drawer=null;S.v='plan';S.ptab='trips';S.sel={};S.atick={};S.tick={};
   var ks=g.made.map(function(t){return t.id;}).concat(Object.keys(g.chg).filter(function(k){return !g.made.some(function(t){return t.id===k;});}));ks.slice(0,3).forEach(function(k){S.tick[k]=1;});render();}
@@ -1134,7 +1157,7 @@ function delModal(){var it=selItems(),sm=selSummary(it),cs=dCands(it),dsel=S.mdr
   if(cd&&cd.base){var vt=VT[cd.vt];opts.push({pl:cd.pl,vt:cd.vt,ok:true,own:true,why:X('His own van comes back with him · '+vt[4].toFixed(1)+' m³ · '+n(vt[3])+' kg fits '+sm.parcels+' parcels · '+sm.kg+' kg','Kendi aracı onunla döner · '+vt[4].toFixed(1)+' m³ · '+n(vt[3])+' kg, '+sm.parcels+' gönderi · '+sm.kg+' kg için yeter'),note:X('Own van · '+cd.base.z,'Kendi aracı · '+cd.base.z)});}
   vr.forEach(function(r){opts.push({pl:r.v.pl,vt:r.v.vt,ok:r.ok,why:r.why,note:r.v.note[L()?1:0]});});
   var first=opts.filter(function(o){return o.ok;})[0],vsel=S.mveh&&opts.some(function(o){return o.pl===S.mveh&&o.ok;})?S.mveh:first?first.pl:null,vo=opts.filter(function(o){return o.pl===vsel;})[0];
-  var h='<div class="scrim" onclick="closeL()"></div><div class="modal"><div class="mh"><h3>'+X('Create delivery trip','Teslimat seferi oluştur')+'</h3><span class="hint">'+X('Trips have left the branch · deliveries can’t join a started trip, so they go out on a new trip from the branch','Seferler şubeden çıktı · teslimatlar başlamış sefere eklenemez, şubeden yeni seferle çıkar')+'</span><span class="sp"></span><button class="x" onclick="closeL()">×</button></div><div class="mb">';
+  var h='<div class="scrim" onclick="closeL()"></div><div class="modal"><div class="mh"><h3>'+X('Create delivery trip','Teslimat seferi oluştur')+'</h3><span class="hint">'+X('Trips have left the branch · deliveries go out on a new trip from the branch','Seferler şubeden çıktı · teslimatlar şubeden yeni seferle çıkar')+'</span><span class="sp"></span><button class="x" onclick="closeL()">×</button></div><div class="mb">';
   h+='<div class="sec">'+X('Selected deliveries','Seçilen teslimatlar')+'</div><div class="sumg"><div><b>'+sm.d+'</b><span>'+X('deliveries','teslimat')+'</span></div><div><b>'+sm.vol.toFixed(2)+' m³</b><span>'+sm.kg+' kg</span></div><div><b class="mono" style="font-size:14px">'+(sm.zones.join(' ')||'—')+'</b><span>'+X('zones','bölgeler')+'</span></div><div><b>'+dur(sm.mins)+'</b><span>'+X('est. duration','tahmini süre')+'</span></div><div><b>'+(cd?hm(cd.ready):'—')+'</b><span>'+X('leaves the branch','şubeden çıkış')+'</span></div></div>';
   h+='<div class="sec">'+X('Driver · today’s couriers, free now or back at the branch first · spares after','Sürücü · bugünün kuryeleri, şu an boş ya da şubeye ilk dönen · yedekler sonra')+fit('enh')+'</div>';
   cs.forEach(function(r,k){var on=r.cid===dsel;h+='<div class="pick'+(on?' on':'')+'" onclick="S.mdrv=\''+r.cid+'\';S.mveh=null;render()"><input type="radio" '+(on?'checked':'')+'><div><b>'+esc(r.cn)+'</b>'+(k===0?'<span class="rec">'+X('Recommended','Önerilen')+'</span>':'')+'<div class="mono soft">'+r.cid+'</div></div><div>'+(r.base?(r.free?X('Free now','Şu an boşta'):X('Back at branch ','Şubeye dönüş ')+hm(r.back))+'<div class="hint">'+X('2nd trip · ','2. sefer · ')+r.base.z+' · '+r.pl+'</div>':r.spare.role[L()?1:0]+'<div class="hint">'+X('shift ','vardiya ')+r.spare.sh+'</div>')+'</div><div>'+X('Leaves ','Çıkış ')+'<b class="num">'+hm(r.ready)+'</b> · '+X('back ~','dönüş ~')+hm(r.ready+sm.mins)+'<div class="hint">'+X('Zones known: ','Bildiği bölgeler: ')+'<span class="mono">'+r.zones.join(' ')+'</span></div></div><div class="why" style="'+(k===0?'':'color:var(--ink-3)')+'">'+r.why+'</div></div>';});
@@ -1175,18 +1198,18 @@ function ALERTS(){var c=ci(),a=[],now=nowMin(),N=CX.N,cn=function(i){return TR[i
   if(c>=1)a.push(pre1);
   var eg=PK[11],dn=PK[13],cy=PK[12];
   if(c===1){a.push(AL({id:'a2',ty:'adhoc',t:null,z:z(2),who:eg.cust,awb:eg.id,at:552,due:1020,fact:shortCust(eg.cust)+' · '+eg.mah+' · '+eg.n+X(' parcels · slot ',' gönderi · ')+eg.slot+X(' · booked ',' · girildi ')+eg.booked,tx:X('Booked by the shipper at '+eg.booked+'. Place it on a trip in Plan ('+z(2)+' '+cn(2)+' has room).','Gönderici '+eg.booked+'’de girdi. Plan’da bir sefere yerleştirin ('+z(2)+' '+cn(2)+' seferinde yer var).')}));
-    a.push(AL({id:'a3',ty:'delivery',t:2,z:z(2),own:'vigil',at:570,fact:X(z(2)+' still loading at 09:30 · +11 min against plan',z(2)+' 09:30’da hâlâ yükleniyor · plana göre +11 dk'),line:X('Vigil recalculated ETAs · watching departure','Vigil tahmini varışları yeniden hesapladı · çıkışı izliyor'),tx:X('No promised slot at risk yet. Vigil raises it to you if the van has not left by 09:50.','Henüz risk altında söz verilmiş aralık yok. Araç 09:50’ye kadar çıkmazsa Vigil size iletir.')}));}
+    a.push(AL({id:'a3',ty:'delivery',t:2,z:z(2),own:'vigil',at:570,fact:X(z(2)+' still loading at 09:30 · +11 min against plan',z(2)+' 09:30’da hâlâ yükleniyor · plana göre +11 dk'),line:X('Vigil recalculated ETAs · watching departure','Vigil tahmini varışları yeniden hesapladı · çıkışı izliyor'),tx:X('No promised slot at risk. Vigil alerts you if the van hasn’t left by 09:50.','Risk altında söz verilmiş aralık yok. Araç 09:50’ye kadar çıkmazsa Vigil sizi uyarır.')}));}
   if(c>=2){a.push(AL({id:'a2',ty:'adhoc',t:null,z:z(2),who:eg.cust,at:552,pre:X('Placed on '+cn(2)+'’s '+z(2)+' · applied 09:41',cn(2)+' adlı kuryenin '+z(2)+' seferine eklendi · 09:41’de uygulandı'),doneAt:581,fact:shortCust(eg.cust)+' · '+eg.mah+' · '+eg.n+X(' parcels',' gönderi')}));
     a.push(AL({id:'a3',ty:'delivery',t:2,z:z(2),own:'vigil',at:570,pre:X('Vigil: '+z(2)+' left 09:47 · ETAs back on plan','Vigil: '+z(2)+' 09:47’de çıktı · tahmini varışlar planda'),doneAt:587,fact:X(z(2)+' loading +11 min',z(2)+' yükleme +11 dk')}));}
   if(c===2){var lunch=now>=720&&now<=840;
     LATEC.forEach(function(nm,k){var due=Math.ceil((now+15+k*6)/5)*5,lt=LATEM[k],mh=M[1][k%M[1].length];a.push(AL({id:'d12-'+k,ty:'delivery',t:1,z:z(1),who:nm,awb:aw(10731+k*9),at:now-20,due:due,late:lt,fact:nm+' · '+mh+' · '+X('ETA ','tahmini ')+hm(due+lt)+X(', promised by ',', söz ')+hm(due)+' (+'+lt+X(' min',' dk')+')',tx:X(cn(1)+' is behind after the '+M[1][1]+' road-works detour. Vigil re-sequenced the route; this stop will still miss its promised window.',cn(1)+', '+M[1][1]+' yol çalışması sapmasından sonra geride. Vigil rotayı yeniden sıraladı; bu durak yine de söz verilen aralığı kaçıracak.')}));});
     a.push(AL({id:'a11',ty:'deviation',t:1,z:z(1),own:'vigil',at:now-35,fact:X('1.4 km off sequence in '+M[1][1]+' (road works)',M[1][1]+' bölgesinde sıradan 1,4 km sapma (yol çalışması)'),line:X('Vigil re-sequenced the route · 9 stops now late (in Needs you)','Vigil rotayı yeniden sıraladı · 9 durak gecikiyor (Sizi bekleyen’de)'),tx:X('Detour confirmed by the vehicle tracker. ETAs recalculated at '+hm(now-20)+'.','Sapma araç takip cihazıyla teyit edildi. Tahmini varışlar '+hm(now-20)+'’de yeniden hesaplandı.')}));
     a.push(AL({id:'a4',ty:'delivery',t:5,z:z(5),who:'Ayşe Demir',awb:aw(10702),at:now-7,due:now+20,late:32,fact:X('Ayşe Demir · OTP not received after 2 resends · 32 min behind ETA','Ayşe Demir · 2 tekrar gönderimden sonra OTP gelmedi · tahminin 32 dk gerisinde'),tx:X('Stop '+aw(10702)+' is holding '+cn(5)+'; the next stops are waiting. Clara can send the consignee a fresh OTP link on WhatsApp.',aw(10702)+' durağı '+cn(5)+'’i bekletiyor; sıradaki duraklar bekliyor. Clara alıcıya WhatsApp’tan yeni OTP bağlantısı gönderebilir.')}));
-    a.push(AL({id:'a5',ty:'geofence',t:3,z:z(3),who:aw(10719),awb:aw(10719),at:now-7,fact:X(aw(10719)+' marked delivered 240 m outside the geofence',aw(10719)+' geofence’in 240 m dışında teslim edildi olarak işaretlendi'),tx:X('Photo and signature are attached. Review the proof of delivery before the parcel is closed.','Fotoğraf ve imza ekli. Gönderi kapanmadan önce teslim kanıtını inceleyin.')}));
-    a.push(AL({id:'a6',ty:'refusal',t:3,z:z(3),who:'Hülya Kaplan',awb:aw(10655),at:now-50,due:1020,fact:X(aw(10655)+' refused '+hm(now-50)+' (Hülya Kaplan) · hold before evening handover',aw(10655)+' '+hm(now-50)+'’de reddedildi (Hülya Kaplan) · akşam teslimden önce beklemeye al'),tx:X('Refused by the consignee. Mark it for the branch hold shelf so it comes off the van at handover; the shipper decides what happens next.','Alıcı reddetti. Teslimde araçtan inmesi için şube bekleme rafına işaretleyin; sonraki adıma gönderici karar verir.')}));
+    a.push(AL({id:'a5',ty:'geofence',t:3,z:z(3),who:aw(10719),awb:aw(10719),at:now-7,fact:X(aw(10719)+' marked delivered 240 m outside the geofence',aw(10719)+' geofence’in 240 m dışında teslim edildi olarak işaretlendi'),tx:X('The courier attached a photo and signature. Review them before you close the parcel.','Kurye fotoğraf ve imza ekledi. Gönderiyi kapatmadan önce inceleyin.')}));
+    a.push(AL({id:'a6',ty:'refusal',t:3,z:z(3),who:'Hülya Kaplan',awb:aw(10655),at:now-50,due:1020,fact:X(aw(10655)+' refused '+hm(now-50)+' (Hülya Kaplan) · hold before evening handover',aw(10655)+' '+hm(now-50)+'’de reddedildi (Hülya Kaplan) · akşam teslimden önce beklemeye al'),tx:X('The consignee refused it. Mark it for the branch hold shelf and the courier hands it in at the branch. The shipper decides the next step.','Alıcı reddetti. Şube bekleme rafına işaretleyin, kurye şubede teslim eder. Sonraki adıma gönderici karar verir.')}));
     [[dn,'a7a'],[cy,'a7b']].forEach(function(r){var p=r[0];if(toM(p.booked)>now)return;a.push(AL({id:r[1],ty:'adhoc',t:null,z:z(2),who:p.cust,awb:p.id,at:toM(p.booked),due:1020,fact:shortCust(p.cust)+' · '+p.mah+' · '+p.n+X(' parcels · slot ',' gönderi · ')+p.slot+X(' · booked ',' · girildi ')+p.booked,tx:X('Booked by the shipper at '+p.booked+'. Place it on a trip in Plan.','Gönderici '+p.booked+'’de girdi. Plan’da bir sefere yerleştirin.')}));});
-    var rl=ringLeft();if(rl)a.push(AL({id:'rw',ty:'ringnt',t:null,z:'—',cr:X('Ring wave','Ring dalgası'),who:X('Ring parcels','Ring gönderileri'),at:775,due:870,fact:X(rl+' ring parcels · scanned 12:55 · all trips have left the branch',rl+' ring gönderisi · 12:55’te okutuldu · tüm seferler şubeden çıktı'),tx:X('Deliveries can’t join a started trip: the parcels are at the branch. Create a delivery trip for the courier who is free or back at the branch first (or run the planning agent in Plan).','Teslimatlar başlamış sefere eklenemez: gönderiler şubede. Şu an boş ya da şubeye ilk dönen kurye için teslimat seferi oluşturun (ya da Plan’da planlama ajanını çalıştırın).')}));
-    a.push(AL({id:'a8',ty:'signal',t:2,z:z(2),own:'vigil',at:now-25,fact:X('Phone silent since '+hm(now-25)+' · van tracker shows it moving on '+STR[2][0],'Telefon '+hm(now-25)+'’ten beri sessiz · araç takip cihazı '+STR[2][0]+' üzerinde hareket gösteriyor'),line:X('Vigil · dual-GPS match, no action needed','Vigil · çift GPS uyumlu, işlem gerekmiyor'),tx:X('Vigil compares the phone with the vehicle tracker. It raises this to you if the tracker also stops.','Vigil telefonu araç takip cihazıyla karşılaştırır. Takip cihazı da durursa size iletir.')}));
+    var rl=ringLeft();if(rl)a.push(AL({id:'rw',ty:'ringnt',t:null,z:'—',cr:X('Ring wave','Ring dalgası'),who:X('Ring parcels','Ring gönderileri'),at:775,due:870,fact:X(rl+' ring parcels · scanned 12:55 · all trips have left the branch',rl+' ring gönderisi · 12:55’te okutuldu · tüm seferler şubeden çıktı'),tx:X('The parcels are at the branch, so they need a new trip. Create one for the first courier free or back at the branch, or run the planning agent in Plan.','Gönderiler şubede, yeni sefer gerekiyor. Boş ya da şubeye ilk dönen kurye için sefer oluşturun ya da Plan’da planlama ajanını çalıştırın.')}));
+    a.push(AL({id:'a8',ty:'signal',t:2,z:z(2),own:'vigil',at:now-25,fact:X('Phone silent since '+hm(now-25)+' · van tracker shows it moving on '+STR[2][0],'Telefon '+hm(now-25)+'’ten beri sessiz · araç takip cihazı '+STR[2][0]+' üzerinde hareket gösteriyor'),line:X('Vigil · dual-GPS match, no action needed','Vigil · çift GPS uyumlu, işlem gerekmiyor'),tx:X('Vigil compares the phone with the vehicle tracker and alerts you if the tracker stops too.','Vigil telefonu araç takip cihazıyla karşılaştırır; takip cihazı da durursa sizi uyarır.')}));
     a.push(AL({id:'a10',ty:'idle',t:0,z:z(0),own:'vigil',at:now-50,fact:X('Not moving since '+hm(now-50)+' (50 min)',hm(now-50)+'’ten beri hareketsiz (50 dk)'),line:lunch?X('Voice agent called '+hm(now-38)+' · on a break until '+hm(now+16),'Sesli asistan '+hm(now-38)+'’de aradı · '+hm(now+16)+'’ya kadar molada'):X('Voice agent called '+hm(now-38)+' · waiting at a loading bay','Sesli asistan '+hm(now-38)+'’de aradı · yükleme rampasında bekliyor'),tx:X(cn(0)+' confirmed '+(lunch?'a lunch break':'he is waiting at a customer’s loading bay')+' on the call. Vigil raises it to you if he has not moved by '+hm(now+20)+'.',cn(0)+' aramada '+(lunch?'öğle molasını':'müşterinin yükleme rampasında beklediğini')+' teyit etti. '+hm(now+20)+'’ye kadar hareket etmezse Vigil size iletir.')}));}
   /* the story's failed delivery (stop 3 on Ozan's trip) and its same-day reattempt */
   var fe=DM.failedExample||{};
@@ -1200,13 +1223,13 @@ function ALERTS(){var c=ci(),a=[],now=nowMin(),N=CX.N,cn=function(i){return TR[i
     a.push(AL({id:'cl2',ty:'notclosed',t:2,z:z(2),at:1032,due:1110,fact:X(cn(2)+' back '+BACKT[0][2]+' · 5 undelivered scanned in',cn(2)+' '+BACKT[0][2]+'’de döndü · 5 teslim edilemeyen okutuldu'),tx:X('All pickups handed over. Close the trip so the parcels make the '+N.shT+' run to the hub.','Tüm alımlar teslim edildi. Gönderiler '+N.shT+' aktarma seferine yetişsin diye seferi kapatın.')}));
     a.push(AL({id:'cl5',ty:'notclosed',t:5,z:z(5),at:1040,due:1110,fact:X(cn(5)+' back '+BACKT[0][5]+' · 4 undelivered scanned in',cn(5)+' '+BACKT[0][5]+'’de döndü · 4 teslim edilemeyen okutuldu'),tx:X('All pickups handed over. Close the trip so the parcels make the '+N.shT+' run to the hub.','Tüm alımlar teslim edildi. Gönderiler '+N.shT+' aktarma seferine yetişsin diye seferi kapatın.')}));
     var ae=PK[16];a.push(AL({id:'a13',ty:'pickupfail',t:3,z:z(3),own:'clara',who:ae.cust,at:1000,fact:X(shortCust(ae.cust)+' · '+ae.mah+' · premises closed 16:40',shortCust(ae.cust)+' · '+ae.mah+' · işyeri 16:40’ta kapalı'),line:X('Clara asked the shipper for a new time · goes to tomorrow’s plan','Clara göndericiden yeni saat istedi · yarınki plana gider'),tx:X('Reason code 2 (premises closed). Re-attempt tomorrow.','Neden kodu 2 (işyeri kapalı). Yarın yeniden denenecek.')}));
-    a.push(AL({id:'a14',ty:'undel',t:null,z:'—',cr:X('All trips','Tüm seferler'),own:'clara',at:1035,fact:X('33 parcels not delivered today','Bugün 33 gönderi teslim edilemedi'),line:X('Clara offered a new day on WhatsApp · 14 rescheduled so far','Clara WhatsApp’tan yeni gün önerdi · şu ana kadar 14’ü yeniden planlandı'),tx:X('Replies are written back to each parcel and land in tomorrow’s plan run.','Yanıtlar her gönderiye işlenir ve yarınki plan çalışmasına girer.')}));}
+    a.push(AL({id:'a14',ty:'undel',t:null,z:'—',cr:X('All trips','Tüm seferler'),own:'clara',at:1035,fact:X('33 parcels not delivered today','Bugün 33 gönderi teslim edilemedi'),line:X('Clara offered a new day on WhatsApp · 14 rescheduled','Clara WhatsApp’tan yeni gün önerdi · 14’ü yeniden planlandı'),tx:X('Clara writes each reply to its parcel for tomorrow’s plan run.','Clara her yanıtı yarınki plan için gönderiye işler.')}));}
   if(c===4){a.push(AL({id:'p12',ty:'pickup',t:1,z:z(1),who:'3',at:1020,pre:X('Voice agent checked '+fn(1)+': all 3 pickups collected by 18:05','Sesli asistan '+fn(1)+'’u yokladı: 3 alımın tümü 18:05’e kadar alındı'),doneAt:1085,fact:X('3 pickup delays · '+z(1),'3 alım gecikmesi · '+z(1))}));
     a.push(AL({id:'cl2',ty:'notclosed',t:2,z:z(2),at:1032,pre:X('Trip closed 17:24','Sefer 17:24’te kapandı'),doneAt:1044,fact:X(cn(2)+' back '+BACKT[0][2],cn(2)+' '+BACKT[0][2]+'’de döndü')}));
     a.push(AL({id:'cl5',ty:'notclosed',t:5,z:z(5),at:1040,pre:X('Trip closed 17:31','Sefer 17:31’de kapandı'),doneAt:1051,fact:X(cn(5)+' back '+BACKT[0][5],cn(5)+' '+BACKT[0][5]+'’de döndü')}));
-    a.push(AL({id:'cl1',ty:'notclosed',t:1,z:z(1),at:1092,due:1140,fact:X(cn(1)+' back 18:12 · 6 undelivered scanned in · 5 pickups (32 parcels) handed over',cn(1)+' 18:12’de döndü · 6 teslim edilemeyen okutuldu · 5 alım (32 gönderi) teslim edildi'),tx:X('Close the trip; the parcels then go to the hub for tomorrow.','Seferi kapatın; gönderiler yarın için aktarma merkezine gider.')}));
+    a.push(AL({id:'cl1',ty:'notclosed',t:1,z:z(1),at:1092,due:1140,fact:X(cn(1)+' back 18:12 · 6 undelivered scanned in · 5 pickups (32 parcels) handed over',cn(1)+' 18:12’de döndü · 6 teslim edilemeyen okutuldu · 5 alım (32 gönderi) teslim edildi'),tx:X('Close the trip to send the parcels to the hub for tomorrow.','Gönderileri yarın için aktarma merkezine göndermek üzere seferi kapatın.')}));
     a.push(AL({id:'a15',ty:'shuttle',t:null,z:'—',cr:N.shC,at:1111,fact:X(N.shV+' leaves '+N.shT+' · confirm the departure',N.shV+' '+N.shT+'’de çıkıyor · çıkışı onaylayın'),tx:X('Run to the hub. Confirming closes the branch day.','Aktarma merkezine sefer. Onay şube gününü kapatır.')}));
-    a.push(AL({id:'a14',ty:'undel',t:null,z:'—',cr:X('All trips','Tüm seferler'),own:'clara',at:1035,fact:X('33 parcels not delivered today','Bugün 33 gönderi teslim edilemedi'),line:X('Clara offered a new day on WhatsApp · 19 rescheduled so far','Clara WhatsApp’tan yeni gün önerdi · şu ana kadar 19’u yeniden planlandı'),tx:X('Replies are written back to each parcel and land in tomorrow’s plan run.','Yanıtlar her gönderiye işlenir ve yarınki plan çalışmasına girer.')}));}
+    a.push(AL({id:'a14',ty:'undel',t:null,z:'—',cr:X('All trips','Tüm seferler'),own:'clara',at:1035,fact:X('33 parcels not delivered today','Bugün 33 gönderi teslim edilemedi'),line:X('Clara offered a new day on WhatsApp · 19 rescheduled','Clara WhatsApp’tan yeni gün önerdi · şu ana kadar 19’u yeniden planlandı'),tx:X('Clara writes each reply to its parcel for tomorrow’s plan run.','Clara her yanıtı yarınki plan için gönderiye işler.')}));}
   return a;}
 function crName(a){return a.cr||(a.t!=null?(courierOf(TR[a.t])||X('No courier','Kurye yok')):X('Not on a trip','Seferde değil'));}
 function aState(a){if(a.pre||S.done[a.id])return 'done';if(S.take[a.id])return 'you';if(S.handed[a.id])return 'agents';return a.own==='you'?'you':'agents';}
@@ -1268,8 +1291,10 @@ function aChips(){var r=aList(),fc={};r.inTab.forEach(function(a){if(a.fam)fc[a.
   var h=FAMS.filter(function(f){return fc[f]||S.af===f;}).map(function(f){return '<button class="fchip" aria-pressed="'+(S.af===f)+'" onclick="S.af=S.af===\''+f+'\'?null:\''+f+'\';S.asel=null;render()">'+ficon(f)+famL(f)+' <b>'+(fc[f]||0)+'</b></button>';}).join('');
   if(S.af)h+='<button class="btn ghost sm" onclick="S.af=null;render()">'+X('Clear','Temizle')+'</button>';
   return h;}
-function aBody(){var r=aList(),list=r.list,h=agRow(),by=S.agrp==='type';
-  if(!list.length){if(h)return h;return '<div class="aempty">'+(S.q||S.af?X('No alerts match.','Eşleşen uyarı yok.'):S.atab==='you'?X('Nothing needs you right now.','Şu an sizi bekleyen bir şey yok.'):S.atab==='agents'?X('No agent is working on an alert right now.','Şu an bir uyarı üzerinde çalışan asistan yok.'):X('Nothing closed yet today.','Bugün henüz kapanan yok.'))+'</div>';}
+function aBody(){var h=aBody0(),n=aList().list.length;if(n<4&&!S.q&&!S.af)h+='<div class="ahint">'+aHint()+'</div>';return h;}
+function aHint(){return S.atab==='you'?X('<b>What lands here:</b> anything that needs your decision, such as a van not out by 09:50, an OTP the consignee did not receive, a refused parcel or a missed pickup slot. Agents send you the ones they can’t close.','<b>Buraya düşenler:</b> kararınızı gerektiren her şey; 09:50’ye kadar çıkmayan araç, alıcıya ulaşmayan OTP, reddedilen gönderi ya da kaçan alım aralığı. Asistanlar kapatamadıklarını size gönderir.'):S.atab==='agents'?X('<b>What lands here:</b> alerts Clara, Vigil and the voice agent are working on. Take one back to Needs you at any point.','<b>Buraya düşenler:</b> Clara, Vigil ve sesli asistanın üzerinde çalıştığı uyarılar. İstediğiniz an birini Sizi bekleyen’e geri alın.'):X('<b>What lands here:</b> everything you or an agent closed today, with the time it closed. Reopen one if it needs another look.','<b>Buraya düşenler:</b> bugün sizin ya da bir asistanın kapattığı her şey, kapanış saatiyle. Yeniden bakmak için birini açın.');}
+function aBody0(){var r=aList(),list=r.list,h=agRow(),by=S.agrp==='type';
+  if(!list.length){if(h)return h;return '<div class="aempty">'+(S.q||S.af?X('No alerts match.','Eşleşen uyarı yok.'):S.atab==='you'?X('Nothing needs you.','Sizi bekleyen bir şey yok.'):S.atab==='agents'?X('No agent is working on an alert.','Bir uyarı üzerinde çalışan asistan yok.'):X('Nothing closed yet today.','Bugün henüz kapanan yok.'))+'</div>';}
   var G=[],idx={};list.forEach(function(a){var k=by?a.ty:(a.t!=null?'t'+a.t:'n-'+crName(a));if(!idx[k]){idx[k]={k:k,items:[]};G.push(idx[k]);}idx[k].items.push(a);});
   G.forEach(function(g){var a=g.items[0];
     if(!by&&g.items.length===1){h+=arow(g.items,'');return;}
@@ -1325,18 +1350,21 @@ function crStrip(){var al=ALERTS();return '<div class="cstrip">'+TR.map(function
 function dispMap(){var sp=newSpec(),atB=0,al=ALERTS(),sel=S.acr!=null?TR[S.acr]:null;sp.fit=ZALL;zoneSpec(sp);
   if(sel&&bucket(sel)==='out')routeSpec(sp,sel,false,false);
   branchSpec(sp);
+  var clu=[],cluYou=0;
   TR.forEach(function(t){var p=livePos(t),b=bucket(t),you=al.filter(function(a){return a.t===t.i&&aState(a)==='you'&&!aSnz(a);}).length,on=sel===t,off=[0,0];
-    if(p===BRP){off=[-52+atB*21,30];atB++;}
+    if(p===BRP&&!on){clu.push(courierOf(t)||X('No courier','Kurye yok'));cluYou+=you;return;}
+    if(p===BRP)off=[0,64];
     var cr=courierOf(t)||'—',col=crCol(t,al);
     var html='<span class="mcr'+(on?' on':'')+'" style="background:'+t.col+';color:#fff;border:2px solid #fff;box-shadow:0 0 0 2px '+col+'">'+esc(cr.split(' ').map(function(x){return x[0];}).join(''))+'</span>';
     if(b==='out'||on)html+='<span class="mcl">'+esc(cr.split(' ')[0])+' · '+t.z+'</span>';
     if(you)html+='<span class="mcb" style="background:#B91C1C">'+you+'</span>';
     mkr(sp,p,html,{cls:'mcrw'+(on?' on':''),off:off,click:'selCr('+t.i+')',title:cr+' · '+t.z+' · '+STL[tStat(t)][L()?2:1]});
     if(on)sp.fly={ll:LL(p),z:p===BRP?13.6:13.9};});
+  if(clu.length)mkr(sp,BRP,'<span class="mclu"><span class="n">'+clu.length+'</span>'+X('at the branch','şubede')+(cluYou?'<span class="r">'+cluYou+'</span>':'')+'</span>',{cls:'mcluw',off:[0,32],title:clu.join(', ')+' · '+X('pick one in the strip above to see it','görmek için yukarıdaki şeritten seçin')});
   al.filter(function(a){return a.ty==='adhoc'&&aState(a)==='you';}).forEach(function(a){var it=PK.filter(function(q){return q.id===a.awb;})[0];if(it)mkr(sp,itemPt(it),'P',{cls:'mun pk',title:tyL('adhoc')+' · '+a.who});});
   MLSPEC.disp=sp;
   return '<div class="mapwrap" data-mid="disp">'+(sel&&bucket(sel)==='out'?'<div class="msum">'+stopSum(sel)+'</div>':'')+zoomCtl('disp')+'</div>';}
-function renderDispatch(){var h='<div class="wrap"><div class="ph"><h2>'+X('Dispatch · live','Dağıtım · canlı')+'</h2><span class="hint">'+CX.N.br+' · '+CX.N.code+' · '+X('Branch manager ','Şube müdürü ')+esc(CX.N.user)+'</span></div>';
+function renderDispatch(){var h='<div class="wrap"><div class="ph"><h2>'+X('Dispatch · live','Dağıtım · canlı')+'</h2><span class="hint">'+X('What needs you now and where each courier is.','Şu an sizi bekleyenler ve her kuryenin yeri.')+'</span></div>';
   h+=dayline()+dispKpis()+'<div class="dgrid">'+inbox()+'<div class="card mapcard dmap"><div class="card-h"><h2 style="white-space:nowrap" title="'+X('Click a courier or an alert to find it on the map','Haritada bulmak için bir kuryeye ya da uyarıya tıklayın')+'">'+X('Couriers now','Kuryeler şu an')+'</h2><span class="sp"></span><div class="legend"><span><i style="width:8px;height:8px;border-radius:50%;background:#16A34A"></i>'+X('On route','Yolda')+'</span><span><i style="width:8px;height:8px;border-radius:50%;background:#DC2626"></i>'+X('Needs you','Sizi bekliyor')+'</span><span><i style="width:8px;height:8px;border-radius:50%;background:#7C3AED"></i>'+X('Agent','Asistan')+'</span><span><i style="width:8px;height:8px;border-radius:50%;background:#9A9A9A"></i>'+X('Back','Döndü')+'</span></div></div>'+crStrip()+'<div class="mbody">'+dispMap()+'</div></div></div>';
   return h+'</div>';}
 function seq(t){if(t.fx)return fxSeq(t);var key='SQ|'+t.id+'|'+ci()+'|'+dTot(t)+'|'+pksOf(t).length;if(PTS[key])return PTS[key];
@@ -1421,13 +1449,13 @@ function oRemove(){var l=Object.keys(DT.sel).filter(function(k){return DT.sel[k]
 function oUndo(cn){delete DT.rm[cn];render();}
 function dTab(v){DT.tab=v;render();}
 function ordersView(t){var os=tripOrders(t),nSel=Object.keys(DT.sel).filter(function(k){return DT.sel[k];}).length,free=os.filter(function(o){return !o.lock&&!DT.rm[o.cn];}),all=free.length&&free.every(function(o){return DT.sel[o.cn];});
-  var h='<div class="otb"><input type="checkbox" '+(all?'checked':'')+(free.length?'':' disabled')+' onclick="oSelAll('+(!all)+')" title="'+X('Select all not yet attempted','Henüz denenmeyenlerin hepsini seç')+'"><span><b>'+nSel+'</b> '+X('selected','seçili')+'</span><span class="sp" style="flex:1"></span>'+
+  var h='<div class="otb"><input type="checkbox" '+(all?'checked':'')+(free.length?'':' disabled')+' onclick="oSelAll('+(!all)+')" title="'+X('Select all not attempted','Denenmeyenlerin hepsini seç')+'"><span><b>'+nSel+'</b> '+X('selected','seçili')+'</span><span class="sp" style="flex:1"></span>'+
     '<button class="btn sm danger" '+(nSel?'':'disabled')+' onclick="oRemove()">'+X('Remove from trip','Seferden çıkar')+(nSel?' ('+nSel+')':'')+'</button><button class="btn sm" onclick="doAct(\'x-'+t.id+'\',\'plan\')">+ '+X('Add orders','Gönderi ekle')+'</button></div>';
   h+='<div class="orow hd"><span></span><span>'+X('CN #','Gönderi #')+'</span><span>'+X('Consignee / shipper','Alıcı / gönderici')+'</span><span>'+X('Type','Tür')+'</span><span>'+X('Pcs','Adet')+'</span><span>'+X('Stop','Durak')+'</span><span>'+X('Status','Durum')+'</span></div>';
   os.forEach(function(o){var x=o.st,gone=!!DT.rm[o.cn];
     var stc=gone?chip('c-amber',X('Removed','Çıkarıldı'))+' <a href="#" class="keep" onclick="event.preventDefault();oUndo(\''+o.cn+'\')" style="font-size:11.5px">'+X('Undo','Geri al')+'</a>':x.st==='done'?chip('c-ok',o.ty==='p'?X('Picked up','Alındı'):X('Delivered','Teslim')):x.st==='fail'?chip('c-warn',o.ty==='p'?X('Not picked up','Alınamadı'):X('Attempted','Denendi')):x.arr?chip('c-info',X('Arrived','Vardı')):chip('c-neutral',X('To do','Bekliyor'));
-    h+='<div class="orow'+(gone?' gone':'')+'"><span class="keep">'+(gone?'':'<input type="checkbox" '+(DT.sel[o.cn]?'checked':'')+(o.lock?' disabled title="'+X('Already attempted · can’t be removed','Denendi · çıkarılamaz')+'"':'')+' onclick="oSel(\''+o.cn+'\')">')+'</span><span class="mono">'+o.cn+'</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(o.who)+'</span><span>'+(o.ty==='p'?'<span class="pk">P</span> '+X('Pickup','Alım'):X('Delivery','Teslimat'))+'</span><span class="num">'+o.pcs+'</span><span class="num">'+o.sn+'</span><span class="keep">'+stc+'</span></div>';});
-  return h+'<div style="padding:10px 16px;font-size:11.5px;color:var(--ink-4)">'+X('Only orders not yet attempted can be removed. If the parcel is already on the van, the courier hands it back at the branch.','Yalnızca henüz denenmemiş gönderiler çıkarılabilir. Gönderi araçtaysa kurye şubede teslim eder.')+'</div>';}
+    h+='<div class="orow'+(gone?' gone':'')+'"><span class="keep">'+(gone?'':'<input type="checkbox" '+(DT.sel[o.cn]?'checked':'')+(o.lock?' disabled title="'+X('Attempted · stays on the trip','Denendi · seferde kalır')+'"':'')+' onclick="oSel(\''+o.cn+'\')">')+'</span><span class="mono">'+o.cn+'</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(o.who)+'</span><span>'+(o.ty==='p'?'<span class="pk">P</span> '+X('Pickup','Alım'):X('Delivery','Teslimat'))+'</span><span class="num">'+o.pcs+'</span><span class="num">'+o.sn+'</span><span class="keep">'+stc+'</span></div>';});
+  return h+'<div style="padding:10px 16px;font-size:11.5px;color:var(--ink-4)">'+X('You can remove orders the courier hasn’t attempted. If the parcel is on the van, the courier hands it back at the branch.','Kuryenin denemediği gönderileri çıkarabilirsiniz. Gönderi araçtaysa kurye şubede teslim eder.')+'</div>';}
 function openDrawer(id){if(!id)return;if(S.drawer!==id)DT={tab:'ord',sel:{},rm:{}};S.drawer=id;render();}
 function closeL(){S.drawer=null;S.modal=null;render();}
 function drawer(){var t=allTrips().filter(function(x){return x.id===S.drawer;})[0];if(!t)return '';
@@ -1445,7 +1473,7 @@ function drawer(){var t=allTrips().filter(function(x){return x.id===S.drawer;})[
   s.forEach(function(x,i){var isN=nx&&x===nx;var stc=x.st==='done'?chip('c-ok',x.kind==='p'?X('Picked up','Alındı'):X('Delivered','Teslim')):x.st==='fail'?chip('c-warn',x.kind==='p'?X('Not picked up','Alınamadı'):X('Attempted','Denendi')):x.arr?chip('c-info',X('Arrived','Vardı')):x.re?chip('c-amber',X('Reattempt','Yeniden deneme')):isN?chip('c-brand',X('Next','Sıradaki')):chip('c-neutral',X('To do','Bekliyor'));
     h+='<div class="srow'+(isN?' next':'')+'"><span class="ix">'+(x.fx?x.n:i+1)+'</span><span class="num">'+hm(x.st==='todo'&&!x.fx?Math.max(x.tm,nowMin()+(i%7)):x.tm)+'</span><span>'+(x.kind==='p'?'<span class="pk">P</span> ':'')+esc(x.addr)+'<div class="sub2">'+(x.kind==='p'?X('Pickup · ','Alım · ')+x.p+X(' parcels · slot ',' gönderi · aralık ')+x.slot+(x.fx?' · '+x.who:''):esc(x.who)+' · '+x.p+X(x.p>1?' parcels':' parcel',' gönderi')+(x.grp?X(' · group ',' · grup ')+x.grp:''))+'</div></span><span>'+stc+'</span></div>';});
   return h+'</div></div>';}
-function doAct(id,k){var msg={relief:X(TR[4].cn+' assigned to '+TR[4].z+' · courier app updated',TR[4].cn+' '+TR[4].z+'’ye atandı · kurye uygulaması güncellendi'),voice:X('Voice agent called · consignee will share the OTP at the door','Sesli asistan aradı · alıcı OTP’yi kapıda paylaşacak'),voice2:X('Voice agent called Onur: at Atlas Oto now, 11 parcels being labelled, done 17:45','Sesli asistan Onur’u aradı: şu an Atlas Oto’da, 11 gönderi etiketleniyor, 17:45’te biter'),review:X('Proof reviewed · photo at the door, delivery accepted','Kanıt incelendi · kapıda fotoğraf var, teslimat kabul edildi'),clara:X('Clara contacted the consignee(s) on WhatsApp · replies come back to the parcel','Clara alıcı(lar)a WhatsApp’tan ulaştı · yanıtlar gönderiye işlenir'),rto:X('Marked for hold · parcel to the branch hold shelf','Beklemeye alındı · gönderi şube bekleme rafına'),keep:X('Kept for re-attempt tomorrow','Yarın yeniden deneme için tutuldu'),close:X('Trip closed 18:47 · 6 parcels held at branch','Sefer 18:47’de kapandı · 6 gönderi şubede'),shuttle:X('Shuttle departure confirmed 18:31','Servis çıkışı 18:31’de onaylandı'),call:X('Calling the courier (masked number)…','Kurye aranıyor (maskeli numara)…'),moved:X('Stops reassigned · both courier apps updated','Duraklar yeniden atandı · iki kurye uygulaması da güncellendi')}[k];
+function doAct(id,k){var msg={relief:X(TR[4].cn+' assigned to '+TR[4].z+' · courier app updated',TR[4].cn+' '+TR[4].z+'’ye atandı · kurye uygulaması güncellendi'),voice:X('Voice agent called · consignee will share the OTP at the door','Sesli asistan aradı · alıcı OTP’yi kapıda paylaşacak'),voice2:X('Voice agent called Onur: at Atlas Oto, labelling 11 parcels, done 17:45','Sesli asistan Onur’u aradı: Atlas Oto’da, 11 gönderiyi etiketliyor, 17:45’te biter'),review:X('Proof reviewed · photo at the door, delivery accepted','Kanıt incelendi · kapıda fotoğraf var, teslimat kabul edildi'),clara:X('Clara contacted the consignee(s) on WhatsApp · replies come back to the parcel','Clara alıcı(lar)a WhatsApp’tan ulaştı · yanıtlar gönderiye işlenir'),rto:X('Marked for hold · parcel to the branch hold shelf','Beklemeye alındı · gönderi şube bekleme rafına'),keep:X('Kept for re-attempt tomorrow','Yarın yeniden deneme için tutuldu'),close:X('Trip closed 18:47 · 6 parcels held at branch','Sefer 18:47’de kapandı · 6 gönderi şubede'),shuttle:X('Shuttle departure confirmed 18:31','Servis çıkışı 18:31’de onaylandı'),call:X('Calling the courier (masked number)…','Kurye aranıyor (maskeli numara)…'),moved:X('Stops reassigned · both courier apps updated','Duraklar yeniden atandı · iki kurye uygulaması da güncellendi')}[k];
   if(k==='plan'){S.v='plan';S.ptab='unp';S.drawer=null;render();return;}
   if(k==='reassign'){S.modal='reassign:'+id;render();return;}
   if(id.indexOf('x-')!==0){S.done[id]=msg;S.doneAt[id]=nowMin()+1;}
@@ -1508,9 +1536,10 @@ function readHash(first){var raw=location.hash.replace(/^#/,'');if(!first&&raw==
   if(g('fix')&&itemById(g('fix'))){S.modal='addr:'+g('fix');S.v='plan';S.ptab='unp';}
   return true;}
 function scrollTripCard(){if(!S.scrollTrip)return;var el=document.querySelector('.tcard[data-id="'+S.scrollTrip+'"]');S.scrollTrip=null;if(el)el.scrollIntoView({block:'nearest'});}
-readHash(true);render();scrollTripCard();
+function fitChart(){var c=document.querySelector('.lchart svg');if(!c)return;var w=Math.round(c.getBoundingClientRect().width);if(w>200&&Math.abs(w-LCW)>8){LCW=w;render();}}
+readHash(true);render();fitChart();scrollTripCard();
 window.addEventListener('hashchange',function(){if(readHash(false)){render();scrollTripCard();}});
-window.addEventListener('resize',function(){Object.keys(ML).forEach(function(k){if(ML[k].map)ML[k].map.resize();else svgDraw(k);});});
+window.addEventListener('resize',function(){Object.keys(ML).forEach(function(k){if(ML[k].map)ML[k].map.resize();else svgDraw(k);});clearTimeout(window.__fc);window.__fc=setTimeout(fitChart,150);});
 window.addEventListener('keydown',function(e){if(e.key==='Escape'){if(S.menu){S.menu=null;render();}else closeL();}});
 /* presenter keys go to the demo shell (not while typing) */
 window.addEventListener('keydown',function(e){if(e.metaKey||e.ctrlKey||e.altKey)return;var t=e.target;if(t&&(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)||t.isContentEditable))return;
