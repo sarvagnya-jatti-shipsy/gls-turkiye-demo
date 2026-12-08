@@ -94,24 +94,25 @@ function mapSVG() {
 
 /* ======================= a · overview ======================= */
 var CH = [
-  { n: 1, h: 'Booking', s: 'Portal form or counter; email bookings handled by the agent on the ops dashboard', p: P.shipper.contact, r: 'Business customer', apps: ['portal'], fit: 'std' },
+  { n: 1, h: 'Booking', s: 'Portal, counter or email booking agent', p: P.shipper.contact, r: 'Business customer', apps: ['portal'], fit: 'std' },
   { n: 2, h: 'Branch sees the order', s: 'Kadıköy picks it up in the list', p: nm(P.plannerKDK), r: 'Branch manager · Kadıköy', apps: ['dash'], fit: 'std' },
   { n: 3, h: 'First-mile planning', s: 'Pickup route + dispatch', p: nm(P.plannerKDK), r: 'Planner + dispatcher', apps: ['planner'], fit: 'cus' },
   { n: 4, h: 'Courier pickup', s: '2 / 2 pieces at Moda Tekstil', p: P.courierFM.name, r: 'Courier · Kadıköy', apps: ['driver', 'live'], fit: 'mix' },
-  { n: 5, h: 'Kadıköy branch: inscan, bag, load', s: 'Unload van, bag GLSBAG045, 18:45 run to the hub', p: nm(P.plannerKDK), r: 'Branch manager · Kadıköy', apps: ['hubops', 'dash'], fit: 'std' },
+  { n: 5, h: 'Kadıköy branch: inscan, bag, load', s: 'Unload van, bag, 18:45 run to the hub', p: nm(P.plannerKDK), r: 'Branch manager · Kadıköy', apps: ['hubops', 'dash'], fit: 'std' },
   { n: 6, h: 'Asia hub: inscan & line-haul', s: 'Run in 19:14; load, freeze, seal, depart 22:00', p: nm(P.hubOpAS), r: 'Hub Supervisor · Asia', apps: ['hubops', 'dash'], fit: 'std' },
-  { n: 7, h: 'Europe hub: receive, sort, send', s: 'Seal check, unload, de-bag, sort; 07:30 truck to Beşiktaş', p: nm(P.hubOpEU), r: 'Hub Supervisor · Europe', apps: ['hubops', 'dash'], fit: 'std' },
-  { n: 8, h: "Hub manager's view", s: 'Monitoring: today’s runs, progress, exceptions', p: nm(P.hubMgrEU), r: 'Hub Manager · Europe', apps: ['dash'], fit: 'std' },
+  { n: 7, h: 'Europe hub: receive, sort, send', s: 'Seal check, de-bag, sort; 07:30 truck out', p: nm(P.hubOpEU), r: 'Hub Supervisor · Europe', apps: ['hubops', 'dash'], fit: 'std' },
+  { n: 8, h: "Hub manager's view", s: 'Today’s runs, progress, exceptions', p: nm(P.hubMgrEU), r: 'Hub Manager · Europe', apps: ['dash'], fit: 'std' },
   { n: 9, h: 'Beşiktaş: receive & plan', s: 'Truck in 08:30; delivery route + dispatch', p: nm(P.plannerBSK), r: 'Planner + dispatcher', apps: ['planner'], fit: 'cus' },
   { n: 10, h: 'Last-mile delivery', s: 'Stop order, guided loading, OTP, POD', p: P.courierLM.name, r: 'Courier → ' + P.consignee.name, apps: ['driver', 'live'], fit: 'mix' },
-  { n: 11, h: 'Tracking history', s: 'Every scan, one record', p: nm(P.plannerKDK), r: 'Branch manager', apps: ['dash'], fit: 'std' }
+  { n: 11, h: 'Returns: recon & RTO', s: 'Rider recon, trip sheet, one-click return label', p: nm(P.plannerBSK), r: 'Branch manager', apps: ['dash'], fit: 'std' },
+  { n: 12, h: 'Tracking history', s: 'Every scan, one record', p: nm(P.plannerKDK), r: 'Branch manager', apps: ['dash'], fit: 'std' }
 ];
 var FIT = { std: '<span class="tag std">Standard</span>', cus: '<span class="tag cus">Custom</span>', mix: '<span class="tag std">Std</span>' };
 
 function slideOverview() {
   var rows = CH.map(function (c) {
     return '<button class="chr' + (c.fit === 'cus' ? ' custom' : '') + '" data-ch="' + c.n + '"><span class="no">' + c.n + '</span>' +
-      '<span class="nm">' + esc(c.h) + '<small>' + esc(c.s) + '</small></span>' +
+      '<span class="nm" title="' + esc(c.h + ' · ' + c.s) + '">' + esc(c.h) + '<small>' + esc(c.s) + '</small></span>' +
       '<span class="pp"><span class="av' + (c.fit === 'cus' ? ' sun' : '') + '">' + ini(c.p) + '</span><span>' + esc(c.p) + '<small>' + esc(c.r) + '</small></span></span>' +
       '<span class="apps">' + c.apps.map(function (a) { return app(a); }).join('') + '</span>' +
       '<span class="fit">' + (c.fit === 'mix' ? '<span class="tag std">Std</span> <span class="tag cus">+ map</span>' : FIT[c.fit]) + '</span></button>';
