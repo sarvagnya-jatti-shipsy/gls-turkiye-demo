@@ -277,8 +277,10 @@ var STEPS = STORY.concat([
   // 4 · Courier pickup
   { chapter: 4, label: 'New pickup in the courier app', persona: 'courierFM', where: 'Kadıköy', time: TUE + '10:05', phone: 'phone/driver.html#s=pu-tasks', web: 'web/planner.html#s=fm-live&upto=3', upto: 3,
     say: 'Emre has been out since 09:41. Moda Tekstil appears at the top of his Pending Tasks, marked New, with ETA 11:10; the planner’s live map follows his van' },
+  { chapter: 4, label: 'Arrived too early: geofence warning', persona: 'courierFM', where: 'Moda Cad. · Kadıköy', time: TUE + '11:10', phone: 'phone/driver.html#s=pu-geofence', web: 'web/planner.html#s=fm-live&upto=3&at=1112', upto: 3,
+    say: 'Emre taps Arrived at Moda Tekstil while still 380 m away, looking for parking. The geofence warns him; YES would flag the arrival as suspicious for Burak, so he taps CANCEL and drives to the door' },
   { chapter: 4, label: 'Arrive at shipper',       persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:12', phone: 'phone/driver.html#s=pu-arrive', web: 'web/planner.html#s=fm-live&upto=3&at=1112', upto: 3,
-    say: 'Emre taps Arrived at Moda Tekstil: the app checks his GPS against the pickup geofence (6 m away) and checks him in' },
+    say: 'At the door Emre taps Arrived again: now 6 m from the pickup address, inside the geofence, so the app checks him in' },
   { chapter: 4, label: 'Scan both pieces',        persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:16', phone: 'phone/driver.html#s=pu-scan', web: 'web/planner.html#s=fm-live&upto=3&at=1116', upto: 3,
     say: 'Emre scans each piece: -001 and -002, 2 / 2' },
   { chapter: 4, label: 'Pickup completed',        persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:18', phone: 'phone/driver.html#s=pu-done', web: 'web/planner.html#s=fm-live&upto=4', upto: 4,
@@ -286,8 +288,6 @@ var STEPS = STORY.concat([
   { chapter: 4, label: 'Moda Tekstil sees: picked up', optional: true, persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: TUE + '11:20', web: 'web/customerportal.html#s=detail&upto=4', upto: 4, winTitle: 'GLS · Customer Portal',
     say: 'Elif opens GLSTR10421 under Consignments in the GLS customer portal: Pickup Completed at 11:18, 2 of 2 pieces scanned, on FM trip KADIKOY000041' },
   // 5 · Kadıköy branch: inscan (FLM unload), bag by destination hub, load + depart the 18:45 branch → hub run (created by the system)
-  { chapter: 4, label: 'Next pickup: arrived 1.2 km away', optional: true, persona: 'courierFM', where: 'Caferağa · Kadıköy', time: TUE + '11:33', phone: 'phone/driver.html#s=pu-geofence', web: 'web/planner.html#s=fm-live&upto=4', upto: 4,
-    say: 'Side path: Emre taps Arrived at Boyner while still 1.2 km away; the geofence warns him, and if he goes ahead the arrival is flagged as suspicious for the branch manager' },
   { chapter: 5, label: 'Back at Kadıköy: unload the pickups', persona: 'plannerKDK', where: KDK + ' · yard', time: TUE + '17:13', phone: 'phone/hubops.html#s=flm-fm-search', web: 'web/consignments.html#s=list-kdk&upto=4', upto: 4,
     say: 'Emre’s van is back; Burak opens FLM Unloading in Hub Ops and scans van 34 KDK 207' },
   { chapter: 5, label: 'Scan the pickups off the van', persona: 'plannerKDK', where: KDK + ' · yard', time: TUE + '17:16', phone: 'phone/hubops.html#s=flm-fm-scan', web: 'web/consignments.html#s=list-kdk&upto=4', upto: 4,

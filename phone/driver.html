@@ -11,7 +11,7 @@
   STATES (#s=<key>, optional &t=<stop no.>):
     home            Emre Şahin home, trip KADIKOY000041, Off Duty (toggle → On Duty fires driver.onDuty)
     pu-preview      Pickup trip Preview: 6 pickups in the planner's order with ETAs (Moda Tekstil first), START → pu-tasks
-    pu-geofence     Pickup 2 (Boyner) detail: ARRIVED tapped 1.2 km away → Geofence Warning sheet (YES flags the arrival as suspicious)
+    pu-geofence     Hero pickup (Moda Tekstil) detail at 11:10: ARRIVED tapped 380 m away → Geofence Warning sheet (CANCEL, drive on, tap again at the door; YES flags the arrival as suspicious)
     pu-tasks        Pickup trip Pending Tasks at 10:05: trip already started (09:41); PU-KDK-000318 Moda Tekstil just added by the branch as next stop (blue "New" row)
     pu-detail       Pickup task detail, ARRIVED AT LOCATION
     pu-arrive       Arrived, geofence OK, "Check in done", NEXT
@@ -477,7 +477,7 @@ function preset(key, t, raw) {
     F.duty = true;
     if (key !== 'pu-preview') F.started = true; // same-day pickup: the trip left at 09:41, the 10:00 booking joins it
     if (['pu-arrive', 'pu-scan', 'pu-scanner', 'pu-done'].includes(key)) F.arrived = true;
-    if (key === 'pu-done' || key === 'pu-geofence') { F.done = [1]; F.scanned = PU[0].pieces.slice(); }
+    if (key === 'pu-done') { F.done = [1]; F.scanned = PU[0].pieces.slice(); }
     return;
   }
   if (!key.startsWith('lm-')) return;
@@ -519,7 +519,7 @@ function preset(key, t, raw) {
     if (fi >= 6) L.pproof[t] = 1;
   }
 }
-const CLOCK = { home: '9:30', 'pu-preview': '9:36', 'pu-tasks': '10:05', 'pu-detail': '11:12', 'pu-arrive': '11:12', 'pu-scan': '11:16', 'pu-scanner': '11:16', 'pu-done': '11:18', 'pu-geofence': '11:33', 'lm-home': '9:05', 'lm-trip': '9:06', 'lm-load': '9:10', 'lm-loadscan': '9:12', 'lm-frozen': '9:25', 'lm-optimise': '9:27', 'lm-sequence': '9:28', 'lm-preview': '9:30', 'lm-breaks': '9:31', 'lm-tasks': '9:34', 'lm-geofence': '9:51', 'lm-failed': '10:37', 'lm-reason': '10:38', 'lm-reason-sel': '10:38', 'lm-fconfirm': '10:39', 'lm-fproof': '10:39', 'lm-fproof-done': '10:39', 'lm-fpiece': '10:40', 'lm-comment': '10:41', 'lm-fdone': '10:41', 'lm-arrive': '11:02', 'lm-pod-scan': '11:03', 'lm-pod-scanner': '11:03', 'lm-otp': '11:03', 'lm-receiver': '11:04', 'lm-signature': '11:04', 'lm-photo': '11:05', 'lm-delivered': '11:05', 'lm-reattempt': '15:20', 'lm-reattempted': '15:21', 'lm-reattempt-done': '15:24' };
+const CLOCK = { home: '9:30', 'pu-preview': '9:36', 'pu-tasks': '10:05', 'pu-detail': '11:12', 'pu-arrive': '11:12', 'pu-scan': '11:16', 'pu-scanner': '11:16', 'pu-done': '11:18', 'pu-geofence': '11:10', 'lm-home': '9:05', 'lm-trip': '9:06', 'lm-load': '9:10', 'lm-loadscan': '9:12', 'lm-frozen': '9:25', 'lm-optimise': '9:27', 'lm-sequence': '9:28', 'lm-preview': '9:30', 'lm-breaks': '9:31', 'lm-tasks': '9:34', 'lm-geofence': '9:51', 'lm-failed': '10:37', 'lm-reason': '10:38', 'lm-reason-sel': '10:38', 'lm-fconfirm': '10:39', 'lm-fproof': '10:39', 'lm-fproof-done': '10:39', 'lm-fpiece': '10:40', 'lm-comment': '10:41', 'lm-fdone': '10:41', 'lm-arrive': '11:02', 'lm-pod-scan': '11:03', 'lm-pod-scanner': '11:03', 'lm-otp': '11:03', 'lm-receiver': '11:04', 'lm-signature': '11:04', 'lm-photo': '11:05', 'lm-delivered': '11:05', 'lm-reattempt': '15:20', 'lm-reattempted': '15:21', 'lm-reattempt-done': '15:24' };
 
 /* ------------------------------------------------------------------ map (inline SVG Istanbul, no tiles) */
 const MAP = (function () {
@@ -990,12 +990,13 @@ function detailScr(kind, t) {
     ${U.sheet === 'geo' ? geoSheet(x) : ''}
   </div>`;
 }
+function gfDist(x) { return x.id ? (x === PU[0] ? '380 m' : '1.2 km') : '412 m'; }
 function geoSheet(x) {
-  const me = x.id ? [x.lat - .0062, x.lng + .0085] : [x.lat - .0028, x.lng - .0024];
+  const far = gfDist(x); const me = x.id ? (x === PU[0] ? [x.lat - .0022, x.lng + .0026] : [x.lat - .0062, x.lng + .0085]) : [x.lat - .0028, x.lng - .0024];
   return `<div class="ovl"><div class="sh" data-a="noop" style="padding:18px 14px 12px"><div class="bang" style="margin-top:4px">!</div><h3>Geofence Warning!</h3>
     <p>The location of ${x.id ? 'pickup' : 'delivery'} and your current location are not matching. This might be due to incorrect address resolution or you are far away from ${x.id ? 'pickup' : 'delivery'} location.</p>
-    <div style="height:196px;margin:14px 0 10px;position:relative;overflow:hidden;border-radius:2px">${MAP.svg({ id: 'gf', c: [(x.lat + me[0]) / 2, (x.lng + me[1]) / 2], z: x.id ? 1.6 : 3.1, w: 346, h: 196, geo: [x.lat, x.lng], geoR: 7, pins: [{ lat: x.lat, lng: x.lng, label: x.n, col: x.id ? '#e0a32a' : '#8e24aa' }], me })}
-      <div style="position:absolute;left:8px;bottom:6px;background:rgba(255,255,255,.92);border-radius:3px;padding:3px 7px;font-size:10.5px;color:#333">You are ${x.id ? '1.2 km' : '412 m'} away</div></div>
+    <div style="height:196px;margin:14px 0 10px;position:relative;overflow:hidden;border-radius:2px">${MAP.svg({ id: 'gf', c: [(x.lat + me[0]) / 2, (x.lng + me[1]) / 2], z: x.id ? (x === PU[0] ? 3.1 : 1.6) : 3.1, w: 346, h: 196, geo: [x.lat, x.lng], geoR: 7, pins: [{ lat: x.lat, lng: x.lng, label: x.n, col: x.id ? '#e0a32a' : '#8e24aa' }], me })}
+      <div style="position:absolute;left:8px;bottom:6px;background:rgba(255,255,255,.92);border-radius:3px;padding:3px 7px;font-size:10.5px;color:#333">You are ${far} away</div></div>
     <p style="font-size:14px;margin-top:4px">Do you want to continue?</p>
     <div class="shb" style="padding:16px 4px 4px"><div class="btn o2" data-a="closeSheet">CANCEL</div><div class="btn" data-a="geoYes" data-v="${x.n}" data-k="${x.id ? 'fm' : 'lm'}">YES</div></div></div></div>`;
 }
@@ -1126,7 +1127,7 @@ function commentScr(t) {
 
 const R = {
   'home': () => homeScr('fm'), 'pu-preview': puPreviewScr, 'pu-tasks': () => listScr('fm'), 'pu-detail': () => detailScr('fm', typeof curT === 'number' ? curT : 1), 'pu-arrive': () => detailScr('fm', 1),
-  'pu-scan': () => piecesScr('fm', 1), 'pu-scanner': () => scannerScr('fm', 1), 'pu-done': () => listScr('fm'), 'pu-geofence': () => detailScr('fm', 2),
+  'pu-scan': () => piecesScr('fm', 1), 'pu-scanner': () => scannerScr('fm', 1), 'pu-done': () => listScr('fm'), 'pu-geofence': () => detailScr('fm', 1),
   'lm-home': () => homeScr('lm'), 'lm-trip': () => listScr('lm'), 'lm-load': loadScr, 'lm-loadscan': loadScanScr, 'lm-frozen': () => listScr('lm'),
   'lm-optimise': optimiseScr, 'lm-sequence': clusterScr, 'lm-preview': previewScr, 'lm-breaks': breaksScr,
   'lm-tasks': () => listScr('lm'), 'lm-geofence': () => detailScr('lm', curT), 'lm-detail': () => detailScr('lm', curT), 'lm-arrive': () => detailScr('lm', curT),
@@ -1321,7 +1322,7 @@ const A = {
     if (x.geo === 'far' && !W.lm.flag[t]) { U.sheet = 'geo'; return rerender(); }
     W.lm.arrived[t] = true; go(t === 3 ? 'lm-failed' : 'lm-arrive', t, 'Check in done · within geofence (' + (x.hero ? 8 : 11) + ' m)');
   },
-  geoYes(v, el) { if (el.dataset.k === 'fm') { U.sheet = null; rerender(); return toast('Arrival flagged as suspicious · 1.2 km from pickup address'); } const t = +v; W.lm.flag[t] = true; W.lm.arrived[t] = true; go('lm-arrive', t, 'Check in done · arrival flagged as suspicious'); },
+  geoYes(v, el) { if (el.dataset.k === 'fm') { U.sheet = null; rerender(); const px = PU.find(p => p.n === v) || PU[1]; return toast('Arrival flagged as suspicious · ' + gfDist(px) + ' from pickup address'); } const t = +v; W.lm.flag[t] = true; W.lm.arrived[t] = true; go('lm-arrive', t, 'Check in done · arrival flagged as suspicious'); },
   pcSel(v, el) {
     const fm = el.dataset.k === 'fm', t = +el.dataset.t, arr = fm ? W.fm.sel : (W.lm.sel[t] = W.lm.sel[t] || []);
     const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); rerender();
