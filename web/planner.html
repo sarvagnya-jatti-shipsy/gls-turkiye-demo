@@ -492,7 +492,7 @@ function ctxFM(){var C={k:'fm'},cf=PPL.courierFM||{},sh=PPL.shipper||{};
   C.N={br:'Kadıköy',code:'KADIKOY',day:['Tue 12 Jan','Sal 12 Oca'],dl:'12-01',user:String(PPL.plannerKDK||'Burak Demir').split(' (')[0],ini:'BD',role:['Branch manager · Kadıköy','Şube müdürü · Kadıköy'],
     absent:'Tarık Çetin',yd:['11 Jan','11 Oca'],cf:['9 Jan','9 Oca'],pr:['11 Jan','11 Oca'],shT:'18:45',shC:'KADIKOY_AS_000019',shV:'34 KDK 290',
     pref:['pickup run in this zone','bu bölgedeki alım turu'],ban0:['Plan ran 07:30 · trips freeze 09:30','Plan 07:30’da çalıştı · seferler 09:30’da donar'],ban0h:['Place unplanned pickups before couriers leave.','Kuryeler çıkmadan planlanmamış alımları yerleştirin.']};
-  C.CL=['0900','0945','1120','1730','1845'];
+  C.CL=['0900','1002','1120','1730','1845'];
   C.ZN=['T011','T012','T013','T021','T022','T023'];
   C.MAH=[['Caferağa','Osmanağa','Moda'],['Feneryolu','Kozyatağı','Koşuyolu'],['Suadiye','Bostancı','Acıbadem','Göztepe'],['Beylerbeyi','Çengelköy','Kısıklı'],['Bulgurlu','Burhaniye'],['Altunizade','Ünalan','İcadiye']];
   C.STR=[['Moda Cad.','Bahariye Cad.','Güneşli Bahçe Sok.','Kadife Sok.','Dr. Esat Işık Cad.'],['Bağdat Cad.','Şemsettin Günaltay Cad.','Değirmen Sok.','Fener Kalamış Cad.'],['Bağdat Cad.','Plaj Yolu Sok.','Emin Ali Paşa Cad.','Acıbadem Cad.','Tütüncü Mehmet Efendi Cad.'],['Abdullahağa Cad.','Çengelköy Cad.','Kısıklı Cad.','Yalıboyu Cad.'],['Nuhkuyusu Cad.','Burhaniye Cad.','Libadiye Cad.'],['Tophanelioğlu Cad.','Kuşbakışı Cad.','Ayazma Cad.','Yeni Sok.']];
@@ -517,7 +517,7 @@ function ctxFM(){var C={k:'fm'},cf=PPL.courierFM||{},sh=PPL.shipper||{};
    ['PU-KDK-000322','Mavi','Kerem Tunç','Osmanağa','Bahariye Cad. No:77',1,'12:00–15:00','12:20',40.9887,29.0305],
    ['PU-KDK-000325','Hepsiburada','Ayşe Koç','Rasimpaşa','Kuşdili Cad. No:62',2,'12:00–15:00','12:45',40.9935,29.0395],
    ['PU-KDK-000327','LC Waikiki','İrem Çakır','Fenerbahçe','Fahrettin Kerim Gökay Cad. No:106',1,'12:00–15:00','13:10',40.9792,29.0418]];
-  C.PK.push({id:HP.pickupTask||'PU-KDK-000318',type:'pick',cust:sh.name||'Moda Tekstil A.Ş.',contact:sh.contact||'Elif Aydın',n:HP.pieces||2,kg:HP.weightKg||6.4,mah:'Caferağa',addr:'Moda Cad. No:112',slot:'09:00–18:00',t:6,from:99,un:0,kind:'new',age:0,doneAt:null,failAt:null,booked:'11 Jan 16:42',hero:true,pref:HP.fmTrip||'KADIKOY000041',ll:[sh.lat||40.9862,sh.lng||29.0275],eta:'11:10',dm:1098,zi:0});
+  C.PK.push({id:HP.pickupTask||'PU-KDK-000318',type:'pick',cust:sh.name||'Moda Tekstil A.Ş.',contact:sh.contact||'Elif Aydın',n:HP.pieces||2,kg:HP.weightKg||6.4,mah:'Caferağa',addr:'Moda Cad. No:112',slot:'09:00–18:00',t:6,from:99,un:0,kind:'new',age:0,doneAt:null,failAt:null,booked:'10:00',hero:true,pref:HP.fmTrip||'KADIKOY000041',ll:[sh.lat||40.9862,sh.lng||29.0275],eta:'11:10',dm:1098,zi:0});
   EP.forEach(function(a){C.PK.push({id:a[0],type:'pick',cust:a[1],contact:a[2],mah:a[3],addr:a[4],n:a[5],kg:a[5]*3,slot:a[6],eta:a[7],ll:[a[8],a[9]],t:6,from:0,un:null,kind:'plan',age:0,doneAt:null,failAt:null,booked:null,dm:toM(a[7])+6,zi:0});});
   C.UD=udRows([
    ['GLSTR17723','Pelin Karaca','Acıbadem',2,'addr','Address incomplete · no building number','Adres eksik · bina numarası yok',3,2.4,ALLC,1],
@@ -692,7 +692,7 @@ function addrBlocked(u){return u.type==='del'&&u.grp==='addr'&&!S.fixed[u.id];}
 function ageChip(u){if(u.past)return chip('c-bad',X('Past promise','Söz tarihi geçti'));var a=u.age;return a===0?chip('c-neutral',X('Today','Bugün')):a===1?chip('c-info','1'+X('d',' gün')):a===2?chip('c-amber','2'+X('d',' gün')):chip('c-warn','3'+X('d+',' gün+'));}
 function pkKind(p){if(p.failedToday)return X('Failed pickup today · premises closed 16:40 · goes to tomorrow’s plan run','Bugün alınamadı · işyeri kapalı 16:40 · yarınki plan çalışmasına gider');
   return {adhoc:X('Ad hoc collection · booked '+p.booked,'Anlık alım · '+p.booked+'’de girildi'),replan:X('Failed pickup to replan · '+CX.N.yd[0]+' · premises closed','Yeniden planlanacak alım · '+CX.N.yd[1]+' · işyeri kapalı'),carried:X('Carried over from '+CX.N.cf[0]+' · promised '+CX.N.pr[0],CX.N.cf[1]+'’dan devreden · söz tarihi '+CX.N.pr[1]),
-    'new':X('Booked '+p.booked+' by '+p.contact+' · '+p.kg+' kg · after the overnight plan cut-off',String(p.booked).replace('Jan','Oca')+' · '+p.contact+' girdi · '+String(p.kg).replace('.',',')+' kg · gece planı kesiminden sonra')}[p.kind]||'';}
+    'new':X('Booked '+p.booked+' today by '+p.contact+' · same-day pickup: couriers are out, add it to a running trip','Bugün '+p.booked+'’da '+p.contact+' girdi · aynı gün alım: kuryeler yolda, çalışan bir sefere ekleyin')}[p.kind]||'';}
 function pkPast(p){return p.kind==='carried';}
 /* ---- the story courier's trip (Emre Şahin's pickup run / Ozan Çelik's express run): explicit stops, statuses from the story clock ---- */
 function fxItems(t){var a;if(t.fx==='lm'){a=t.stops.slice();Object.keys(S.placed).forEach(function(id){if(S.placed[id].to===t.id){var it=itemById(id);if(it&&it.type==='del')a.push(it);}});}else a=pksOf(t).slice();
@@ -904,7 +904,7 @@ function ringBan(rl){var wa=agRun()?unplanned().filter(function(x){return x.grp=
   return [X('Ring wave · '+np+' parcels on '+dt.length+' delivery trip'+(dt.length>1?'s':'')+' ('+who+')','Ring dalgası · '+np+' gönderi '+dt.length+' teslimat seferinde ('+who+')'),by?X('Planned by the planning agent '+S.ag.fin+' · courier apps updated.','Planlama ajanı '+S.ag.fin+'’de planladı · kurye uygulamaları güncellendi.'):X('Courier apps update when you apply.','Kurye uygulamaları uyguladığınızda güncellenir.')];}
 function planBanner(){var c=ci(),rl=ringLeft(),later=[X('Unplanned carries over to tomorrow.','Planlanmamışlar yarına devreder.')];
   var t=[[X(CX.N.ban0[0],CX.N.ban0[1]),X(CX.N.ban0h[0],CX.N.ban0h[1])],
-    [X('Morning trips frozen 09:30','Sabah seferleri 09:30’da donduruldu'),X('Stops on vans are locked.','Araçtaki duraklar kilitli.')],
+    CX.k==='fm'?[X('Couriers out since 09:30 · morning stops locked','Kuryeler 09:30’dan beri yolda · sabah durakları kilitli'),X('Same-day pickups booked now can join a running trip.','Şimdi girilen aynı gün alımlar çalışan bir sefere eklenebilir.')]:[X('Morning trips frozen 09:30','Sabah seferleri 09:30’da donduruldu'),X('Stops on vans are locked.','Araçtaki duraklar kilitli.')],
     nowMin()<775?[X('Couriers on the road · stops on vans locked','Kuryeler yolda · araçtaki duraklar kilitli'),X('New pickups can join running trips; deliveries go out on a new trip.','Yeni alımlar çalışan seferlere eklenebilir; teslimatlar yeni seferle çıkar.')]:
     ringBan(rl),
     [X('Runs finishing · '+(TR.length-2)+' of '+TR.length+' trips back','Turlar bitiyor · '+TR.length+' seferden '+(TR.length-2)+'’si döndü'),later[0]],
@@ -1497,7 +1497,7 @@ function render(){var ol=document.querySelector('.lp .list'),olt=ol?ol.scrollTop
   if(S.scrollSel&&!render.busy){var el=document.querySelector('.urow[data-id="'+S.scrollSel+'"]');S.scrollSel=null;if(el)el.scrollIntoView({block:'nearest'});}}
 /* ============ story states (demo shell) ============ */
 var STATES=['fm-unplanned','fm-planned','fm-dispatch','fm-live','lm-unplanned','lm-planned','lm-dispatch','lm-live'];
-var STIME={'fm-unplanned':540,'fm-planned':545,'fm-dispatch':550,'lm-unplanned':520,'lm-planned':532,'lm-dispatch':535},LASTH=null;
+var STIME={'fm-unplanned':602,'fm-planned':604,'fm-dispatch':605,'lm-unplanned':520,'lm-planned':532,'lm-dispatch':535},LASTH=null;
 function heroOn(){var p=HID&&S.placed[HID];return !!(p&&!p.draft);}
 function fire(name){try{if(window.parent&&window.parent!==window)window.parent.postMessage({gls:'event',name:name},'*');}catch(e){}}
 function setHash(k){LASTH='s='+k;try{history.replaceState(null,'','#s='+k);}catch(e){}}
@@ -1506,16 +1506,17 @@ function heroApplied(){if(!heroOn())return;if(/-unplanned$/.test(S.st||'')){var 
 function heroReleased(){if(/-(unplanned|planned)$/.test(S.st||'')){var k=CX.k+'-dispatch';S.st=k;S.nowOv=Math.max(nowMin(),STIME[k]);setHash(k);render();}fire('planner.dispatched');}
 /* what the story has already done at the current clock (used after the mock clock is moved) */
 function storyBase(){var c=ci(),k=S.st||'';if(!HT)return;
-  if(c>=1||/-(planned|dispatch|live)$/.test(k))S.placed[HID]={to:HT.id,draft:false};
+  if((CX.k==='fm'?c>=2:c>=1)||/-(planned|dispatch|live)$/.test(k))S.placed[HID]={to:HT.id,draft:false};
   if(c>=1||/-(dispatch|live)$/.test(k))S.rel=S.rel||(CX.k==='fm'?'09:10':'08:55');else S.rel=null;
-  if(c===0)S.live={upto:0,failed:false,re:false};else if(c===1)S.live={upto:CX.k==='fm'?3:16,failed:false,re:false};else S.live={upto:CX.k==='fm'?4:18,failed:CX.k==='lm',re:false};}
+  if(c===0)S.live={upto:0,failed:false,re:false};else if(c===1)S.live={upto:CX.k==='fm'?(S.placed[HID]?3:1):16,failed:false,re:false};else S.live={upto:CX.k==='fm'?4:18,failed:CX.k==='lm',re:false};}
 function applyStory(s,q){clearTimeout(rerun.tm);var lang=S.lang,fitv=S.fit;loadCtx(s.slice(0,2));S=freshS();S.lang=lang;S.fit=fitv;S.st=s;S.ctx=CX.k;PTS={};
   var ph=s.slice(3),up=+(q.get('upto')||0),fl=q.get('failed')==='1',re=q.get('reattempt')==='1',c=0,now=STIME[s];
-  if(ph==='live'){if(CX.k==='fm'){up=up||3;c=up>=4?2:1;now=up>=4?678:581;var at=q.get('at');if(at&&/^\d{4}$/.test(at))now=+at.slice(0,2)*60+ +at.slice(2);S.live={upto:up,failed:false,re:false};}
+  if(ph==='live'){if(CX.k==='fm'){up=up||3;c=up>=4?2:1;now=up>=4?678:605;var at=q.get('at');if(at&&/^\d{4}$/.test(at))now=+at.slice(0,2)*60+ +at.slice(2);S.live={upto:up,failed:false,re:false};}
     else{up=up||16;fl=fl||up>=17;S.live={upto:up,failed:fl,re:re};c=re||up>=17||fl?2:1;now=re?920:up>=18?665:up>=17?662:fl?641:580;}}
+  if(CX.k==='fm'&&ph!=='live')c=1;
   S.clock=CL[c];S.nowOv=now;
   if(ph!=='unplanned'&&HT)S.placed[HID]={to:HT.id,draft:false};
-  if(ph==='dispatch'||ph==='live')S.rel=CX.k==='fm'?'09:10':'08:55';
+  if(ph==='dispatch'||ph==='live'||CX.k==='fm')S.rel=CX.k==='fm'?'09:10':'08:55';
   S.tick={};S.tick[TR[0].id]=1;S.tick[TR[1].id]=1;
   if(ph==='unplanned'){S.v='plan';S.ptab='unp';S.sel[HID]=true;S.scrollSel=HID;autoTick();}
   else if(ph==='planned'){S.v='plan';S.ptab='trips';S.tick={};S.tick[HT.id]=1;S.scrollTrip=HT.id;}

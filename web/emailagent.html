@@ -7,11 +7,11 @@
   Ops user on screen: Burak Demir (Kadıköy branch manager); review items are routed to the pickup branch.
 
   STATES (#s=<key>; other params are ignored; unknown/empty -> overview)
-    overview  Mailbox overview, Mon 11 Jan 16:40: KPI tiles (today / this week: emails received, bookings created by email,
+    overview  Mailbox overview, Tue 12 Jan 09:58: KPI tiles (today / this week: emails received, bookings created by email,
               needs review, not a booking (routed to CS), duplicates blocked, avg time to book), breakdown by customer account
               and by pickup branch, and the email bookings table (status tabs Booked / Needs review / Not a booking / Duplicate).
-              Moda Tekstil's 16:39 email (Elif Aydın, MT-ORD-58812) is highlighted as "Needs review".
-    email     The selected email (Elif Aydın, Moda Tekstil, 16:39, 2 boxes, ~6.4 kg, packing-list PDF) next to the agent's
+              Moda Tekstil's 09:57 email (Elif Aydın, MT-ORD-58812) is highlighted as "Needs review".
+    email     The selected email (Elif Aydın, Moda Tekstil, 09:57, 2 boxes, ~6.4 kg, packing-list PDF) next to the agent's
               extraction (fields with source + confidence) and checks; receiver mobile flagged for the ops user to confirm.
               "Create booking" is the human-in-the-loop action.
     booked    GLSTR10421 created (labels GLSTR10421-001 / -002, pickup PU-KDK-000318), auto-reply sent to Elif,
@@ -330,7 +330,7 @@ var OPS = (function () { var m = /^(.*?)\s*\((.*)\)$/.exec(P.plannerKDK || ""); 
 var MB = "bookings@gls-tr.com";
 var HERO_ID = "EM-0111-046";
 var ELIF = { name: SH.contact, addr: "elif.aydin@modatekstil.com.tr" };
-var SUBJ = "Pickup tomorrow – order " + H.customerRef;
+var SUBJ = "Pickup today – order " + H.customerRef;
 var PDF = H.customerRef + "_packing-list.pdf";
 var RC_PHONE = CG.phone;
 var BR = { KDK: "Kadıköy", UMR: "Ümraniye", ATS: "Ataşehir", BSK: "Beşiktaş", SSL: "Şişli" };
@@ -352,21 +352,21 @@ var ACC = {
 /* ---------------- mailbox: today's emails (newest first; 15 of 46 on page 1) ---------------- */
 /* st: booked | review | not | dup */
 var EMAILS = [
-  { id: HERO_ID, t: "16:39", who: ELIF.name, from: ELIF.addr, acc: "moda", subj: SUBJ, br: "KDK", st: "review", why: "Receiver mobile not in email", att: true, hero: true },
-  { id: "EM-0111-045", t: "16:31", who: "Ozan Kaplan", from: "siparis@marmaratekstil.com.tr", acc: "mrt", subj: "Gönderi talebi – 3 koli, Şişli mağaza", br: "SSL", st: "booked", cn: "GLSTR10437", cnN: 1, auto: true, att: true },
-  { id: "EM-0111-044", t: "16:22", who: "Nur Demirel", from: "lojistik@egekozmetik.com.tr", acc: "ege", subj: "Re: Pickup tomorrow – EK-2291", br: "ATS", st: "dup", why: "Same ref EK-2291 as GLSTR10429" },
-  { id: "EM-0111-043", t: "16:15", who: "Muhasebe", from: "muhasebe@atlasyp.com.tr", acc: "atl", subj: "Fatura itirazı – Aralık", br: "", st: "not", why: "Invoice query → CS-88412" },
-  { id: "EM-0111-042", t: "16:02", who: "Selim Yurt", from: "selim@bosphorusoptik.com", acc: "bop", subj: "Kargo – 1 paket, Nispetiye Cad.", br: "BSK", st: "booked", cn: "GLSTR10438", cnN: 1, auto: true },
-  { id: "EM-0111-041", t: "15:48", who: "Hande Er", from: "hande.er@anadolumedikal.com.tr", acc: "anm", subj: "Acil: 2 koli Ümraniye depo", br: "UMR", st: "review", why: "Pickup address “Depo 3” not found" },
-  { id: "EM-0111-040", t: "15:30", who: "Kerem Tunç", from: "kerem.tunc@modatekstil.com.tr", acc: "moda", subj: "Return pickup, Bağdat Cad. store", br: "KDK", st: "booked", cn: "GLSTR10439", cnN: 1, auto: false, by: OPS.name },
-  { id: "EM-0111-039", t: "15:12", who: "Lale Çiçekçilik", from: "info@lalecicek.com", acc: "lal", subj: "Teşekkürler!", br: "", st: "not", why: "Thank-you note · no action" },
-  { id: "EM-0111-038", t: "14:55", who: "Ozan Kaplan", from: "siparis@marmaratekstil.com.tr", acc: "mrt", subj: "2 koli – Halaskargazi Cad. şube", br: "SSL", st: "booked", cn: "GLSTR10440", cnN: 2, auto: true, att: true },
-  { id: "EM-0111-037", t: "14:40", who: "ahmet.k1984", from: "ahmet.k1984@gmail.com", acc: "none", subj: "kargom nerede?", br: "", st: "not", why: "Tracking question → CS-88409" },
-  { id: "EM-0111-036", t: "14:21", who: "Defne Uslu", from: "defne@kadikoykitabevi.com", acc: "kkb", subj: "Kitap siparişi – 4 paket", br: "KDK", st: "booked", cn: "GLSTR10442", cnN: 4, auto: true },
-  { id: "EM-0111-035", t: "13:58", who: "Nur Demirel", from: "lojistik@egekozmetik.com.tr", acc: "ege", subj: "Pickup – EK-2297, Ataşehir depo", br: "ATS", st: "review", why: "Weight missing for 1 of 3 boxes", att: true },
-  { id: "EM-0111-034", t: "13:40", who: "Selim Yurt", from: "selim@bosphorusoptik.com", acc: "bop", subj: "Gözlük çerçeveleri – 2 kutu", br: "BSK", st: "booked", cn: "GLSTR10446", cnN: 1, auto: true },
-  { id: "EM-0111-033", t: "13:12", who: "Hande Er", from: "hande.er@anadolumedikal.com.tr", acc: "anm", subj: "Numune gönderimi – 1 koli", br: "UMR", st: "booked", cn: "GLSTR10447", cnN: 1, auto: true },
-  { id: "EM-0111-032", t: "11:02", who: ELIF.name, from: ELIF.addr, acc: "moda", subj: "2 parcels to Ataşehir – MT-ORD-58790", br: "KDK", st: "booked", cn: "GLSTR10448", cnN: 2, auto: true, att: true }
+  { id: HERO_ID, t: "09:57", who: ELIF.name, from: ELIF.addr, acc: "moda", subj: SUBJ, br: "KDK", st: "review", why: "Receiver mobile not in email", att: true, hero: true },
+  { id: "EM-0111-045", t: "09:49", who: "Ozan Kaplan", from: "siparis@marmaratekstil.com.tr", acc: "mrt", subj: "Gönderi talebi – 3 koli, Şişli mağaza", br: "SSL", st: "booked", cn: "GLSTR10437", cnN: 1, auto: true, att: true },
+  { id: "EM-0111-044", t: "09:40", who: "Nur Demirel", from: "lojistik@egekozmetik.com.tr", acc: "ege", subj: "Re: Pickup tomorrow – EK-2291", br: "ATS", st: "dup", why: "Same ref EK-2291 as GLSTR10429" },
+  { id: "EM-0111-043", t: "09:33", who: "Muhasebe", from: "muhasebe@atlasyp.com.tr", acc: "atl", subj: "Fatura itirazı – Aralık", br: "", st: "not", why: "Invoice query → CS-88412" },
+  { id: "EM-0111-042", t: "09:20", who: "Selim Yurt", from: "selim@bosphorusoptik.com", acc: "bop", subj: "Kargo – 1 paket, Nispetiye Cad.", br: "BSK", st: "booked", cn: "GLSTR10438", cnN: 1, auto: true },
+  { id: "EM-0111-041", t: "09:06", who: "Hande Er", from: "hande.er@anadolumedikal.com.tr", acc: "anm", subj: "Acil: 2 koli Ümraniye depo", br: "UMR", st: "review", why: "Pickup address “Depo 3” not found" },
+  { id: "EM-0111-040", t: "08:48", who: "Kerem Tunç", from: "kerem.tunc@modatekstil.com.tr", acc: "moda", subj: "Return pickup, Bağdat Cad. store", br: "KDK", st: "booked", cn: "GLSTR10439", cnN: 1, auto: false, by: OPS.name },
+  { id: "EM-0111-039", t: "08:30", who: "Lale Çiçekçilik", from: "info@lalecicek.com", acc: "lal", subj: "Teşekkürler!", br: "", st: "not", why: "Thank-you note · no action" },
+  { id: "EM-0111-038", t: "08:13", who: "Ozan Kaplan", from: "siparis@marmaratekstil.com.tr", acc: "mrt", subj: "2 koli – Halaskargazi Cad. şube", br: "SSL", st: "booked", cn: "GLSTR10440", cnN: 2, auto: true, att: true },
+  { id: "EM-0111-037", t: "07:58", who: "ahmet.k1984", from: "ahmet.k1984@gmail.com", acc: "none", subj: "kargom nerede?", br: "", st: "not", why: "Tracking question → CS-88409" },
+  { id: "EM-0111-036", t: "07:39", who: "Defne Uslu", from: "defne@kadikoykitabevi.com", acc: "kkb", subj: "Kitap siparişi – 4 paket", br: "KDK", st: "booked", cn: "GLSTR10442", cnN: 4, auto: true },
+  { id: "EM-0111-035", t: "07:16", who: "Nur Demirel", from: "lojistik@egekozmetik.com.tr", acc: "ege", subj: "Pickup – EK-2297, Ataşehir depo", br: "ATS", st: "review", why: "Weight missing for 1 of 3 boxes", att: true },
+  { id: "EM-0111-034", t: "06:58", who: "Selim Yurt", from: "selim@bosphorusoptik.com", acc: "bop", subj: "Gözlük çerçeveleri – 2 kutu", br: "BSK", st: "booked", cn: "GLSTR10446", cnN: 1, auto: true },
+  { id: "EM-0111-033", t: "06:30", who: "Hande Er", from: "hande.er@anadolumedikal.com.tr", acc: "anm", subj: "Numune gönderimi – 1 koli", br: "UMR", st: "booked", cn: "GLSTR10447", cnN: 1, auto: true },
+  { id: "EM-0111-032", t: "06:12", who: ELIF.name, from: ELIF.addr, acc: "moda", subj: "2 parcels to Ataşehir – MT-ORD-58790", br: "KDK", st: "booked", cn: "GLSTR10448", cnN: 2, auto: true, att: true }
 ];
 
 /* KPI numbers (today / this week). Consistent: received = booked + review + not + dup. */
@@ -383,78 +383,78 @@ var BY_BR = [["KDK", 10, 1], ["SSL", 9, 0], ["ATS", 5, 1], ["UMR", 5, 1], ["BSK"
 /* [time, type, event, detail, by, result] ; type keys: recv cls acct ext chk rev ops cn reply cs dup */
 function heroThread(booked) {
   var e = [
-    ["16:39:12", "recv", "Email received", "“" + SUBJ + "” · 1 attachment (" + PDF + ", 84 KB)", "Agent", "info"],
-    ["16:39:14", "cls", "Classified", "Booking request · 1 shipment · confidence 98%", "Agent", "info"],
-    ["16:39:15", "acct", "Account matched", "Sender domain @" + ACC.moda.dom + " → " + ACC.moda.code + " (" + ACC.moda.name + ")", "Agent", "ok"],
-    ["16:39:48", "ext", "Fields extracted", "15 fields from email + packing list · 1 below threshold (receiver mobile)", "Agent", "info"],
-    ["16:39:51", "chk", "Checks passed", "Serviceable 34710 → 34353 " + H.service + " · next day, before 18:00 cut-off · addresses validated · no duplicate for " + H.customerRef, "Agent", "ok"],
-    ["16:40:02", "rev", "Waiting for review", "Receiver mobile not in email · address book " + RC_PHONE + " · routed to Kadıköy branch", "Agent", "review"]
+    ["09:57:12", "recv", "Email received", "“" + SUBJ + "” · 1 attachment (" + PDF + ", 84 KB)", "Agent", "info"],
+    ["09:57:14", "cls", "Classified", "Booking request · 1 shipment · confidence 98%", "Agent", "info"],
+    ["09:57:15", "acct", "Account matched", "Sender domain @" + ACC.moda.dom + " → " + ACC.moda.code + " (" + ACC.moda.name + ")", "Agent", "ok"],
+    ["09:57:48", "ext", "Fields extracted", "15 fields from email + packing list · 1 below threshold (receiver mobile)", "Agent", "info"],
+    ["09:57:51", "chk", "Checks passed", "Serviceable 34710 → 34353 " + H.service + " · next day, before 18:00 cut-off · addresses validated · no duplicate for " + H.customerRef, "Agent", "ok"],
+    ["09:58:02", "rev", "Waiting for review", "Receiver mobile not in email · address book " + RC_PHONE + " · routed to Kadıköy branch", "Agent", "review"]
   ];
   if (booked) e = e.concat([
-    ["16:41:30", "ops", "Field confirmed", "Receiver mobile " + RC_PHONE + " (address book)", OPS.name, "ok"],
-    ["16:41:36", "ops", "Approved", "Create booking", OPS.name, "ok"],
-    ["16:42:05", "cn", "CN created", H.cn + " · 2 labels " + H.pieceIds.join(" / ") + " · pickup " + H.pickupTask + " (Tue 12 Jan)", "Agent", "booked"],
-    ["16:42:07", "reply", "Reply sent", "To " + ELIF.addr + " · tracking " + H.cn + " + " + H.cn + "_labels.pdf", "Agent", "ok"]
+    ["09:59:30", "ops", "Field confirmed", "Receiver mobile " + RC_PHONE + " (address book)", OPS.name, "ok"],
+    ["09:59:36", "ops", "Approved", "Create booking", OPS.name, "ok"],
+    ["10:00:05", "cn", "CN created", H.cn + " · 2 labels " + H.pieceIds.join(" / ") + " · pickup " + H.pickupTask + " (today, Tue 12 Jan · added to running pickup trip)", "Agent", "booked"],
+    ["10:00:07", "reply", "Reply sent", "To " + ELIF.addr + " · tracking " + H.cn + " + " + H.cn + "_labels.pdf", "Agent", "ok"]
   ]);
   return e;
 }
 var OTHER_THREADS = {
   "EM-0111-045": [
-    ["16:31:04", "recv", "Email received", "“Gönderi talebi – 3 koli, Şişli mağaza” · 1 attachment", "Agent", "info"],
-    ["16:31:06", "cls", "Classified", "Booking request · 1 shipment · confidence 97%", "Agent", "info"],
-    ["16:31:06", "acct", "Account matched", "@marmaratekstil.com.tr → CUST_MARMARATEKSTIL", "Agent", "ok"],
-    ["16:31:31", "ext", "Fields extracted", "14 fields · all above threshold", "Agent", "info"],
-    ["16:31:33", "chk", "Checks passed", "Serviceable 34360 → 34394 EXPRESS · next day · no duplicate", "Agent", "ok"],
-    ["16:31:36", "cn", "CN created (auto)", "GLSTR10437 · 3 pieces · pickup PU-SSL-000204", "Agent", "booked"],
-    ["16:31:38", "reply", "Reply sent", "To siparis@marmaratekstil.com.tr · tracking GLSTR10437", "Agent", "ok"]
+    ["09:49:04", "recv", "Email received", "“Gönderi talebi – 3 koli, Şişli mağaza” · 1 attachment", "Agent", "info"],
+    ["09:49:06", "cls", "Classified", "Booking request · 1 shipment · confidence 97%", "Agent", "info"],
+    ["09:49:06", "acct", "Account matched", "@marmaratekstil.com.tr → CUST_MARMARATEKSTIL", "Agent", "ok"],
+    ["09:49:31", "ext", "Fields extracted", "14 fields · all above threshold", "Agent", "info"],
+    ["09:49:33", "chk", "Checks passed", "Serviceable 34360 → 34394 EXPRESS · next day · no duplicate", "Agent", "ok"],
+    ["09:49:36", "cn", "CN created (auto)", "GLSTR10437 · 3 pieces · pickup PU-SSL-000204", "Agent", "booked"],
+    ["09:49:38", "reply", "Reply sent", "To siparis@marmaratekstil.com.tr · tracking GLSTR10437", "Agent", "ok"]
   ],
   "EM-0111-044": [
-    ["16:22:40", "recv", "Email received", "“Re: Pickup tomorrow – EK-2291”", "Agent", "info"],
-    ["16:22:42", "cls", "Classified", "Booking request (reply in thread) · confidence 91%", "Agent", "info"],
-    ["16:22:42", "acct", "Account matched", "@egekozmetik.com.tr → CUST_EGEKOZMETIK", "Agent", "ok"],
-    ["16:22:58", "dup", "Duplicate blocked", "Ref EK-2291 already booked as GLSTR10429 (10:47) · no new CN", "Agent", "dup"],
-    ["16:23:00", "reply", "Reply sent", "To lojistik@egekozmetik.com.tr · “already booked, tracking GLSTR10429”", "Agent", "ok"]
+    ["09:40:40", "recv", "Email received", "“Re: Pickup tomorrow – EK-2291”", "Agent", "info"],
+    ["09:40:42", "cls", "Classified", "Booking request (reply in thread) · confidence 91%", "Agent", "info"],
+    ["09:40:42", "acct", "Account matched", "@egekozmetik.com.tr → CUST_EGEKOZMETIK", "Agent", "ok"],
+    ["09:40:58", "dup", "Duplicate blocked", "Ref EK-2291 already booked as GLSTR10429 (Mon 11 Jan) · no new CN", "Agent", "dup"],
+    ["09:41:00", "reply", "Reply sent", "To lojistik@egekozmetik.com.tr · “already booked, tracking GLSTR10429”", "Agent", "ok"]
   ],
   "EM-0111-043": [
-    ["16:15:20", "recv", "Email received", "“Fatura itirazı – Aralık”", "Agent", "info"],
-    ["16:15:22", "cls", "Classified", "Not a booking · invoice query · confidence 99%", "Agent", "info"],
-    ["16:15:22", "acct", "Account matched", "@atlasyp.com.tr → CUST_ATLASYEDEKPARCA", "Agent", "ok"],
-    ["16:15:24", "cs", "Routed to CS", "Customer service queue · ticket CS-88412", "Agent", "not"]
+    ["09:33:20", "recv", "Email received", "“Fatura itirazı – Aralık”", "Agent", "info"],
+    ["09:33:22", "cls", "Classified", "Not a booking · invoice query · confidence 99%", "Agent", "info"],
+    ["09:33:22", "acct", "Account matched", "@atlasyp.com.tr → CUST_ATLASYEDEKPARCA", "Agent", "ok"],
+    ["09:33:24", "cs", "Routed to CS", "Customer service queue · ticket CS-88412", "Agent", "not"]
   ],
   "EM-0111-042": [
-    ["16:02:11", "recv", "Email received", "“Kargo – 1 paket, Nispetiye Cad.”", "Agent", "info"],
-    ["16:02:13", "cls", "Classified", "Booking request · 1 shipment · confidence 98%", "Agent", "info"],
-    ["16:02:13", "acct", "Account matched", "@bosphorusoptik.com → CUST_BOSPHORUSOPTIK", "Agent", "ok"],
-    ["16:02:29", "ext", "Fields extracted", "13 fields · all above threshold", "Agent", "info"],
-    ["16:02:30", "chk", "Checks passed", "Serviceable 34337 → 34337 EXPRESS · next day · no duplicate", "Agent", "ok"],
-    ["16:02:33", "cn", "CN created (auto)", "GLSTR10438 · 1 piece · pickup PU-BSK-000112", "Agent", "booked"],
-    ["16:02:35", "reply", "Reply sent", "To selim@bosphorusoptik.com · tracking GLSTR10438", "Agent", "ok"]
+    ["09:20:11", "recv", "Email received", "“Kargo – 1 paket, Nispetiye Cad.”", "Agent", "info"],
+    ["09:20:13", "cls", "Classified", "Booking request · 1 shipment · confidence 98%", "Agent", "info"],
+    ["09:20:13", "acct", "Account matched", "@bosphorusoptik.com → CUST_BOSPHORUSOPTIK", "Agent", "ok"],
+    ["09:20:29", "ext", "Fields extracted", "13 fields · all above threshold", "Agent", "info"],
+    ["09:20:30", "chk", "Checks passed", "Serviceable 34337 → 34337 EXPRESS · next day · no duplicate", "Agent", "ok"],
+    ["09:20:33", "cn", "CN created (auto)", "GLSTR10438 · 1 piece · pickup PU-BSK-000112", "Agent", "booked"],
+    ["09:20:35", "reply", "Reply sent", "To selim@bosphorusoptik.com · tracking GLSTR10438", "Agent", "ok"]
   ],
   "EM-0111-041": [
-    ["15:48:02", "recv", "Email received", "“Acil: 2 koli Ümraniye depo”", "Agent", "info"],
-    ["15:48:04", "cls", "Classified", "Booking request · 1 shipment · confidence 95%", "Agent", "info"],
-    ["15:48:04", "acct", "Account matched", "@anadolumedikal.com.tr → CUST_ANADOLUMEDIKAL", "Agent", "ok"],
-    ["15:48:22", "ext", "Fields extracted", "12 fields · 1 below threshold (pickup address)", "Agent", "info"],
-    ["15:48:25", "rev", "Waiting for review", "Pickup address “Depo 3” not in saved addresses · routed to Ümraniye branch", "Agent", "review"]
+    ["09:06:02", "recv", "Email received", "“Acil: 2 koli Ümraniye depo”", "Agent", "info"],
+    ["09:06:04", "cls", "Classified", "Booking request · 1 shipment · confidence 95%", "Agent", "info"],
+    ["09:06:04", "acct", "Account matched", "@anadolumedikal.com.tr → CUST_ANADOLUMEDIKAL", "Agent", "ok"],
+    ["09:06:22", "ext", "Fields extracted", "12 fields · 1 below threshold (pickup address)", "Agent", "info"],
+    ["09:06:25", "rev", "Waiting for review", "Pickup address “Depo 3” not in saved addresses · routed to Ümraniye branch", "Agent", "review"]
   ],
   "EM-0111-040": [
-    ["15:30:10", "recv", "Email received", "“Return pickup, Bağdat Cad. store”", "Agent", "info"],
-    ["15:30:12", "acct", "Account matched", "@modatekstil.com.tr → " + SH.customerCode, "Agent", "ok"],
-    ["15:30:31", "rev", "Waiting for review", "Return pickup · receiver = sender address, confirm", "Agent", "review"],
-    ["15:33:02", "ops", "Approved", "Create booking", OPS.name, "ok"],
-    ["15:33:05", "cn", "CN created", "GLSTR10439 · 1 piece · pickup PU-KDK-000316", "Agent", "booked"],
-    ["15:33:07", "reply", "Reply sent", "To kerem.tunc@modatekstil.com.tr · tracking GLSTR10439", "Agent", "ok"]
+    ["08:48:10", "recv", "Email received", "“Return pickup, Bağdat Cad. store”", "Agent", "info"],
+    ["08:48:12", "acct", "Account matched", "@modatekstil.com.tr → " + SH.customerCode, "Agent", "ok"],
+    ["08:48:31", "rev", "Waiting for review", "Return pickup · receiver = sender address, confirm", "Agent", "review"],
+    ["08:51:02", "ops", "Approved", "Create booking", OPS.name, "ok"],
+    ["08:51:05", "cn", "CN created", "GLSTR10439 · 1 piece · pickup PU-KDK-000316", "Agent", "booked"],
+    ["08:51:07", "reply", "Reply sent", "To kerem.tunc@modatekstil.com.tr · tracking GLSTR10439", "Agent", "ok"]
   ],
   "EM-0111-039": [
-    ["15:12:44", "recv", "Email received", "“Teşekkürler!”", "Agent", "info"],
-    ["15:12:45", "cls", "Classified", "Not a booking · thank-you note · confidence 99%", "Agent", "info"],
-    ["15:12:46", "cs", "Routed to CS", "Archived · no action needed", "Agent", "not"]
+    ["08:30:44", "recv", "Email received", "“Teşekkürler!”", "Agent", "info"],
+    ["08:30:45", "cls", "Classified", "Not a booking · thank-you note · confidence 99%", "Agent", "info"],
+    ["08:30:46", "cs", "Routed to CS", "Archived · no action needed", "Agent", "not"]
   ],
   "EM-0111-037": [
-    ["14:40:03", "recv", "Email received", "“kargom nerede?”", "Agent", "info"],
-    ["14:40:05", "cls", "Classified", "Not a booking · tracking question · confidence 97%", "Agent", "info"],
-    ["14:40:05", "acct", "No account", "Sender gmail.com not linked to a customer account", "Agent", "warn"],
-    ["14:40:06", "cs", "Routed to CS", "Customer service queue · ticket CS-88409", "Agent", "not"]
+    ["07:58:03", "recv", "Email received", "“kargom nerede?”", "Agent", "info"],
+    ["07:58:05", "cls", "Classified", "Not a booking · tracking question · confidence 97%", "Agent", "info"],
+    ["07:58:05", "acct", "No account", "Sender gmail.com not linked to a customer account", "Agent", "warn"],
+    ["07:58:06", "cs", "Routed to CS", "Customer service queue · ticket CS-88409", "Agent", "not"]
   ]
 };
 var EV_TYPES = [["all", "All events"], ["recv", "Received"], ["cls", "Classified"], ["ext", "Extracted"], ["chk", "Checks"], ["rev", "Review"], ["ops", "Ops actions"], ["cn", "CN created"], ["reply", "Reply sent"], ["cs", "Routed / blocked"]];
@@ -542,14 +542,14 @@ function renderOverview() {
   var tiles = [
     ["blue", "Emails received", k.recv, "", k.recvSub, ""],
     ["green", "Bookings created by email", k.booked, k.cns + " CNs", S.period === "today" ? (29 + "") + " auto · " + (k.booked - 29) + " after review" : "131 auto · 31 after review", "booked"],
-    ["amber", "Needs review (human in the loop)", k.review, "", k.review ? "Oldest waiting 52 min · routed to pickup branch" : "Queue clear", "review"],
+    ["amber", "Needs review (human in the loop)", k.review, "", k.review ? "Oldest waiting 2h 42m · routed to pickup branch" : "Queue clear", "review"],
     ["grey", "Not a booking (routed to CS)", k.not, "", "Invoices, tracking questions, thank-yous", "not"],
     ["red", "Duplicates blocked", k.dup, "", "Same customer ref already booked", "dup"],
     ["ai", "Avg time to book", k.avg, "", k.avgSub, ""]
   ];
   var html = topbar("Email Bookings") + pageTabs("overview") +
     '<div class="wrap">' +
-    '<div style="display:flex;align-items:center;gap:10px;margin:0 2px 8px"><b style="font-size:13.5px">Booking mailbox · ' + per + '</b><span style="font-size:12px;color:var(--ink-3)">Mon 11 Jan 2027 · last email 16:39</span><span style="flex:1"></span>' +
+    '<div style="display:flex;align-items:center;gap:10px;margin:0 2px 8px"><b style="font-size:13.5px">Booking mailbox · ' + per + '</b><span style="font-size:12px;color:var(--ink-3)">Tue 12 Jan 2027 · last email 09:57</span><span style="flex:1"></span>' +
       '<div class="seg" id="perSeg"><button data-p="today" class="' + (S.period === "today" ? "on" : "") + '">Today</button><button data-p="week" class="' + (S.period === "week" ? "on" : "") + '">This week</button></div></div>' +
     '<div class="kpis">' + tiles.map(function (t) {
       return '<div class="kt ' + t[0] + '"' + (t[5] ? ' data-tab="' + t[5] + '"' : "") + '><small>' + t[1] + '</small><b>' + t[2] + (t[3] ? "<em>" + t[3] + "</em>" : "") + '</b><span>' + t[4] + '</span></div>';
@@ -613,7 +613,7 @@ function openEmail(id) {
 var mk = function (n, s) { return '<mark class="hl" data-k="' + n + '">' + s + '<sup>' + n + '</sup></mark>'; };
 function mailBody(hl) {
   var m = hl ? mk : function (n, s) { return s; };
-  return "Hello GLS team,\n\nCould you please collect " + m(1, "2 boxes") + " from our " + m(2, "Moda store tomorrow") + " (" + m(3, "Moda Cad. 112, Caferağa, Kadıköy") + ")? They are " + m(4, "textile samples") + " for our customer:\n\n" +
+  return "Hello GLS team,\n\nCould you please collect " + m(1, "2 boxes") + " from our " + m(2, "Moda store today") + " (" + m(3, "Moda Cad. 112, Caferağa, Kadıköy") + ")? They are " + m(4, "textile samples") + " for our customer:\n\n" +
     m(5, CG.name) + "\n" + m(6, "Ihlamurdere Cad. 38, Daire 5, Sinanpaşa – Beşiktaş") + "\n\n" +
     "Total weight is " + m(7, "about 6.4 kg") + ", box sizes are in the attached packing list. Our order ref is " + m(8, H.customerRef) + ". " + m(9, "Express please") + ", he needs them on Wednesday.\n\n" +
     "Thank you,\n" + ELIF.name + "\n" + SH.name + " · Operations";
@@ -621,7 +621,7 @@ function mailBody(hl) {
 function emailHeaderCard(st) {
   return '<div class="hcard">' +
     '<div class="hf"><small>Email ID</small><b class="mono">' + HERO_ID + '</b></div>' +
-    '<div class="hf"><small>Received</small><b>11 Jan 2027, 04:39 PM</b></div>' +
+    '<div class="hf"><small>Received</small><b>12 Jan 2027, 09:57 AM</b></div>' +
     '<div class="hf"><small>From</small><b>' + esc(ELIF.name) + ' <span class="sub">' + ELIF.addr + '</span></b></div>' +
     '<div class="hf"><small>Customer account (by sender domain)</small><b>' + esc(SH.name) + ' <span class="sub mono">' + SH.customerCode + '</span></b></div>' +
     '<div class="hf"><small>Pickup branch</small><b>Kadıköy, KADIKOY</b></div>' +
@@ -636,14 +636,14 @@ function renderEmail() {
                  : row("", "Receiver mobile", '<span class="mono">' + esc(RC_PHONE) + '</span> <button type="button" class="ob sm" id="okPhone" style="margin-left:6px">Confirm</button>', "Not in email · address book", "check", "flag", "flagRow");
   var ck = function (good, s) { return '<span class="ck' + (good ? "" : " w") + '"><i>' + (good ? "✓" : "!") + '</i>' + s + '</span>'; };
   var html = topbar("Email Bookings") + pageTabs("") +
-    '<div class="dv-h"><button class="back" id="back" aria-label="Back">' + IC.back + '</button><h2>' + esc(SUBJ) + '</h2><span class="chip ai">' + IC.spark + ' Read by agent 16:39</span><span class="sp"></span>' +
+    '<div class="dv-h"><button class="back" id="back" aria-label="Back">' + IC.back + '</button><h2>' + esc(SUBJ) + '</h2><span class="chip ai">' + IC.spark + ' Read by agent 09:57</span><span class="sp"></span>' +
       '<button class="sb" data-msg="Marked as not a booking · routed to customer service">Not a booking</button><button class="sb" data-msg="Opens the extracted booking in the Add Consignment form">Open in booking form</button></div>' +
     emailHeaderCard("review") +
     '<div class="cks"><h4>' + IC.spark + ' Agent checks</h4>' +
       ck(1, "Account matched by sender domain @" + ACC.moda.dom) + ck(1, "Serviceable · 34710 → 34353 · " + H.service) + ck(1, "Next day · Istanbul · before 18:00 cut-off") +
       ck(1, "Addresses validated") + ck(1, "2 pieces, 6.4 kg · within limits") + ck(1, "No duplicate for " + H.customerRef) + (ok ? ck(1, "Receiver mobile confirmed") : ck(0, "Receiver mobile: confirm")) + '</div>' +
     '<div class="xp"><section class="card"><div class="card-h">Source email<span class="sp"></span><small class="mono">' + MB + '</small></div><div class="mail">' +
-      '<div class="mail-h"><span class="av">EA</span><div><h3>' + esc(SUBJ) + '</h3><div class="mail-meta"><b>' + esc(ELIF.name) + '</b> &lt;' + ELIF.addr + '&gt; · to ' + MB + '<br>Mon 11 Jan 2027, 16:39</div></div></div>' +
+      '<div class="mail-h"><span class="av">EA</span><div><h3>' + esc(SUBJ) + '</h3><div class="mail-meta"><b>' + esc(ELIF.name) + '</b> &lt;' + ELIF.addr + '&gt; · to ' + MB + '<br>Tue 12 Jan 2027, 09:57</div></div></div>' +
       '<div class="mail-body">' + mailBody(true) + '</div>' +
       '<span class="att"><span class="pdf">PDF</span><span><b>' + PDF + '</b><br><small>1 page · 84 KB · read by agent</small></span></span>' +
       '<table class="pl"><thead><tr><th>Packing list</th><th>Size (cm)</th><th>Weight</th></tr></thead><tbody>' +
@@ -656,7 +656,7 @@ function renderEmail() {
         row(5, "Receiver", esc(CG.name), "Email · address book match", "99%") + row(6, "Address", 'Sinanpaşa Mah., Ihlamurdere Cad. No:38 D:5 <small>· Beşiktaş 34353</small>', "Normalised · postcode added", "97%") + phone +
       grp("PARCELS") + row(1, "Pieces", '2 <small>· non-document, box</small>', "Email + packing list", "99%") + row(7, "Weight", '6.4 kg <small>· 3.2 + 3.2</small>', "Packing list · matches email", "99%") +
         row("", "Volume", '9.00 desi <small>· 40×30×12.5 · 30×25×16</small>', "Packing list", "97%") +
-      grp("PICKUP") + row(2, "Pickup date", 'Tue 12 Jan <small>· full day · standing slot</small>', "“tomorrow” · customer slot", "95%") + row("", "Courier from", "Kadıköy branch", "Serviceability", "✓") +
+      grp("PICKUP") + row(2, "Pickup date", 'Tue 12 Jan <small>· today · same-day pickup</small>', "“today” · customer slot", "95%") + row("", "Courier from", "Kadıköy branch · added to running pickup trip", "Serviceability", "✓") +
     '</section></div>' +
     '<div class="actbar"><div class="s"><small>Chargeable</small><b>9 desi</b></div><div class="s"><small>Promise</small><b>Wed 13 Jan · next day</b></div><div class="s"><small>Service</small><b>Express · Kadıköy → Beşiktaş</b></div><div class="s"><small>Reply to sender</small><b>Automatic, with tracking + labels</b></div><span class="sp"></span>' +
       (ok ? '<span class="hint" style="color:var(--green-ink)">All fields checked</span>' : '<span class="hint" style="color:var(--amber-ink)">1 field to confirm</span>') +
@@ -689,7 +689,7 @@ function doCreate() {
 /* ---------------- booked ---------------- */
 function renderBooked() {
   var reply = "Dear Elif,\n\nYour pickup is booked. Tracking number: <b class=\"mono\">" + H.cn + "</b> (2 pieces, 6.4 kg, Express).\n\n" +
-    "Pickup: Tue 12 Jan, full day · Moda mağaza, Moda Cad. No:112\nExpected delivery: Wed 13 Jan · " + esc(CG.name) + ", Beşiktaş\nYour ref: " + esc(H.customerRef) + "\n\n" +
+    "Pickup: today, Tue 12 Jan · Moda mağaza, Moda Cad. No:112\nExpected delivery: Wed 13 Jan · " + esc(CG.name) + ", Beşiktaş\nYour ref: " + esc(H.customerRef) + "\n\n" +
     "Labels for both boxes are attached; please stick one on each box before the courier arrives.\n\nGLS Türkiye · Booking";
   var log = heroThread(true);
   var label = function (i) { return '<div class="lbl"><div class="t"><img class="gls-logo" src="../shared/gls-logo.png" alt="GLS" style="height:16px;width:auto;display:block;border-radius:3px;flex:none"><span class="sub">EXPRESS · ' + (i + 1) + '/2</span></div><div class="bc"></div><div class="id">' + H.pieceIds[i] + '</div>' +
@@ -699,9 +699,9 @@ function renderBooked() {
     '<div class="dv-h"><button class="back" id="back" aria-label="Back">' + IC.back + '</button><h2>' + esc(SUBJ) + '</h2><span class="sp"></span>' +
       '<button class="sb" data-logs="1">View agent log</button><button class="sb" data-msg="Labels sent to printer · ' + H.pieceIds.join(", ") + '">Print labels</button><button class="pb" data-msg="' + H.cn + ' opens in Consignment Details">Open ' + H.cn + '</button></div>' +
     emailHeaderCard("booked") +
-    '<div class="okbar">' + IC.ok + '<span><b class="mono">' + H.cn + '</b> created · Pickup Awaited · labels <b class="mono">' + H.pieceIds.join(" / ") + '</b> · pickup request <b class="mono">' + H.pickupTask + '</b> (Tue 12 Jan) · approved by ' + esc(OPS.name) + ' 16:41</span><span class="sp"></span><span>Reply sent 16:42</span></div>' +
+    '<div class="okbar">' + IC.ok + '<span><b class="mono">' + H.cn + '</b> created · Pickup Awaited · labels <b class="mono">' + H.pieceIds.join(" / ") + '</b> · pickup request <b class="mono">' + H.pickupTask + '</b> (today · added to running pickup trip) · approved by ' + esc(OPS.name) + ' 09:59</span><span class="sp"></span><span>Reply sent 10:00</span></div>' +
     '<div class="bk"><div style="display:flex;flex-direction:column;gap:10px;min-width:0">' +
-      '<section class="card"><div class="card-h">' + IC.mail + ' Auto-reply to ' + esc(ELIF.name) + '<span class="chip booked" style="margin-left:6px"><i></i>Sent 16:42</span><span class="sp"></span><small class="mono">from ' + MB + '</small></div><div class="mail" style="padding-top:10px">' +
+      '<section class="card"><div class="card-h">' + IC.mail + ' Auto-reply to ' + esc(ELIF.name) + '<span class="chip booked" style="margin-left:6px"><i></i>Sent 10:00</span><span class="sp"></span><small class="mono">from ' + MB + '</small></div><div class="mail" style="padding-top:10px">' +
         '<div class="mail-meta">To <b>' + ELIF.addr + '</b> · Re: ' + esc(SUBJ) + '</div><div class="mail-body" style="margin-top:8px">' + reply + '</div>' +
         '<span class="att"><span class="pdf">PDF</span><span><b>' + H.cn + '_labels.pdf</b><br><small>2 labels · ShipIT</small></span></span></div></section>' +
       '<section class="card"><div class="card-h">Booking mailbox · latest<span class="sp"></span><button class="ob sm" data-nav="overview">Back to mailbox</button></div>' +
@@ -711,7 +711,7 @@ function renderBooked() {
     '</div><div style="display:flex;flex-direction:column;gap:10px">' +
       '<section class="card"><div class="card-h">Consignment</div><div class="fgrid">' +
         [["CN", '<span class="mono">' + H.cn + '</span>'], ["Status", "Pickup Awaited"], ["Customer", esc(SH.name)], ["Customer ref", '<span class="mono">' + H.customerRef + '</span>'],
-         ["Pieces · weight", "2 · 6.4 kg · 9 desi"], ["Service", "EXPRESS · next day"], ["Pickup", "Kadıköy · Tue 12 Jan"], ["Promise", "Wed 13 Jan · Beşiktaş"],
+         ["Pieces · weight", "2 · 6.4 kg · 9 desi"], ["Service", "EXPRESS · next day"], ["Pickup", "Kadıköy · today, Tue 12 Jan"], ["Promise", "Wed 13 Jan · Beşiktaş"],
          ["Pickup request", '<span class="mono">' + H.pickupTask + '</span>'], ["Booked via", "Email agent · " + MB]].map(function (f) { return '<div class="fv"><small>' + f[0] + '</small><b>' + f[1] + '</b></div>'; }).join("") +
       '</div><div class="labels">' + label(0) + label(1) + '</div></section>' +
       '<section class="card"><div class="card-h">' + IC.spark + ' Agent log · this email<span class="sp"></span><button class="ob sm" data-logs="1">All logs</button></div><div class="tlog">' +

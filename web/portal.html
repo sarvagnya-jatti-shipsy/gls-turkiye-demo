@@ -10,7 +10,7 @@
     form             Business portal · New shipment prefilled with the hero: Moda Tekstil A.Ş. (Moda mağaza, Kadıköy 34710)
                      -> Can Yılmaz (Ihlamurdere Cad. 38, Beşiktaş 34353), 2 pieces, 6.4 kg, desi 9, Express, ref MT-ORD-58812.
     review           Same form, delivery date fetched (Wed 13 Jan), scrolled to Parcels + Pickup; all checks green. Pre-submit view.
-    booked           "Shipment booked" with GLSTR10421, 2 ShipIT labels (GLSTR10421-001 / -002), pickup request PU-KDK-000318 (Tue 12 Jan).
+    booked           "Shipment booked" with GLSTR10421, 2 ShipIT labels (GLSTR10421-001 / -002), pickup request PU-KDK-000318 (today, Tue 12 Jan).
     counter          Branch counter (Kadıköy, Counter 1 · Kerem Doğan, 14:30): walk-in Mert Yıldız (Kadıköy) -> Zeynep Kaya (Beşiktaş), 1 parcel.
     counter-paid     Charges and payment page, cash collected (GLSTR10436).
     counter-label    Booking complete: label printed for GLSTR10436, scan-to-confirm.
@@ -540,7 +540,7 @@ details.more[open] summary{margin-bottom:10px}
       <div class="br"><b>H2-B2 · Kadıköy</b><span data-t="ctrDesk"></span></div>
       <span class="sp"></span>
       <button class="btn sm" type="button" id="btnReport" data-t="dayReport"></button>
-      <div class="sim"><span data-t="simLbl"></span><select class="in" id="simClock"><option value="live" data-t="simLive"></option><option value="1430">14:30</option><option value="1642">16:42</option><option value="1752">17:52</option><option value="1805">18:05</option></select></div>
+      <div class="sim"><span data-t="simLbl"></span><select class="in" id="simClock"><option value="live" data-t="simLive"></option><option value="1000">10:00</option><option value="1430">14:30</option><option value="1642">16:42</option><option value="1752">17:52</option><option value="1805">18:05</option></select></div>
       <div class="cutoff" id="cutoff"><span class="clk" id="clk">--:--</span><b id="cutTxt"></b></div>
     </div>
     <div class="stage" id="stage"></div>
@@ -562,7 +562,7 @@ details.more[open] summary{margin-bottom:10px}
 /* ============================== TEXT [EN, TR] ============================== */
 const T={
 puReq:["Pickup request","Kurye alım talebi"],bookedAt:["Booked","Oluşturuldu"],
-brandSub:["Türkiye · Operations","Türkiye · Operasyon"],portalBiz:["Business portal","Kurumsal portal"],portalCtr:["Branch counter","Şube gişesi"],env:["PROTOTYPE","PROTOTİP"],
+brandSub:["Moda Tekstil A.Ş. · Business portal","Moda Tekstil A.Ş. · Kurumsal portal"],brandSubCtr:["Kadıköy branch · Counter","Kadıköy şubesi · Gişe"],portalBiz:["Business portal","Kurumsal portal"],portalCtr:["Branch counter","Şube gişesi"],env:["PROTOTYPE","PROTOTİP"],
 acctLbl:["Signed in as","Giriş yapan hesap"],childOps:["CUST_MODATEKSTIL · Operations","CUST_MODATEKSTIL · Operasyon"],childProc:["MDT-ECOM · E-commerce","MDT-ECOM · E-ticaret"],childSvc:["MDT-RET · Stores","MDT-RET · Mağazalar"],
 navOverview:["Overview","Genel bakış"],navNew:["New shipment","Yeni gönderi"],navShip:["Shipments","Gönderiler"],navPick:["Pickups","Kurye alımları"],navBulk:["Excel upload","Excel ile yükleme"],
 sideTgl:["Collapse menu","Menüyü daralt"],sideExp:["Expand menu","Menüyü genişlet"],
@@ -731,7 +731,7 @@ const BUCKETS={all:null,wait:["st_lc","st_pa","st_ps","st_op","st_np"],way:["st_
 const stTone={st_lc:"mute",st_pa:"mute",st_ps:"info",st_op:"info",st_np:"warn",st_pc:"info",st_tr:"info",st_rd:"info",st_od:"info",st_at:"warn",st_dl:"ok",st_rto:"bad",st_cx:"mute"};
 let SEQ=10435;
 const mkCn=pre=>{let c;do{c="GLSTR"+(++SEQ);}while(c===H.cn||LEDGER.some(l=>l[1]===c)||SHIP.some(s=>s.cn===c));return c;};
-const today=new Date(2027,0,11);
+const today=new Date(2027,0,12);
 function dAt(off){const x=new Date(today);x.setDate(x.getDate()+off);return x;}
 function addWork(d,n){const x=new Date(d);while(n>0){x.setDate(x.getDate()+1);if(x.getDay()!==0)n--;}return x;}
 const SHIP=[
@@ -800,7 +800,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-lp]");if(b
 
 /* ============================== PORTAL, LANGUAGE, SIDEBAR ============================== */
 let portal="biz";
-function setPortal(p){portal=p;closePop();$("#swBiz").setAttribute("aria-pressed",p==="biz");$("#swCtr").setAttribute("aria-pressed",p==="ctr");$("#biz").hidden=p!=="biz";$("#ctr").hidden=p!=="ctr";
+function setPortal(p){portal=p;closePop();$("#swBiz").setAttribute("aria-pressed",p==="biz");$("#swCtr").setAttribute("aria-pressed",p==="ctr");$("#biz").hidden=p!=="biz";$("#ctr").hidden=p!=="ctr";{const bs=document.querySelector(".brand .sub");if(bs){bs.dataset.t=p==="ctr"?"brandSubCtr":"brandSub";bs.textContent=t(bs.dataset.t);}}
   $("#whoName").textContent=p==="biz"?"Elif Aydın":"Kerem Doğan";$("#whoAv").textContent=p==="biz"?"EA":"KD";if(p==="ctr")renderCtr();else renderBiz();}
 $("#swBiz").onclick=()=>setPortal("biz");$("#swCtr").onclick=()=>setPortal("ctr");
 $("#lnEN").onclick=()=>setLang(0);$("#lnTR").onclick=()=>setLang(1);
@@ -987,7 +987,7 @@ $("#btnBook").onclick=()=>{const bad=nsChecks().find(c=>!c.ok);if(bad){flag(bad.
     showBooked({cn,d,eta,res,sa,rc,hero,slot:NS.slot,n:kgs.length});
     if(hero){selfHash("booked");emit("booking.created");}});};
 function showBooked(o){const {cn,d,eta,res,sa,rc,hero}=o,slot=o.slot,kgs=d.kgs;
-    openModal(t("bookedT"),`<div class="booked"><div class="g">${shipitNote(res)}${note("ok",t("bookedS",{n:kgs.length}))}<dl class="kv"><dt>${t("thCn")}</dt><dd class="mono">${cn}</dd><dt>${t("sender")}</dt><dd>${esc(sa.n)}</dd><dt>${t("thTo")}</dt><dd>${esc(rc.n)}</dd><dt>${t("promise")}</dt><dd>${dstr(eta)}</dd><dt>${t("s4")}</dt><dd>${t(SLOTS[slot][0])} · ${SLOTS[slot][1]}</dd>${hero?`<dt>${t("puReq")}</dt><dd class="mono">${H.pickupTask} · ${dstr(dAt(1))}</dd>`:""}<dt>${t("kvPcs")}</dt><dd>${kgs.length}</dd>${hero?`<dt>${t("bookedAt")}</dt><dd>${dstr(today)} 16:42</dd>`:""}</dl><p class="hint" style="margin:0">${t("biNote")}</p></div>${labelBox(d)}</div>`,
+    openModal(t("bookedT"),`<div class="booked"><div class="g">${shipitNote(res)}${note("ok",t("bookedS",{n:kgs.length}))}<dl class="kv"><dt>${t("thCn")}</dt><dd class="mono">${cn}</dd><dt>${t("sender")}</dt><dd>${esc(sa.n)}</dd><dt>${t("thTo")}</dt><dd>${esc(rc.n)}</dd><dt>${t("promise")}</dt><dd>${dstr(eta)}</dd><dt>${t("s4")}</dt><dd>${t(SLOTS[slot][0])} · ${SLOTS[slot][1]}</dd>${hero?`<dt>${t("puReq")}</dt><dd class="mono">${H.pickupTask} · ${dstr(dAt(0))}</dd>`:""}<dt>${t("kvPcs")}</dt><dd>${kgs.length}</dd>${hero?`<dt>${t("bookedAt")}</dt><dd>${dstr(today)} 10:00</dd>`:""}</dl><p class="hint" style="margin:0">${t("biNote")}</p></div>${labelBox(d)}</div>`,
      [[t("printAgain"),()=>toast(t("reprinted"))],[t("viewShip"),()=>{closeLayer();go("shipments");}],[t("newAnother"),closeLayer,true]],()=>resetNS());}
 
 /* ============================== BUSINESS: SHIPMENTS ============================== */
@@ -1012,7 +1012,7 @@ function journey(s){const seq=["st_lc","st_ps","st_op","st_pc","st_tr","st_rd","
   if(s.st==="st_at")return seq.slice(0,7).concat(["st_at"]);
   return seq.slice(0,Math.max(1,seq.indexOf(s.st)+1));}
 function openShip(cn){const s=SHIP.find(x=>x.cn===cn);if(!s)return;const j=journey(s);const wd=t("weekday").split(",");
-  const times=[[0,"15:22"],[0,"15:40"],[0,"16:05"],[0,"16:31"],[0,"22:10"],[1,"07:28"],[1,"09:14"],[1,"11:52"],[2,"10:30"],[3,"11:05"],[3,"18:00"]].map(x=>wd[x[0]]+" "+x[1]);
+  const times=[[0,"10:00"],[0,"10:04"],[0,"10:05"],[0,"11:18"],[0,"19:14"],[1,"08:30"],[1,"09:34"],[1,"11:05"],[2,"10:30"],[3,"11:05"],[3,"18:00"]].map(x=>wd[(dAt(x[0]).getDay()+6)%7]+" "+x[1]);
   const pre=["st_lc","st_pa","st_ps","st_op"].includes(s.st),closed=["st_dl","st_cx","st_rto"].includes(s.st);
   openDrawer(`${t("detTitle")} <span class="mono" style="font-weight:500">${s.cn}</span>`,
    `<div class="sec"><div class="row">${tag(s.st)}</div>
@@ -1370,7 +1370,7 @@ function ctrExample(s){const c=C0();Object.assign(c,{party:SF.find(x=>x.id==="p3
   return c;}
 
 function applyState(s){curS=s;closeLayer();closePop();$$(".toast").forEach(x=>x.remove());
-  const ctr=s.startsWith("counter");$("#simClock").value=ctr?"1430":"1642";
+  const ctr=s.startsWith("counter");$("#simClock").value=ctr?"1430":"1000";
   if(!ctr&&portal!=="biz")setPortal("biz");
   if(s==="form"||s==="review")heroReset();
   if(s==="form"||s==="review"||s==="booked"){fillHero(s!=="form");go("new");
@@ -1389,7 +1389,7 @@ document.addEventListener("keydown",e=>{if(parent===window||e.metaKey||e.ctrlKey
 function renderAll(){renderBiz();if(portal==="ctr")renderCtr();}
 $("#lnEN").setAttribute("aria-pressed",L===0);$("#lnTR").setAttribute("aria-pressed",L===1);
 applyText();
-$("#simClock").value="1642";
+$("#simClock").value="1000";
 renderAll();
 applyState(hashState());
 })();

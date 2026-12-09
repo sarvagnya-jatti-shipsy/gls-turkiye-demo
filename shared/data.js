@@ -49,10 +49,10 @@ window.DEMO = (function () {
 
   /* The hero parcel's status history. Screens show the subset up to the current chapter. */
   D.heroTimeline = [
-    { t: "11 Jan 16:42", status: "Softdata Received",    hub: "KADIKOY",    source: "Customer Portal", by: "Elif Aydın" },
-    { t: "11 Jan 16:42", status: "Pickup Awaited",       hub: "KADIKOY",    source: "API",             by: "" },
-    { t: "12 Jan 09:05", status: "Pickup Scheduled",     hub: "KADIKOY",    source: "Ops Dashboard",   by: "Burak Demir", notes: "FM Trip KADIKOY000041" },
-    { t: "12 Jan 09:41", status: "Out For Pickup",       hub: "KADIKOY",    source: "Rider App",       by: "Emre Şahin" },
+    { t: "12 Jan 10:00", status: "Softdata Received",    hub: "KADIKOY",    source: "Customer Portal", by: "Elif Aydın" },
+    { t: "12 Jan 10:00", status: "Pickup Awaited",       hub: "KADIKOY",    source: "API",             by: "" },
+    { t: "12 Jan 10:04", status: "Pickup Scheduled",     hub: "KADIKOY",    source: "Ops Dashboard",   by: "Burak Demir", notes: "Added to running FM Trip KADIKOY000041 (same-day pickup)" },
+    { t: "12 Jan 10:05", status: "Out For Pickup",       hub: "KADIKOY",    source: "Rider App",       by: "Emre Şahin" },
     { t: "12 Jan 11:18", status: "Pickup Completed",     hub: "KADIKOY",    source: "Rider App",       by: "Emre Şahin", geo: "40.9862, 29.0275" },
     { t: "12 Jan 17:20", status: "Inscan at Hub",        hub: "KADIKOY",    source: "Hub Ops App",     by: "Burak Demir", notes: "FLM unloading, FM Trip KADIKOY000041 closed" },
     { t: "12 Jan 17:45", status: "Added to Bag",         hub: "KADIKOY",    source: "Hub Ops App",     by: "Burak Demir", notes: "Bag GLSBAG045 → IST_EU_HUB" },

@@ -281,7 +281,7 @@ function buildRows(scope, upto, eve) {
   var hi = upto != null ? upto : S.heroIdx, hs = listLabel(TL[hi].status);
   /* Beşiktaş view before the 08:30 arrival: the hero is on the 07:30 hub → branch truck with the branch's other parcels */
   var inTruck = scope === "list-bsk" && hi >= 11 && hi < 14;
-  rows.push({ cn: H.cn, hero: true, created: "11 Jan 16:42", status: inTruck ? "In Transit" : hs, idx: hi,
+  rows.push({ cn: H.cn, hero: true, created: "12 Jan 10:00", status: inTruck ? "In Transit" : hs, idx: hi,
     type: hi <= 4 ? "Pickup" : "Delivery", trip: inTruck ? H.hubToBranchTrip : heroTrip(hi), pieces: H.pieces, customer: P.shipper.name, dest: "Ihlamurdere Cad. No:38 D:5, Beşiktaş" });
   function add(p, i, status, trip, type) {
     rows.push({ cn: p.cn, created: created(i), status: status, type: type || p.type, trip: trip || "", pieces: p.pieces, customer: p.customer, dest: p.address, p: p });
@@ -473,7 +473,7 @@ function renderDetail(h, defTab) {
   var p = isHero ? null : (D.parcels.filter(function (x) { return x.cn === cn; })[0] || null);
   var status = listLabel(last.status);
   var delAtt = ev.filter(function (e) { return e.status === "Delivery Arrival"; }).length, pickAtt = has(ev, "Pickup Completed") ? 1 : 0;
-  var sched = has(ev, "Delivery Scheduled") ? "13 Jan 2027, 09:30 AM" : has(ev, "Pickup Scheduled") ? "12 Jan 2027, 09:30 AM" : "Not Available";
+  var sched = has(ev, "Delivery Scheduled") ? "13 Jan 2027, 09:30 AM" : has(ev, "Pickup Scheduled") ? "12 Jan 2027, 11:10 AM" : "Not Available";
   var hf = function (l, v) { return '<div class="hf"><small>' + l + "</small><b>" + v + "</b></div>"; };
 
   var html = '<header class="topbar"><img class="gls-logo" src="../shared/gls-logo.png" alt="GLS" style="height:24px;width:auto;display:block;border-radius:3px;flex:none"><button class="hamb" aria-label="Menu">' + IC.menu + '</button><div class="tb-title">Consignment Details</div>' +
@@ -572,8 +572,8 @@ function trackingTab(ev) {
     }).join("") + "</tbody></table></div>";
 }
 function logsTab(ev, isHero) {
-  var L = [["11 Jan 16:42", "Consignment created", "", "Created via Customer Portal", "Elif Aydın"]];
-  if (has(ev, "Pickup Scheduled")) L.push(["12 Jan 09:05", "Trip Assigned", "Unassigned", H.fmTrip, "Burak Demir"]);
+  var L = [["12 Jan 10:00", "Consignment created", "", "Created via Customer Portal", "Elif Aydın"]];
+  if (has(ev, "Pickup Scheduled")) L.push(["12 Jan 10:04", "Trip Assigned", "Unassigned", H.fmTrip, "Burak Demir"]);
   if (has(ev, "Added to Bag")) L.push(["12 Jan 17:45", "Bag Number", "", H.bag, "Burak Demir"]);
   if (ev.length > 8) L.push(["12 Jan 19:14", "Current Hub", "KADIKOY", "IST_AS_HUB", "Murat Ertaş"]);
   if (ev.length > 11) L.push(["13 Jan 03:52", "Current Hub", "IST_AS_HUB", "IST_EU_HUB", "Levent Koç"]);

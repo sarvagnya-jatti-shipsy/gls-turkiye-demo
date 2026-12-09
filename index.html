@@ -236,17 +236,17 @@ var CHAPTERS = {
 };
 
 var KDK = 'Kadıköy branch', ASH = D.hubs.AS.name, EUH = D.hubs.EU.name, BSK = 'Beşiktaş branch';
-var MON = 'Mon 11 Jan ', TUE = 'Tue 12 Jan ', WED = 'Wed 13 Jan ';
+var TUE = 'Tue 12 Jan ', WED = 'Wed 13 Jan ';
 
 /* Chapter 0 · story slides (full stage, rendered by story/story.js). Hash: #step=s1…s4. Demo steps keep #step=1…N. */
 var STORY = [
-  { chapter: 0, story: 'overview', label: "What we'll show today", persona: 'story', where: 'Istanbul · Asia → Europe', time: 'Mon 11 Jan → Wed 13 Jan',
+  { chapter: 0, story: 'overview', label: "What we'll show today", persona: 'story', where: 'Istanbul · Asia → Europe', time: 'Tue 12 Jan → Wed 13 Jan',
     say: 'One parcel, 12 chapters: who is on screen, which app, and what is custom for GLS' },
   { chapter: 0, story: 'people', label: 'Who does what', persona: 'story', where: 'Roles from the FSD (§4.3, §4.4)', time: '',
     say: '13 GLS roles and their apps: the Hub Supervisor runs the hub day to day, the Hub Manager plans and monitors, branch managers plan and dispatch' },
   { chapter: 0, story: 'words', label: 'Words we use', persona: 'story', where: 'Glossary in GLS terms', time: '',
     say: 'The terms you will hear in the demo, each with the value shown on screen' },
-  { chapter: 0, story: 'clock', label: '24 hours of GLSTR10421', persona: 'story', where: 'Kadıköy → Sancaktepe → İkitelli → Beşiktaş', time: 'Tue 09:00 → Wed 11:05',
+  { chapter: 0, story: 'clock', label: '24 hours of GLSTR10421', persona: 'story', where: 'Kadıköy → Sancaktepe → İkitelli → Beşiktaş', time: 'Tue 10:00 → Wed 11:05',
     say: 'The swimlane: click a moment for the story, then jump into the demo' }
 ];
 
@@ -254,41 +254,37 @@ var STORY = [
    say = one line: what the persona is doing on this screen (shown in the strip, not on the screen). */
 var STEPS = STORY.concat([
   // 1 · Booking
-  { chapter: 1, label: 'Customer books a pickup', persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: MON + '16:38', web: 'web/portal.html#s=form', upto: -1,
+  { chapter: 1, label: 'Customer books a pickup', persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: TUE + '09:56', web: 'web/portal.html#s=form', upto: -1,
     say: 'Elif Aydın books 2 boxes of textile samples for Can Yılmaz on the business portal' },
-  { chapter: 1, label: 'Review the booking',      persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: MON + '16:41', web: 'web/portal.html#s=review', upto: -1,
-    say: 'Elif checks pieces, addresses and the next-day promise before she submits' },
-  { chapter: 1, label: 'Booked, label ready',     persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: MON + '16:42', web: 'web/portal.html#s=booked', upto: 1,
-    say: 'GLSTR10421 is created with 2 labels; it waits for pickup as softdata' },
-  { chapter: 1, label: 'Or: booking by email agent', optional: true, persona: 'plannerKDK', where: 'GLS ops dashboard · booking mailbox', time: MON + '16:42', web: 'web/emailagent.html#s=overview', upto: -1,
+  { chapter: 1, label: 'Review the booking',      persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: TUE + '09:59', web: 'web/portal.html#s=review', upto: -1,
+    say: 'Elif checks pieces, addresses, today’s pickup and the next-day promise before she submits' },
+  { chapter: 1, label: 'Booked, label ready',     persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: TUE + '10:00', web: 'web/portal.html#s=booked', upto: 1,
+    say: 'GLSTR10421 is created at 10:00 with 2 labels: picked up today, delivered tomorrow' },
+  { chapter: 1, label: 'Or: booking by email agent', optional: true, persona: 'plannerKDK', where: 'GLS ops dashboard · booking mailbox', time: TUE + '10:00', web: 'web/emailagent.html#s=overview', upto: -1,
     say: 'One GLS booking mailbox for every customer: the agent reads each email, books it, and ops sees counts and logs' },
-  { chapter: 1, label: 'Email agent: activity log', optional: true, persona: 'plannerKDK', where: 'GLS ops dashboard · booking mailbox', time: MON + '16:43', web: 'web/emailagent.html#s=logs', upto: 1,
+  { chapter: 1, label: 'Email agent: activity log', optional: true, persona: 'plannerKDK', where: 'GLS ops dashboard · booking mailbox', time: TUE + '10:01', web: 'web/emailagent.html#s=logs', upto: 1,
     say: 'Every step the agent took on each email, with who approved what: Elif’s email shows approved by Burak Demir, CN created, reply sent' },
-  { chapter: 1, label: 'Or: at the retail counter', optional: true, persona: 'counterKDK', where: 'Kadıköy branch · Counter 1', time: MON + '16:45', web: 'web/portal.html#s=counter', upto: -1, winTitle: 'GLS · Branch counter',
+  { chapter: 1, label: 'Or: at the retail counter', optional: true, persona: 'counterKDK', where: 'Kadıköy branch · Counter 1', time: TUE + '10:03', web: 'web/portal.html#s=counter', upto: -1, winTitle: 'GLS · Branch counter',
     say: 'A walk-in customer books a parcel at the Kadıköy counter: weigh, pay, print the label' },
   // 2 · Branch sees the order
-  { chapter: 2, label: 'New order at branch',     persona: 'plannerKDK', where: KDK, time: TUE + '08:50', web: 'web/consignments.html#s=list-kdk', upto: 1,
-    say: 'Burak Demir opens Kadıköy’s consignments: GLSTR10421 waits in Pickup Awaited, and one click opens its 2 pieces and the Beşiktaş consignee' },
+  { chapter: 2, label: 'New order at branch',     persona: 'plannerKDK', where: KDK, time: TUE + '10:01', web: 'web/consignments.html#s=list-kdk', upto: 1,
+    say: 'A minute after booking, Burak Demir sees GLSTR10421 in Kadıköy’s consignments as Pickup Awaited; one click opens its 2 pieces and the Beşiktaş consignee' },
   // 3 · First-mile planning (custom planner)
-  { chapter: 3, label: 'Unplanned pickups',       persona: 'plannerKDK', where: KDK, time: TUE + '09:00', web: 'web/planner.html#s=fm-unplanned', upto: 1,
-    say: 'Burak, as planner, ticks the new Moda Tekstil pickup PU-KDK-000318: he can Add to trip by hand (the suggested trip is preselected), Create new trip, or let the planning agent place it, for this pickup or for all unassigned orders' },
-  { chapter: 3, label: 'Create pickup route',     persona: 'plannerKDK', where: KDK, time: TUE + '09:05', web: 'web/planner.html#s=fm-planned', upto: 2,
-    say: 'Here Burak takes the manual option: Add to trip on Emre Şahin’s KADIKOY000041, then Apply changes; Emre’s app updates (the planning agent would land it on the same trip)' },
-  { chapter: 3, label: 'Dispatch to courier',     persona: 'plannerKDK', where: KDK, time: TUE + '09:10', web: 'web/planner.html#s=fm-dispatch', upto: 2,
-    say: 'Burak, now as dispatcher, releases KADIKOY000041 to Emre in Dispatch before the 09:30 start' },
+  { chapter: 3, label: 'Same-day pickup in Unplanned', persona: 'plannerKDK', where: KDK, time: TUE + '10:02', web: 'web/planner.html#s=fm-unplanned', upto: 1,
+    say: 'Couriers left at 09:30, so the 10:00 Moda Tekstil pickup lands in Unplanned. Burak ticks PU-KDK-000318: the planner suggests Emre Şahin’s running pickup trip, which has room and covers Caferağa' },
+  { chapter: 3, label: 'Add to the running trip',  persona: 'plannerKDK', where: KDK, time: TUE + '10:04', web: 'web/planner.html#s=fm-planned', upto: 2,
+    say: 'Burak adds it to KADIKOY000041 as Emre’s next stop and applies: started trips take new pickups, so no new trip and no second dispatch. Emre’s app updates at once (the planning agent would pick the same trip)' },
   // 4 · Courier pickup
-  { chapter: 4, label: 'Courier goes on duty',    persona: 'courierFM', where: 'Kadıköy', time: TUE + '09:30', phone: 'phone/driver.html#s=home', upto: 2,
-    say: 'Emre Şahin goes On Duty in the Driver app; his trip is waiting' },
-  { chapter: 4, label: 'Pickups in the planned order', persona: 'courierFM', where: 'Kadıköy', time: TUE + '09:36', phone: 'phone/driver.html#s=pu-preview', web: 'web/planner.html#s=fm-dispatch', upto: 2,
-    say: 'Emre sees his 6 pickups in the order Burak’s plan set, with ETAs: Moda Tekstil first at 11:10, the same sequence as on the planner map' },
-  { chapter: 4, label: 'Pickup tasks',            persona: 'courierFM', where: 'Kadıköy', time: TUE + '09:41', phone: 'phone/driver.html#s=pu-tasks', web: 'web/planner.html#s=fm-live&upto=3', upto: 3,
-    say: 'Emre starts the trip; the planner’s live map follows his van' },
+  { chapter: 4, label: 'New pickup in the courier app', persona: 'courierFM', where: 'Kadıköy', time: TUE + '10:05', phone: 'phone/driver.html#s=pu-tasks', web: 'web/planner.html#s=fm-live&upto=3', upto: 3,
+    say: 'Emre has been out since 09:41. Moda Tekstil appears at the top of his Pending Tasks, marked New, with ETA 11:10; the planner’s live map follows his van' },
   { chapter: 4, label: 'Arrive at shipper',       persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:12', phone: 'phone/driver.html#s=pu-arrive', web: 'web/planner.html#s=fm-live&upto=3&at=1112', upto: 3,
     say: 'Emre taps Arrived at Moda Tekstil: the app checks his GPS against the pickup geofence (6 m away) and checks him in' },
   { chapter: 4, label: 'Scan both pieces',        persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:16', phone: 'phone/driver.html#s=pu-scan', web: 'web/planner.html#s=fm-live&upto=3&at=1116', upto: 3,
     say: 'Emre scans each piece: -001 and -002, 2 / 2' },
   { chapter: 4, label: 'Pickup completed',        persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:18', phone: 'phone/driver.html#s=pu-done', web: 'web/planner.html#s=fm-live&upto=4', upto: 4,
     say: 'Pickup Completed; the live map ticks the stop and Emre moves to the next task' },
+  { chapter: 4, label: 'Moda Tekstil sees: picked up', optional: true, persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: TUE + '11:20', web: 'web/customerportal.html#s=detail&upto=4', upto: 4, winTitle: 'GLS · Customer Portal',
+    say: 'Elif opens GLSTR10421 under Consignments in the GLS customer portal: Pickup Completed at 11:18, 2 of 2 pieces scanned, on FM trip KADIKOY000041' },
   // 5 · Kadıköy branch: inscan (FLM unload), bag by destination hub, load + depart the 18:45 branch → hub run (created by the system)
   { chapter: 4, label: 'Next pickup: arrived 1.2 km away', optional: true, persona: 'courierFM', where: 'Caferağa · Kadıköy', time: TUE + '11:33', phone: 'phone/driver.html#s=pu-geofence', web: 'web/planner.html#s=fm-live&upto=4', upto: 4,
     say: 'Side path: Emre taps Arrived at Boyner while still 1.2 km away; the geofence warns him, and if he goes ahead the arrival is flagged as suspicious for the branch manager' },
@@ -333,6 +329,8 @@ var STEPS = STORY.concat([
     say: 'Optional scans that GLS does not use at go-live: the truck can be scanned out of Dock 2 and Gate 1' },
   { chapter: 6, label: 'Line-haul trip detail', optional: true, persona: 'hubOpAS', where: ASH, time: TUE + '22:05', web: 'web/middlemile.html#s=trip-detail', upto: 10,
     say: 'The trip record: bags, seal, odometer, every event' },
+  { chapter: 6, label: 'Moda Tekstil sees: in transit', optional: true, persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: TUE + '22:05', web: 'web/customerportal.html#s=detail&upto=10', upto: 10, winTitle: 'GLS · Customer Portal',
+    say: 'The same order at night: inscanned at Kadıköy, bagged, at the Asia hub, now on the line-haul to Europe. Expected Wed 13 Jan' },
   // 7 · Europe hub: receive → unload → de-bag → sort → load + depart the 07:30 truck to Beşiktaş (created by the system)
   { chapter: 7, label: 'Truck expected at hub',   persona: 'hubOpEU', where: EUH, time: WED + '03:40', phone: 'phone/hubops.html#s=dash-eu', web: 'web/middlemile.html#s=inbound-eu-expected', upto: 10,
     say: 'Levent Koç, Hub Supervisor, sees 34 GLS 712 as an expected vehicle at İkitelli' },
@@ -413,6 +411,8 @@ var STEPS = STORY.concat([
     say: 'Delivered at 11:05, next day as promised; stop 5 unlocks' },
   { chapter: 10, label: 'Delivered: SMS with feedback link', persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:06', phone: 'phone/consignee.html#s=sms-delivered', web: 'web/planner.html#s=lm-live&upto=18&failed=1', upto: 18,
     say: 'Can gets the delivered SMS with a link to rate the delivery' },
+  { chapter: 10, label: 'Moda Tekstil sees: delivered', optional: true, persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: WED + '11:06', web: 'web/customerportal.html#s=detail&upto=18', upto: 18, winTitle: 'GLS · Customer Portal',
+    say: 'Elif sees Delivered 11:05 with the proof of delivery: photo, signature, OTP verified. One delivery attempt' },
   { chapter: 10, label: 'Can rates the delivery',  persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:07', phone: 'phone/consignee.html#s=feedback', web: 'web/planner.html#s=lm-live&upto=18&failed=1', upto: 18,
     say: 'Can opens the link and rates the delivery: 1–5 stars, quick tags and an optional comment' },
   { chapter: 10, label: 'Rating sent', optional: true, persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:08', phone: 'phone/consignee.html#s=feedback-done', web: 'web/planner.html#s=lm-live&upto=18&failed=1', upto: 18,
@@ -436,7 +436,7 @@ var STEPS = STORY.concat([
     say: 'One click marked GLSTR10371 for return, created the return journey RTO-GLSTR10371 to Hepsiburada and printed the label; it leaves on the 18:30 branch → hub run' },
   // 12 · Tracking history
   { chapter: 12, label: 'Full tracking history',  persona: 'plannerKDK', where: KDK, time: WED + '17:46', web: 'web/consignments.html#s=tracking&upto=18', upto: 18,
-    say: 'Every scan from Mon 16:42 to Wed 11:05, with who, where and which app; the Delivered row carries the POD image URL (S3), so you can open the photo from here' },
+    say: 'Every scan from Tue 10:00 to Wed 11:05, with who, where and which app; the Delivered row carries the POD image URL (S3), so you can open the photo from here' },
   // Setup appendix
   { chapter: 'S', label: 'Route',                 persona: 'admin', where: 'Setup · Masters', web: 'web/middlemile.html#s=setup-route', say: 'The fixed line-haul and shuttle routes between hubs and branches' },
   { chapter: 'S', label: 'Connection',            persona: 'admin', where: 'Setup · Masters', web: 'web/middlemile.html#s=setup-connection', say: 'Scheduled departures and arrivals (18:45, 22:00 → 03:50, 07:30 → 08:30): the system creates every middle-mile trip from them automatically, at its scheduled time' },
@@ -651,7 +651,7 @@ function heroRender(bump) {
   var st = STEPS[cur - 1], u = st.upto;
   if (liveUpto != null && u != null) u = Math.max(u, liveUpto);
   var status, where = '', time = '';
-  if (st.story) { status = 'Next day · Istanbul'; where = 'Kadıköy → Beşiktaş'; time = 'Mon 16:42 → Wed 11:05'; }
+  if (st.story) { status = 'Next day · Istanbul'; where = 'Kadıköy → Beşiktaş'; time = 'Tue 10:00 → Wed 11:05'; }
   else if (u == null) { status = '—'; where = 'Setup'; }
   else if (u < 0) { status = 'Draft'; where = /emailagent/.test(st.web || '') ? 'Booking mailbox' : 'Business portal'; time = 'booking…'; }
   else { var e = D.heroTimeline[u]; status = e.status; where = e.hub; time = e.t; }
