@@ -377,6 +377,46 @@ button:focus:not(:focus-visible){outline:none}
 .c-ai{background:var(--ai-weak);color:var(--ai)}.chip .spin{width:8px;height:8px;margin-right:4px}
 .toast.tact{cursor:pointer}.toast.tact u{color:#C4B5FD}
 .drawer.agd{width:480px}
+/* AI agents band (Dispatch) + agent activity drawer */
+.agband{display:grid;grid-template-columns:minmax(0,1.05fr) repeat(4,minmax(0,1fr));gap:10px;margin:0 0 10px}
+.agtot{background:var(--ai-weak);border:1px solid var(--ai-line);border-radius:var(--r-md);padding:8px 12px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.agtot .t{font-size:12px;font-weight:700;color:var(--ai)}
+.agtot .v{font-size:12.5px;color:var(--ink-2)}.agtot .v b{font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.agc{background:#fff;border:1px solid var(--ai-line);border-radius:var(--r-md);padding:8px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;min-width:0;box-shadow:var(--shadow)}
+.agc:hover{border-color:var(--ai);background:#FDFBFF}
+.agc:focus-visible{outline:2px solid var(--ai);outline-offset:2px}
+.agc .nm{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink)}
+.agc .nm .rl{font-weight:400;font-size:11.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agc .mk{color:var(--ai);font-size:13px;flex:none}
+.agc .nw{font-size:12px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agc .st{font-size:11.5px;color:var(--ai);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agc .st i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ai);margin-right:5px;vertical-align:1px}
+.agc .st i.idle{background:var(--ink-4)}
+.drawer.agx{width:600px}
+.agx .does{font-size:13px;color:var(--ink-2);margin-top:6px}
+.agx .kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.agx .kp div{background:var(--ai-weak);border-radius:6px;padding:7px 10px;font-size:11.5px;color:var(--ink-3)}
+.agx .kp b{display:block;font-size:18px;color:var(--ink);font-variant-numeric:tabular-nums}
+.agx .sec2{font-size:12px;font-weight:700;color:var(--ink-3);padding:12px 16px 4px}
+.agx .ev{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.agx .ev .tm{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);padding-top:1px}
+.agx .ev .saw{font-size:12.5px;color:var(--ink-2)}
+.agx .ev .did{font-size:12.5px;color:var(--ink);margin-top:2px}
+.agx .ev .did b{color:var(--ai);font-weight:600}
+.agx .ev .who{font-size:11.5px;margin-top:3px}
+.agx .ev .who.you{color:var(--bad);font-weight:600}.agx .ev .who.ok{color:var(--ok);font-weight:600}.agx .ev .who.wk{color:var(--ai);font-weight:600}
+.agx .gr{margin:4px 16px 16px;border:1px dashed var(--line-strong);border-radius:6px;padding:8px 12px;font-size:12.5px;color:var(--ink-2)}
+.wa{margin:6px 16px 4px;background:#EFEAE2;border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.wa .hd{font-size:11.5px;color:var(--ink-3);display:flex;gap:6px;align-items:center}
+.wa .b{max-width:86%;padding:6px 9px;border-radius:8px;font-size:12.5px;line-height:1.4;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.wa .b.o{align-self:flex-end;background:#D9FDD3}.wa .b.i{align-self:flex-start;background:#fff}
+.wa .b small{display:block;text-align:right;font-size:10.5px;color:#667781;margin-top:2px}
+.wa .b .tr{display:block;color:var(--ink-3);font-size:11.5px;margin-top:3px;font-style:normal}
+.wa .sys{align-self:center;font-size:11px;color:#54656F;background:#fff;border-radius:6px;padding:2px 8px}
+.arun .val{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 4px}
+.arun .val div{background:var(--ai-weak);border-radius:6px;padding:6px 8px;font-size:11px;color:var(--ink-3);line-height:1.3}
+.arun .val b{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+.arun .rules{font-size:12px;color:var(--ink-3);margin:4px 0 6px}
 .arun{border:1px solid var(--line);border-radius:10px;margin:12px 16px;padding:11px 14px;font-size:12.5px}
 .arun.old{opacity:.75}
 .arun .hd{display:flex;align-items:center;gap:8px}
@@ -1088,9 +1128,9 @@ function agRunCard(g,old){var run=g.st==='run',ln=agLeftN(g||{}),st=run?'<span c
   h+='<span>'+X('Completed','Tamamlandı')+'</span><span>'+(run?'<span class="soft">'+X('running · 3–6 min · you get a notification','çalışıyor · 3–6 dk · bildirim alırsınız')+'</span>':g.fin)+'</span>';
   h+='<span>'+X('Orders sent','Gönderilen siparişler')+'</span><span>'+agOrdTxt(g)+'</span></div>';
   if(run){h+='<div class="note">'+X('The agent holds these orders in Unplanned while it works. Keep planning the rest.','Ajan çalışırken bu siparişleri Planlanmamış’ta tutar. Gerisini planlamaya devam edin.')+'</div></div>';return h;}
-  var tl=agTripLines(g);
+  var tl=agTripLines(g);h+=agValue(g);
   h+='<div class="sec">'+X('Result','Sonuç')+'</div><div class="res">'+(tl.length?tl.map(function(l){return '<div>'+l+'</div>';}).join(''):'<div class="soft">'+X('Nothing could be placed','Yerleştirilebilen kalem olmadı')+'</div>')+'</div>';
-  if(ln)h+='<div class="left"><span><b>'+X(ln+' not placed','Yerleşmeyen '+ln)+'</b>: '+agLeftWhy(g)+'</span><span class="sp"></span>'+(old?'':'<button class="btn sm" onclick="agOpenUnp()">'+X('Open in Unplanned','Planlanmamış’ta aç')+'</button>')+'</div>';
+  if(ln)h+='<div class="left"><span><b>'+X(ln+' not placed','Yerleşmeyen '+ln)+'</b>: '+agLeftWhy(g)+'</span><span class="sp"></span>'+(old?'':'<button class="btn sm" onclick="agOpenUnp()">'+X('Open in Unplanned','Planlanmamış’ta aç')+'</button>')+'</div>'+(old||!g.la?'':'<div style="display:flex;align-items:center;gap:8px;margin:6px 0 2px"><span class="sp"></span><button class="btn sm" style="flex:none;color:var(--ai);border-color:var(--ai-line)" onclick="claraAskAll()">✦ '+X('Clara: ask '+g.la,'Clara: '+g.la+' kişiye sor')+'</button></div>');
   h+='<div class="ft"><span class="soft">'+(tl.length?X('Courier apps updated '+g.fin,'Kurye uygulamaları güncellendi '+g.fin):'')+'</span><span class="sp"></span>'+(old||!tl.length?'':'<button class="btn sm pri" onclick="agShowPlan()">'+X('Show on plan','Planda göster')+'</button>')+'</div>';
   return h+'</div>';}
 function agDrawer(){var runs=(S.ag?[S.ag]:[]).concat(S.agHist||[]);
@@ -1214,8 +1254,8 @@ function ALERTS(){var c=ci(),a=[],now=nowMin(),N=CX.N,cn=function(i){return TR[i
   /* the story's failed delivery (stop 3 on Ozan's trip) and its same-day reattempt */
   var fe=DM.failedExample||{};
   if(CX.k==='lm'&&HT&&c>=1&&c<=2&&(S.live.failed||S.live.upto>=17)){
-    if(S.live.re)a.push(AL({id:'fx3',ty:'faild',t:HT.i,z:HT.z,who:fe.consignee,awb:fe.cn,at:641,pre:X(fe.consignee+' called back · reattempt 15:20 on '+HT.id,fe.consignee+' geri aradı · '+HT.id+' seferinde 15:20’de yeniden deneme'),doneAt:812,fact:fe.cn+' · '+fe.consignee+' · '+X(fe.reason,'Müşteri yok')}));
-    else a.push(AL({id:'fx3',ty:'faild',t:HT.i,z:HT.z,own:'clara',who:fe.consignee,awb:fe.cn,at:641,fact:fe.cn+' · '+fe.consignee+' · '+X(fe.reason+' · 10:41','Müşteri yok · 10:41'),line:X('Clara offered '+fe.consignee+' a same-day reattempt on WhatsApp','Clara, '+fe.consignee+' için WhatsApp’tan aynı gün yeniden deneme önerdi'),tx:X('Stop 3 on '+HT.id+' ('+HT.cn+'): reason, photo and comment recorded. The parcel goes back to the branch; if the customer calls back, it is reattempted today.',HT.id+' seferinin 3. durağı ('+HT.cn+'): neden, fotoğraf ve not kaydedildi. Gönderi şubeye döner; müşteri geri ararsa bugün yeniden denenir.')}));}
+    if(S.live.re)a.push(AL({id:'fx3',ty:'faild',t:HT.i,z:HT.z,who:fe.consignee,awb:fe.cn,at:641,own:'clara',pre:X('Clara: '+fe.consignee+' replied on WhatsApp, home from 15:00 · reattempt 15:20 on '+HT.id,'Clara: '+fe.consignee+' WhatsApp’tan yanıtladı, 15:00’ten sonra evde · '+HT.id+' seferinde 15:20’de yeniden deneme'),doneAt:897,fact:fe.cn+' · '+fe.consignee+' · '+X(fe.reason,'Müşteri yok')}));
+    else a.push(AL({id:'fx3',ty:'faild',t:HT.i,z:HT.z,own:'clara',who:fe.consignee,awb:fe.cn,at:641,fact:fe.cn+' · '+fe.consignee+' · '+X(fe.reason+' · 10:41','Müşteri yok · 10:41'),line:X('Clara offered '+fe.consignee+' a same-day reattempt on WhatsApp · message read 10:44','Clara, '+fe.consignee+' için WhatsApp’tan aynı gün yeniden deneme önerdi · mesaj 10:44’te okundu'),tx:X('Stop 3 on '+HT.id+' ('+HT.cn+'): reason, photo and comment recorded. The parcel goes back to the branch; if the customer calls back, it is reattempted today.',HT.id+' seferinin 3. durağı ('+HT.cn+'): neden, fotoğraf ve not kaydedildi. Gönderi şubeye döner; müşteri geri ararsa bugün yeniden denenir.')}));}
   if(c>=3){a.push(AL({id:'a6',ty:'refusal',t:3,z:z(3),who:'Hülya Kaplan',at:680,pre:X('Marked for hold · parcel on the branch hold shelf','Beklemeye alındı · gönderi şube bekleme rafında'),doneAt:850,fact:X(aw(10655)+' refused 11:20',aw(10655)+' 11:20’de reddedildi')}));
     a.push(AL({id:'d12',ty:'delivery',t:1,z:z(1),who:'9',at:805,pre:X('Clara notified 9 consignees on '+z(1)+' · 7 accepted the later ETA','Clara '+z(1)+' seferindeki 9 alıcıyı bilgilendirdi · 7’si geç tahmini kabul etti'),doneAt:820,fact:X('9 delivery delays · '+z(1),'9 teslimat gecikmesi · '+z(1))}));}
   if(c===3){
@@ -1259,7 +1299,7 @@ function arow(items,ctx){var a=items[0],m=items.length>1,st=aState(a),key=mKey(i
   if(m){var lt=items.filter(function(x){return x.late!=null;}).map(function(x){return x.late;}),lo=Math.min.apply(0,lt),hi=Math.max.apply(0,lt);
     fx='<b>'+tyPl(a.ty,items.length)+'</b> · '+a.z+(lt.length?' · '+(lo===hi?lo:lo+'–'+hi)+X(' min',' dk')+(a.ty==='pickup'?X(' past slot',' gecikme'):X(' late',' geç')):'');}
   else fx=(ctx==='child'||ctx==='type'?'':'<b>'+tyL(a.ty)+'</b> · ')+esc(a.fact);
-  if(st==='agents')fx=ag(hAgent(a))+' <b>'+(m?esc(tyPl(a.ty,items.length)):tyL(a.ty))+'</b> <span class="agl">· '+hLine(a,items.length)+'</span>';
+  if(st==='agents')fx=(agKey(a)?'<span onclick="event.stopPropagation();openAgt(\''+agKey(a)+'\')" style="cursor:pointer" title="'+X('What this agent can do','Bu asistan ne yapabilir')+'">'+ag(hAgent(a))+'</span>':ag(hAgent(a)))+' <b>'+(m?esc(tyPl(a.ty,items.length)):tyL(a.ty))+'</b> <span class="agl">· '+hLine(a,items.length)+'</span>';
   if(st==='done')fx='<span style="color:var(--ok);font-weight:600">✓</span> '+(m?'':'<b>'+tyL(a.ty)+'</b> · ')+(m?tyPl(a.ty,items.length)+' · ':'')+(a.pre||S.done[a.id]);
   var pk=st==='you'?TYA[a.ty]:st==='agents'?'take':(a.pre?null:'reopen');
   var btn=pk?'<button class="btn sm'+(st==='you'?' pri':'')+'" onclick="event.stopPropagation();aDo(\''+I+'\',\''+pk+'\')">'+actL(pk,m)+'</button>':'<span></span>';
@@ -1270,7 +1310,7 @@ function arow(items,ctx){var a=items[0],m=items.length>1,st=aState(a),key=mKey(i
   if(on){h+='<div class="adet">';
     if(m)h+=items.map(function(x){return '<div class="mrow"><span>'+esc(x.fact)+'</span><span class="mono soft">'+(x.awb||'')+'</span>'+tcell([x])+'</div>';}).join('')+'<div style="margin-top:4px">'+esc(a.tx||'')+'</div>';
     else h+=esc(a.tx||'')+(a.awb?' <span class="mono soft">'+a.awb+'</span>':'');
-    if(a.t!=null)h+='<div style="margin-top:5px"><button class="btn ghost sm" onclick="event.stopPropagation();openDrawer(\''+TR[a.t].id+'\')">'+X('Open trip ','Seferi aç ')+TR[a.t].z+' →</button></div>';
+    var ak=agKey(a);h+='<div style="margin-top:5px;display:flex;gap:6px">'+(ak&&a.own!=='you'?'<button class="btn sm" style="color:var(--ai);border-color:var(--ai-line)" onclick="event.stopPropagation();openAgt(\''+ak+'\')">✦ '+X('What '+AGN(ak)+' can do',AGN(ak)+' ne yapabilir')+'</button>':'')+(a.t!=null?'<button class="btn ghost sm" onclick="event.stopPropagation();openDrawer(\''+TR[a.t].id+'\')">'+X('Open trip ','Seferi aç ')+TR[a.t].z+' →</button>':'')+'</div>';
     h+='</div>';}
   return h;}
 function amenu(items,I){var a=items[0],ph=a.t!=null?TR[a.t].ph:null,h='<div class="amenu" onclick="event.stopPropagation()">';
@@ -1305,10 +1345,65 @@ function aBody0(){var r=aList(),list=r.list,h=agRow(),by=S.agrp==='type';
 function agSum(){var al=ALERTS(),agt=al.filter(function(a){return aState(a)==='agents';}),c=ci(),cnt=function(nm){return agt.filter(function(a){return hAgent(a)===nm;}).length;},out=TR.filter(function(t){return bucket(t)==='out';}).length;
   function ln(nm,txt){return '<div>'+ag(nm)+' <span class="agl">'+txt+'</span></div>';}
   return '<div class="agsum">'+ln('Vigil',(cnt('Vigil')?cnt('Vigil')+X(' open · ',' açık · '):'')+X('watching '+out+' couriers on the road','yoldaki '+out+' kuryeyi izliyor'))+ln(agn('voice'),cnt(agn('voice'))?cnt(agn('voice'))+X(' call(s) in progress',' arama sürüyor'):X('ready · calls on your request','hazır · isteğiniz üzerine arar'))+ln('Clara',cnt('Clara')?cnt('Clara')+X(' consignee conversation(s)',' alıcı yazışması'):X('ready · consignee outreach','hazır · alıcıya ulaşım'))+ln(agn('att'),c===0?X('roll call 08:00 · '+CX.N.absent+' sick','08:00 yoklaması · '+CX.N.absent+' hasta'):X('roll call 08:00 done · '+TR.length+' of '+TR.length+' on duty','08:00 yoklaması tamam · '+TR.length+'/'+TR.length+' görevde'))+'</div>';}
+/* ===== AI agents: band on Dispatch, one activity drawer per agent (what it saw, what it did, when it hands to you) ===== */
+var AGK=['vigil','clara','voice','att'];
+function AGN(k){return {vigil:'Vigil',clara:'Clara',voice:X('Voice agent','Sesli asistan'),att:X('Attendance agent','Yoklama asistanı')}[k];}
+function AGR(k){return {vigil:X('Control tower','Kontrol kulesi'),clara:X('Customer messaging','Müşteri mesajlaşma'),voice:X('Calls couriers','Kuryeleri arar'),att:X('Roll call','Yoklama')}[k];}
+function AGDO(k){return {vigil:X('Watches every van’s GPS, ETA and stop order all day. It fixes what it can on its own (re-sequencing a route, matching the van tracker when a phone goes silent) and sends you only what needs a decision.','Her aracın GPS, tahmini varış ve durak sırasını gün boyu izler. Yapabildiğini kendisi çözer (rotayı yeniden sıralama, telefon sustuğunda araç takip cihazıyla eşleştirme); size yalnızca karar gerektireni gönderir.'),
+  clara:X('Talks to consignees and shippers on WhatsApp, in Turkish: delays, failed deliveries, new slots, missing addresses. Every reply is written back to the parcel, so the courier app and the plan update on their own.','Alıcı ve göndericilerle WhatsApp’ta Türkçe yazışır: gecikme, teslim edilemeyen gönderi, yeni saat, eksik adres. Her yanıt gönderiye işlenir; kurye uygulaması ve plan kendiliğinden güncellenir.'),
+  voice:X('Phones a courier when a van stops, goes silent or drifts off route, and writes the answer on the alert, so nobody at the branch has to chase drivers by phone.','Araç durduğunda, sinyal kesildiğinde ya da rotadan saptığında kuryeyi arar ve yanıtı uyarıya yazar; şubede kimse kurye peşinde telefonla koşmaz.'),
+  att:X('Calls every courier before the shift for the roll call and reports no-shows before trips freeze at 09:30, with the relief courier ready to assign.','Vardiyadan önce her kuryeyi yoklama için arar; seferler 09:30’da donmadan gelmeyenleri, atanmaya hazır yedek kuryeyle birlikte bildirir.')}[k];}
+function AGGR(k){return {vigil:X('a promise will break and re-sequencing can’t save it, a check-in is outside the geofence, or a van is not out by 09:50.','re-sequencing ile kurtarılamayan bir söz bozulacaksa, check-in geofence dışındaysa ya da araç 09:50’ye kadar çıkmadıysa.'),
+  clara:X('the consignee refuses, asks for something outside GLS policy, or has not answered by 17:00. Clara never changes an address without the consignee’s confirmation.','alıcı reddederse, GLS politikası dışında bir şey isterse ya da 17:00’ye kadar yanıt vermezse. Clara alıcının onayı olmadan adres değiştirmez.'),
+  voice:X('the courier does not answer twice, or reports an accident or a vehicle problem.','kurye iki kez yanıt vermezse ya da kaza veya araç sorunu bildirirse.'),
+  att:X('a courier is absent: it proposes the relief courier and you confirm the assignment.','bir kurye gelmezse: yedek kuryeyi önerir, atamayı siz onaylarsınız.')}[k];}
+function agKey(a){if(S.handed[a.id])return S.handed[a.id].ag==='clara'?'clara':'voice';return {vigil:'vigil',clara:'clara',voice:'voice',att:'att'}[a.own]||null;}
+function isVoice(a){return /Voice agent|Sesli asistan/.test((a.line||'')+(a.pre||''));}
+/* what each agent can do: plain examples (when it sees X, it does Y) and what stays with the branch */
+function AGEX(k){return {
+ vigil:[[X('A van is still loading at 09:30','Araç 09:30’da hâlâ yükleniyor'),X('Recalculates the ETA of every stop on that trip and tells you which promises will break','O seferdeki her durağın tahmini varışını yeniden hesaplar, hangi sözlerin bozulacağını söyler')],
+   [X('A courier drifts off the planned stop order (road works)','Kurye planlanan durak sırasından sapar (yol çalışması)'),X('Re-sequences the remaining stops and updates the ETAs','Kalan durakları yeniden sıralar, tahmini varışları günceller')],
+   [X('A courier’s phone stops sending GPS','Kuryenin telefonu GPS göndermeyi keser'),X('Checks the van tracker; if the van is moving, no alert','Araç takip cihazına bakar; araç hareket ediyorsa uyarı açmaz')],
+   [X('A check-in or delivery is marked outside the geofence','Check-in ya da teslimat geofence dışında işaretlenir'),X('Flags it for you to review the proof','Kanıtı incelemeniz için işaretler')],
+   [X('A delivery fails at the door','Kapıda teslimat başarısız olur'),X('Hands it to Clara to contact the consignee','Alıcıya ulaşması için Clara’ya devreder')]],
+ clara:[[X('A delivery fails (customer not available)','Teslimat başarısız (müşteri yok)'),X('Messages the consignee on WhatsApp with a same-day or next-day slot; the reply puts the parcel back on a trip','Alıcıya WhatsApp’tan aynı gün ya da ertesi gün için saat önerir; yanıt gönderiyi bir sefere geri koyar')],
+   [X('Several stops on a trip will be late','Bir seferde birçok durak gecikecek'),X('Tells every affected consignee the new ETA','Etkilenen her alıcıya yeni tahmini varışı bildirir')],
+   [X('A parcel has an incomplete address','Gönderinin adresi eksik'),X('Asks the consignee for the full address; it is updated only after they confirm','Alıcıdan tam adresi ister; adres yalnızca alıcı onaylayınca güncellenir')],
+   [X('A consignee asks “when does it come?” or “leave it with the doorman”','Alıcı “ne zaman gelir?” ya da “kapıcıya bırakın” diye sorar'),X('Answers with the live ETA, or adds the instruction to the parcel if the shipper allows it','Canlı tahminle yanıtlar ya da gönderici izin veriyorsa talimatı gönderiye ekler')],
+   [X('A pickup fails (premises closed)','Alım başarısız (işyeri kapalı)'),X('Asks the shipper for a new time for the next plan','Bir sonraki plan için göndericiden yeni saat ister')]],
+ voice:[[X('A van has not moved for 30 minutes','Araç 30 dakikadır hareket etmiyor'),X('Calls the courier and writes the reason on the alert (break, loading bay, traffic)','Kuryeyi arar, nedeni uyarıya yazar (mola, yükleme rampası, trafik)')],
+   [X('A pickup slot is about to end','Bir alım aralığı bitmek üzere'),X('Calls the courier to confirm they will make it','Kuryeyi arayıp yetişip yetişmeyeceğini teyit eder')],
+   [X('You ask it to check on a courier','Bir kuryeyi yoklamasını istersiniz'),X('Calls and reports back on the alert','Arar ve sonucu uyarıya yazar')]],
+ att:[[X('Before the shift (07:40–07:55)','Vardiyadan önce (07:40–07:55)'),X('Calls every courier for the roll call','Yoklama için her kuryeyi arar')],
+   [X('A courier is sick or absent','Bir kurye hasta ya da gelmiyor'),X('Raises it before trips freeze at 09:30 and proposes the relief courier','Seferler 09:30’da donmadan bildirir ve yedek kuryeyi önerir')]]}[k]||[];}
+function AGYOU(k){return {vigil:X('Review flagged proofs, decide on promises it cannot save, take over any alert.','İşaretlenen kanıtları incelemek, kurtaramadığı sözlere karar vermek, istediğiniz uyarıyı devralmak.'),
+  clara:X('Decide on refusals and requests outside GLS policy; follow up when a consignee has not answered by 17:00.','Ret ve GLS politikası dışındaki taleplere karar vermek; 17:00’ye kadar yanıt vermeyen alıcıyı takip etmek.'),
+  voice:X('Act when a courier does not answer twice or reports an accident or vehicle problem.','Kurye iki kez yanıt vermezse ya da kaza veya araç sorunu bildirirse harekete geçmek.'),
+  att:X('Confirm the relief courier on the trip.','Yedek kuryeyi sefere onaylamak.')}[k];}
+function openAgt(k){S.drawer='agt:'+k;S.menu=null;render();}
+function waThread(){var fe=DM.failedExample||{},now=nowMin(),re=S.live.re,nm=(fe.consignee||'').split(' ')[0];
+  function b(dir,tm,tr,en){return '<div class="b '+dir+'">'+tr+(L()?'':'<em class="tr">'+en+'</em>')+'<small>'+tm+(dir==='o'?' ✓✓':'')+'</small></div>';}
+  var h='<div class="sec2">'+X('Conversation · WhatsApp · ','Yazışma · WhatsApp · ')+esc(fe.consignee)+' · '+fe.cn+'</div><div class="wa"><div class="hd">GLS Türkiye · Clara</div>';
+  h+=b('o','10:42','Merhaba '+nm+' Hanım, GLS kuryemiz Ozan bugün 10:38’de '+fe.cn+' numaralı gönderiniz için kapınıza geldi ama size ulaşamadı. Bugün tekrar getirelim mi? 1) 13:00–15:00 2) 15:00–17:00 3) Yarın','Hello '+nm+', our courier Ozan came to your door at 10:38 today with parcel '+fe.cn+' but could not reach you. Shall we bring it again today? 1) 13:00–15:00 2) 15:00–17:00 3) Tomorrow');
+  if(!re){h+=b('i','14:56','2 lütfen, 15:00’ten sonra evdeyim','Option 2 please, I’m home after 15:00')+'</div>';return h;}
+  h+=b('i','14:56','2 lütfen, 15:00’ten sonra evdeyim','Option 2 please, I’m home after 15:00');
+  h+=b('o','14:57','Teşekkürler! Kuryemiz Ozan bugün 15:00–17:00 arasında gelecek. Teslimat kodunuz SMS’te.','Thank you! Ozan will come today between 15:00 and 17:00. Your delivery code is in the SMS.');
+  h+='<div class="sys">'+X('14:57 · Clara put '+fe.cn+' back on '+HT.id+' for 15:00–17:00 · Ozan’s Failed Tasks shows “replied to Clara”','14:57 · Clara '+fe.cn+'’ü 15:00–17:00 için '+HT.id+' seferine geri koydu · Ozan’ın Başarısız Görevler listesinde “Clara’ya yanıt verdi”')+'</div></div>';
+  return h;}
+function agtDrawer(k){if(AGK.indexOf(k)<0)return '';
+  var h='<div class="scrim" onclick="closeL()"></div><div class="drawer agx"><div class="dh"><div style="display:flex;align-items:center;gap:8px"><span class="ag" style="font-size:12px">'+AGN(k)+'</span><b style="font-size:16px">'+AGR(k)+'</b><span class="sp"></span><button class="x" onclick="closeL()" aria-label="'+X('Close','Kapat')+'">×</button></div><div class="does">'+AGDO(k)+'</div></div><div class="db">';
+  h+='<div class="sec2">'+X('What it can do · examples','Neler yapabilir · örnekler')+'</div>';
+  h+=AGEX(k).map(function(e){return '<div class="ev" style="grid-template-columns:minmax(0,1fr)"><div><div class="saw">'+(L()?e[0]:'When '+e[0].charAt(0).toLowerCase()+e[0].slice(1))+'</div><div class="did"><b>✦ '+AGN(k)+':</b> '+e[1]+'</div></div></div>';}).join('');
+  if(k==='clara'&&CX.k==='lm'&&HT&&S.live.failed)h+=waThread().replace(X('Conversation · WhatsApp · ','Yazışma · WhatsApp · '),X('Example · WhatsApp · ','Örnek · WhatsApp · '));
+  h+='<div class="sec2">'+X('Hands it to you when','Size devrettiği durumlar')+'</div><div class="gr">'+AGGR(k)+'</div>';
+  return h+'</div></div>';}
+/* planning agent: what it did for you, in numbers, and the rules it kept */
+function agValue(g){var tot=g.pk+g.dl+g.made.reduce(function(a,t){return a+t.items.length;},0),ln=agLeftN(g);
+  return '<div class="rules" style="font-size:13px;color:var(--ink-2)"><b>'+X('Planned '+tot+' of '+g.n,g.n+' siparişten '+tot+' planlandı')+'</b>'+(ln?' · '+X(ln+' not planned (reasons below)',ln+' planlanmadı (nedenleri aşağıda)'):'')+'</div>';}
+function claraAskAll(){var n_=0;unplanned().forEach(function(u){if(addrBlocked(u)&&!S.asked[u.id]){S.asked[u.id]=hm(nowMin()+2);n_++;}});toast(X('Clara asked '+n_+' consignees for the full address on WhatsApp · each reply updates its parcel and it goes back to the plan','Clara '+n_+' alıcıdan WhatsApp’ta tam adresi istedi · her yanıt gönderisini günceller ve plana geri döner'),4500);render();}
 function inbox(){var al=ALERTS(),cnt={you:0,agents:0,done:0};al.forEach(function(a){if(!(aState(a)==='you'&&aSnz(a)))cnt[aState(a)]++;});if(S.ag)cnt[S.ag.st==='run'?'agents':'done']++;
   var h='<div class="card inbox"><div class="tabs">'+[['you',X('Needs you','Sizi bekleyen')],['agents',X('Agents handling','Asistanlarda')],['done',X('Done','Tamamlanan')]].map(function(t){return '<button aria-selected="'+(S.atab===t[0])+'" onclick="S.atab=\''+t[0]+'\';S.af=null;S.asel=null;S.menu=null;render()">'+t[1]+'<span class="n'+(t[0]==='you'&&cnt.you?' hot':'')+'">'+cnt[t[0]]+'</span></button>';}).join('')+'</div>';
   h+='<div class="abar"><div class="achips2" id="achips">'+aChips()+'</div><span class="sp"></span><input class="asrch" id="asrch" placeholder="'+X('Search courier, AWB, customer','Kurye, gönderi no, müşteri ara')+'" value="'+esc(S.q||'')+'" oninput="S.q=this.value;S.asel=null;updInbox()"><div class="seg"><button aria-pressed="'+(S.agrp!=='type')+'" onclick="S.agrp=\'courier\';render()">'+X('By courier','Kuryeye göre')+'</button><button aria-pressed="'+(S.agrp==='type')+'" onclick="S.agrp=\'type\';render()">'+X('By type','Türe göre')+'</button></div></div>';
-  if(S.atab==='agents')h+=agSum();
   h+='<div class="alist" id="abody">'+aBody()+'</div></div>';return h;}
 function updInbox(){var c=document.getElementById('achips'),b=document.getElementById('abody');if(c)c.innerHTML=aChips();if(b)b.innerHTML=aBody();hashOut();}
 function aDo(I,k){var L_=I.split(','),now=nowMin(),a=aById(L_[0]),n_=L_.length;S.menu=null;S.menuDis=false;
@@ -1491,7 +1586,7 @@ function go(k,v){S[k]=v;if(k==='v'){S.drawer=null;}if(k==='clock'){S.ag=null;S.a
 function hashOut(){}
 function hashOutOld(){var h='v='+S.v+'&clock='+S.clock+'&lang='+S.lang+(S.ag?'&agent='+(S.ag.st==='run'?'run':'1'):'')+(S.drawer==='agent'?'&drawer=agent':S.drawer?'&open='+S.drawer:S.modal==='custom'?'&open=custom':'');if(S.v==='dispatch'){if(S.atab!=='you')h+='&atab='+S.atab;if(S.af)h+='&af='+S.af;if(S.q)h+='&q='+encodeURIComponent(S.q);if(S.agrp==='type')h+='&grp=type';if(S.acr!=null)h+='&cr='+(S.acr+1);}if(S.v==='trips'){if(S.tmode==='map')h+='&mode=map';if(S.ttab!=='all')h+='&tab='+S.ttab;if(S.tsel)h+='&sel='+S.tsel.slice(-1);}try{history.replaceState(null,'','#'+h);}catch(e){}}
 function render(){var ol=document.querySelector('.lp .list'),olt=ol?ol.scrollTop:0,optab=S.ptab;renderBar();var m=document.getElementById('main');m.innerHTML=S.v==='plan'?renderPlan():S.v==='dispatch'?renderDispatch():renderTrips();
-  var ly='';if(S.drawer==='agent')ly+=agDrawer();else if(S.drawer)ly+=drawer();if(S.modal==='custom')ly+=customModal();else if(S.modal&&S.modal.indexOf('reassign')===0)ly+=reassignModal();else if(S.modal&&S.modal.indexOf('addr:')===0)ly+=addrModal();document.getElementById('layer').innerHTML=ly;hashOut();
+  var ly='';if(S.drawer==='agent')ly+=agDrawer();else if(S.drawer&&S.drawer.indexOf('agt:')===0)ly+=agtDrawer(S.drawer.slice(4));else if(S.drawer)ly+=drawer();if(S.modal==='custom')ly+=customModal();else if(S.modal&&S.modal.indexOf('reassign')===0)ly+=reassignModal();else if(S.modal&&S.modal.indexOf('addr:')===0)ly+=addrModal();document.getElementById('layer').innerHTML=ly;hashOut();
   syncMaps();
   var nl=document.querySelector('.lp .list');if(nl&&olt&&optab===S.ptab)nl.scrollTop=olt;
   if(S.scrollSel&&!render.busy){var el=document.querySelector('.urow[data-id="'+S.scrollSel+'"]');S.scrollSel=null;if(el)el.scrollIntoView({block:'nearest'});}}
@@ -1535,6 +1630,8 @@ function readHash(first){var raw=location.hash.replace(/^#/,'');if(!first&&raw==
   if(g('open')&&tr(g('open')))S.drawer=tr(g('open')).id;
   if(g('tick')){S.tick={};g('tick').split(',').forEach(function(k){var t=tr(k);if(t)S.tick[t.id]=1;});}
   if(g('fix')&&itemById(g('fix'))){S.modal='addr:'+g('fix');S.v='plan';S.ptab='unp';}
+  if(g('asel'))S.asel=g('asel');if(AGK.indexOf(g('agent'))>-1){S.v='dispatch';S.drawer='agt:'+g('agent');}
+  if(g('plan')==='agent'&&CX.k==='lm'){var _ha=heroApplied;heroApplied=function(){};S.sel={};rerun(true);agentDone(true);heroApplied=_ha;S.drawer='agent';S.bell=0;}
   return true;}
 function scrollTripCard(){if(!S.scrollTrip)return;var el=document.querySelector('.tcard[data-id="'+S.scrollTrip+'"]');S.scrollTrip=null;if(el)el.scrollIntoView({block:'nearest'});}
 function fitChart(){var c=document.querySelector('.lchart svg');if(!c)return;var w=Math.round(c.getBoundingClientRect().width);if(w>200&&Math.abs(w-LCW)>8){LCW=w;render();}}

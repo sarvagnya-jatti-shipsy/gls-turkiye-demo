@@ -49,7 +49,7 @@
     lm-signature    Signature pad (draws on touch/mouse)
     lm-photo        Add Attempt Proof (camera, capture, thumbnail); NEXT fires driver.delivered
     lm-delivered    Pending Tasks after delivery, stop 5 unlocked
-    lm-reattempt    Failed Tasks (GLSTR10433), REATTEMPT after the customer called back
+    lm-reattempt    Failed Tasks (GLSTR10433), REATTEMPT after the customer replied to Clara (WhatsApp)
     lm-reattempted  (extra) Pending Tasks with GLSTR10433 back in the list (the dispatcher put it back on the trip, 15:20)
     lm-reattempt-done (extra) Successful Tasks: GLSTR10433 delivered 03:24 PM on the 2nd attempt, OTP verified (tap the reattempt card)
 
@@ -840,9 +840,9 @@ function sheetHtml(kind) {
   if (U.sheet && U.sheet.reatt) {
     const x = ST(U.sheet.reatt);
     return `<div class="ovl" data-a="closeSheet"><div class="sh" data-a="noop"><div class="hd"></div><h3 style="font-weight:600">Reattempt ${x.cn}</h3>
-      <p style="text-align:center;color:#555;font-size:12px">${esc(x.name)} called back and is available now.</p>
+      <p style="text-align:center;color:#555;font-size:12px">${esc(x.name)} replied to Clara on WhatsApp: home 15:00–17:00.</p>
       <div class="ofld f" style="margin:18px 0 0"><label>Reattempt slot</label>${ic('clock', 20, 1.6)}<span class="val">Today, 03:20 PM</span></div>
-      <div class="ofld" style="margin:18px 0 0"><label>Reason</label>${ic('phoneO', 20, 1.6)}<span class="val" style="font-size:12.5px">Customer called · available now</span></div>
+      <div class="ofld" style="margin:18px 0 0"><label>Reason</label>${ic('phoneO', 20, 1.6)}<span class="val" style="font-size:12.5px">Customer replied · available now</span></div>
       <div class="shb"><div class="btn o2" data-a="closeSheet">CANCEL</div><div class="btn" data-a="reattOk" data-v="${x.n}">REATTEMPT</div></div></div></div>`;
   }
   return '';
