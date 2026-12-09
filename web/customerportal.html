@@ -1,0 +1,392 @@
+<!doctype html>
+<!--
+  GLS Türkiye demo · web/customerportal.html
+  Shipsy Customer Portal (GLS) as Moda Tekstil A.Ş. sees it. Copy of the real screens at
+  glsdemo.customerportalnew.shipsy.io/consignments (list, bucket tabs, row actions, Consignment Details drawer).
+  References: ~/gls-fsd-build/ref/customer-portal/*.jpg
+
+  STATES (#s=<key>, &upto=N = index into DEMO.heroTimeline; default 18 = delivered)
+    list      Consignments list, bucket "All". &bucket=<id> opens another bucket.
+    detail    Consignment Details drawer for the hero GLSTR10421 over the list. &tab=primary|pieces|address
+  EVENTS: none.
+-->
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer Portal</title>
+<style>
+:root{
+  --brand:#00457E; --brand-2:#1659CB; --brand-sel:#1B5A96;
+  --ink:#111111; --ink-h:#232529; --ink-85:rgba(0,0,0,.85); --ink-2:#444444; --ink-3:#666666; --ink-4:#777777; --ink-5:#909090;
+  --line:#E8E8E8; --line-2:#D9D9D9; --th:#F7F7F7; --page:#FFFFFF; --rail:#F5F5F5;
+  --chip-bl:#0060D1; --chip-bl-bg:rgba(0,96,209,.1); --chip-gr:#5CAF7E; --chip-gr-bg:#EDF8F1; --chip-gy:#666666; --chip-gy-bg:#F2F2F2;
+  --red:#E53935; --shade:rgba(0,0,0,.45); --white:#FFFFFF;
+  --font:"Open Sans",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow-x:clip}
+body{font-family:var(--font);font-size:14px;color:var(--ink-85);background:var(--page)}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--brand-2);outline-offset:1px}
+
+/* top bar */
+.top{position:fixed;inset:0 0 auto 0;height:63px;background:var(--brand);display:flex;align-items:center;padding:0 16px;z-index:5}
+.logo{width:47px;height:32px;background:var(--white);border-radius:2px;display:grid;place-items:center}
+.logo img{height:26px;width:42px;object-fit:contain;display:block}
+.top .sep{width:1px;height:26px;background:rgba(255,255,255,.35);margin:0 10px 0 28px}
+.top .ttl{color:var(--ink);font-weight:600;font-size:14px}
+.trk{margin-left:auto;display:flex;align-items:center;gap:0}
+.trk .sel{height:32px;width:200px;background:var(--brand-sel);color:var(--white);border:1px solid rgba(255,255,255,.25);border-radius:2px 0 0 2px;font-size:12px;display:flex;align-items:center;justify-content:space-between;padding:0 10px}
+.trk .in{height:32px;width:273px;background:var(--white);border:0;border-radius:0 2px 2px 0;display:flex;align-items:center;gap:6px;padding:0 10px;color:var(--ink-5);font-size:14px}
+.av{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.6);margin-left:16px;display:grid;place-items:center;color:var(--white)}
+
+/* left rail */
+.rail{position:fixed;top:63px;left:0;bottom:0;width:57px;background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding-top:14px;gap:4px;z-index:4}
+.rail .org{width:40px;height:30px;border:1px solid var(--line-2);border-radius:2px;background:var(--white);display:grid;place-items:center;color:var(--ink-5);font-size:13px;margin-bottom:14px}
+.rail .ic{width:40px;height:34px;border-radius:4px;display:grid;place-items:center;color:var(--ink-h);border:0;background:none}
+.rail .ic.box{border:1px solid var(--line-2);background:var(--white);margin-bottom:6px}
+.rail .ic.on{background:var(--brand);color:var(--white)}
+.rail .ic svg{width:17px;height:17px}
+.rail .bot{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding-bottom:12px}
+.rail .bot .ic{border:1px solid var(--line-2);background:var(--white)}
+
+/* page */
+.main{position:fixed;top:63px;left:57px;right:0;bottom:0;display:flex;flex-direction:column;padding:6px 6px 0 8px}
+.bk{display:flex;align-items:center;border-bottom:1px solid var(--line);height:46px;gap:0}
+.tabs{display:flex;flex:1;min-width:0;overflow:hidden;height:100%}
+.tabs button{border:0;background:none;padding:0 18px;font-size:14px;font-weight:550;color:var(--ink-3);position:relative;white-space:nowrap;height:100%}
+.tabs button[aria-selected="true"]{color:var(--ink)}
+.tabs button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--brand)}
+.more{border:0;background:none;width:44px;height:100%;color:var(--ink-3);font-size:18px;letter-spacing:1px;border-left:1px solid var(--line)}
+.bk .r{display:flex;gap:12px;align-items:center;padding:0 10px}
+.ddl{white-space:nowrap;height:32px;border:1px solid var(--line-2);border-radius:2px;display:flex;align-items:center;justify-content:space-between;padding:0 11px;font-size:14px;color:var(--ink-85);background:var(--white)}
+.ddl.ph{color:#BFBFBF}
+.ddl svg{width:11px;height:11px;color:#BFBFBF;margin-left:10px}
+.fl{display:flex;align-items:center;gap:12px;padding:12px 8px 10px 14px}
+.fl .sp{flex:1}
+.btn{height:30px;border-radius:4px;border:1px solid var(--line-2);background:var(--white);font-size:12px;font-weight:600;padding:0 14px;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:var(--white)}
+.btn.dis{color:#BFBFBF;background:var(--rail)}
+.btn.icon{width:30px;padding:0;justify-content:center;color:var(--brand);border-color:var(--brand)}
+.lnk{border:0;background:none;font-size:12px;font-weight:500;color:var(--ink);display:inline-flex;gap:6px;align-items:center}
+.tw{flex:1;overflow:auto;border-top:1px solid var(--line)}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:1300px}
+th{position:sticky;top:0;background:var(--th);font-size:13px;font-weight:600;color:var(--ink-85);text-align:left;padding:0 8px;height:39px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+td{font-size:12px;font-weight:500;color:var(--ink);padding:0 8px;height:39.5px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{width:57px;text-align:center}
+th.act,td.act{position:sticky;right:0;background:var(--white);border-left:1px solid var(--line);width:94px;text-align:center}
+th.act{background:var(--th)}
+.cb{width:16px;height:16px;border:1px solid var(--line-2);border-radius:2px;display:inline-block;vertical-align:middle;background:var(--white)}
+.cn{color:var(--brand-2);font-weight:600;font-size:13px;background:none;border:0;padding:0}
+.na{color:var(--ink-4)}
+.dots{border:0;background:none;width:28px;height:28px;color:var(--ink);font-size:16px;line-height:1}
+.empty{text-align:center;color:#BFBFBF;padding:48px 0;font-size:14px}
+.foot{height:34px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:12px;color:var(--ink-85);background:var(--rail);border-top:1px solid var(--line)}
+.foot .pg{border:1px solid var(--ink-85);border-radius:2px;padding:0 6px;font-size:12px}
+.foot .ddl{height:22px;font-size:12px;padding:0 6px}
+.menu{position:fixed;background:var(--white);box-shadow:0 6px 16px rgba(0,0,0,.12),0 3px 6px -4px rgba(0,0,0,.12);border-radius:4px;padding:6px 0;z-index:20;min-width:160px}
+.menu button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:6px 12px;font-size:14px;color:var(--ink-85);text-align:left}
+.menu button:hover{background:var(--rail)}
+.menu svg{width:12px;height:12px;color:var(--ink-3)}
+.menu .chev{margin-left:auto}
+.pop{position:fixed;background:var(--white);box-shadow:0 6px 16px rgba(0,0,0,.12);border-radius:4px;padding:4px 0;z-index:20;min-width:120px}
+.pop button{display:block;width:100%;border:0;background:none;text-align:left;padding:5px 12px;font-size:14px;color:var(--ink-85)}
+.pop button:hover{background:var(--rail)}
+
+/* drawer */
+.shade{position:fixed;inset:0;background:var(--shade);z-index:30}
+.drw{position:fixed;top:0;right:0;bottom:0;width:80%;background:var(--white);z-index:31;display:flex;flex-direction:column}
+.dh{height:58px;display:flex;align-items:center;gap:12px;padding:0 14px 0 16px;border-bottom:1px solid var(--line)}
+.dh .x{border:0;background:none;width:24px;height:24px;color:var(--ink-h);display:grid;place-items:center}
+.dh .cnh{font-size:18px;font-weight:600;color:var(--ink-h);margin-left:6px}
+.dh .exp{color:var(--ink-3);width:16px;height:16px;margin:0 8px}
+.chip{font-size:12px;font-weight:600;border-radius:12px;height:30px;padding:0 9px;display:inline-flex;align-items:center}
+.chip.bl{color:var(--chip-bl);background:var(--chip-bl-bg)}
+.chip.gy{color:var(--chip-gy);background:var(--chip-gy-bg);font-weight:500;border-radius:4px}
+.chip.gr{color:var(--chip-gr);background:var(--chip-gr-bg);border-radius:16px}
+.dh .ri{margin-left:auto;display:flex;gap:28px;color:var(--ink-h)}
+.dh .ri svg{width:22px;height:22px}
+.db{flex:1;display:flex;min-height:0}
+.tl{width:353px;border-right:1px solid var(--line);padding:14px 22px 0 16px;overflow:auto}
+.tl h4{margin:0 0 18px;font-size:14px;font-weight:600;color:var(--ink-h);display:flex;align-items:center;gap:6px;padding-bottom:6px;border-bottom:1px solid var(--line-2)}
+.tl h4 svg{width:14px;height:14px;color:var(--chip-gr)}
+.ev{display:grid;grid-template-columns:24px 1fr 80px;column-gap:14px;min-height:96px;position:relative}
+.ev .ck{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--brand-2);display:grid;place-items:center;color:var(--brand-2);background:var(--white);position:relative;z-index:1}
+.ev .ck svg{width:12px;height:12px}
+.ev::before{content:"";position:absolute;left:11.5px;top:24px;bottom:0;border-left:1.5px solid var(--line-2)}
+.ev:last-child::before{display:none}
+.ev .st{font-size:14px;font-weight:700;color:var(--ink-2);line-height:22px}
+.ev .sb{font-size:12px;color:var(--ink-5);line-height:19px}
+.ev .lk{font-size:14px;color:var(--brand);line-height:22px;display:block;text-decoration:none}
+.ev .dt{font-size:11px;font-weight:650;color:var(--ink-3);line-height:17px;padding-top:2px}
+.ev .tm{font-size:10px;font-weight:600;color:var(--ink-3)}
+.rp{flex:1;overflow:auto}
+.sum{display:flex;padding:20px 0 16px}
+.sum div{flex:1;text-align:center;border-right:1px solid var(--line-2)}
+.sum div:last-child{border-right:0}
+.sum b{display:block;font-size:14px;font-weight:600;color:var(--ink-h);line-height:22px}
+.sum span{font-size:14px;font-weight:600;color:var(--ink-85)}
+.dt-tabs{display:flex;border-bottom:1px solid var(--line);padding-left:0}
+.dt-tabs button{border:0;background:none;height:41px;padding:0 18px;font-size:14px;font-weight:600;color:var(--ink-5);position:relative}
+.dt-tabs button[aria-selected="true"]{color:var(--brand)}
+.dt-tabs button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--brand)}
+.pd{padding:18px 24px}
+.pd h5{margin:0 0 14px;font-size:11px;font-weight:600;color:var(--ink-4);letter-spacing:0;text-transform:uppercase}
+.kv2{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;row-gap:2px;padding:0 6px 22px}
+.kv2 div{font-size:12px;color:var(--ink-85);line-height:20px}
+.kv2 b{font-weight:600}
+.kv2 i{font-style:normal;color:var(--ink-h);margin-left:6px}
+.pcs{display:flex;min-height:100%}
+.pcs .ls{width:200px;border-right:1px solid var(--line);padding:16px 8px}
+.pcs .ls h6,.pcs .rt h6{margin:0 0 10px;font-size:11px;font-weight:600;color:var(--ink-4);text-transform:uppercase;display:flex;gap:8px;align-items:center}
+.pcs .ls h6 em{font-style:normal;border:1px solid var(--line-2);border-radius:2px;padding:0 5px;color:var(--ink-85)}
+.pc{border:1px solid var(--line-2);border-radius:6px;padding:10px;margin-bottom:8px;cursor:pointer;background:var(--white);width:100%;text-align:left}
+.pc[aria-pressed="true"]{border-color:var(--brand-2)}
+.pc .h{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--ink-h)}
+.pc .s{font-size:12px;color:var(--ink-85);margin-top:4px}
+.pcs .rt{flex:1;padding:16px 20px}
+.adr{border:1px solid var(--line);border-radius:4px;padding:20px 22px;margin:20px 30px 0}
+.adr .hd{display:flex;justify-content:space-between;border-bottom:1px solid var(--line-2);padding-bottom:12px;margin-bottom:14px}
+.adr .k{font-size:12px;color:var(--ink-3);text-transform:uppercase;display:flex;gap:4px;align-items:center}
+.adr .k svg{width:12px;height:12px}
+.adr .c{font-size:15px;color:var(--ink-h);margin-top:2px}
+.adr .c b{font-weight:600;margin-right:6px}
+.adr .nm{text-align:right;font-size:14px;font-weight:700;color:var(--ink-h)}
+.adr .nm small{display:block;font-weight:400;font-size:12px;color:var(--ink-85)}
+.adr .ln{font-size:12px;line-height:20px;color:var(--ink-85)}
+.adr .ln b{font-weight:600}
+.adr-gap{margin:0 30px 0 44px;height:32px;border-left:1px dashed var(--line-2)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo"><img src="../shared/gls-logo.png" alt="GLS"></div>
+  <span class="sep"></span><span class="ttl" id="pgTitle">Consignments</span>
+  <div class="trk">
+    <div class="sel">Consignment Number <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d="M2 3.5l3 3 3-3"/></svg></div>
+    <div class="in"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#111" stroke-width="1.4"><circle cx="8" cy="8" r="4.5"/><circle cx="8" cy="8" r="1.3" fill="#111"/><path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15"/></svg>Track Consignment</div>
+  </div>
+  <div class="av"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="5.5" r="2.8"/><path d="M2.5 14c.8-3 3-4.4 5.5-4.4s4.7 1.4 5.5 4.4"/></svg></div>
+</header>
+
+<nav class="rail" aria-label="Main">
+  <div class="org">M</div>
+  <button class="ic box" type="button" aria-label="New request"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2v12M2 8h12"/></svg></button>
+  <button class="ic" type="button" aria-label="Overview"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 7.5L8 2.5l6 5V14H9.8v-4H6.2v4H2z"/></svg></button>
+  <button class="ic on" type="button" aria-label="Shipments" aria-current="page"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 1.8l5.6 3.1v6.2L8 14.2l-5.6-3.1V4.9z"/><path d="M2.4 4.9L8 8l5.6-3.1M8 8v6.2"/></svg></button>
+  <button class="ic" type="button" aria-label="Settings"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5l1.2 1.6 2-.4.6 1.9 1.9.6-.4 2L14.5 8l-1.2 1.2.4 2-1.9.6-.6 1.9-2-.4L8 14.5l-1.2-1.2-2 .4-.6-1.9-1.9-.6.4-2L1.5 8l1.2-1.2-.4-2 1.9-.6.6-1.9 2 .4z"/></svg></button>
+  <button class="ic" type="button" aria-label="Downloads"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2v8M4.8 7L8 10.2 11.2 7M2.5 12.5v1.5h11v-1.5"/></svg></button>
+  <button class="ic" type="button" aria-label="Information centre"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M5.5 5v6M8 5v6M10.5 5v6"/><path d="M4.5 8.5h2M7 6.5h2M9.5 9.5h2"/></svg></button>
+  <div class="bot">
+    <button class="ic" type="button" aria-label="Explore the new look"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M9.5 2.5c2.5-.6 4-.5 4-.5s.1 1.5-.5 4L9 10 6 7z"/><path d="M6 7L3.5 7.5 2 9.5l3 .3M9 10l-.5 2.5-2 1.5-.3-3M4.5 11.5L3 13"/></svg></button>
+    <button class="ic" type="button" aria-label="Help and support"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 113 1.4c-.7.4-1.3.8-1.3 1.7M8 11.3v.2"/></svg></button>
+  </div>
+</nav>
+
+<main class="main">
+  <div class="bk">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <button class="more" type="button" id="more" aria-label="More buckets">···</button>
+    <div class="r">
+      <div class="ddl" style="width:130px">Created At <svg viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d="M2 3.5l3 3 3-3"/></svg></div>
+      <div class="ddl" style="width:232px;gap:6px">2027-01-06 <span style="color:#BFBFBF">→</span> 2027-01-13 <svg viewBox="0 0 12 12" fill="none" stroke="currentColor"><rect x="1.5" y="2.5" width="9" height="8" rx="1"/><path d="M1.5 5h9M4 1v3M8 1v3"/></svg></div>
+    </div>
+  </div>
+  <div class="fl">
+    <div class="ddl ph" style="width:150px">Status <svg viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d="M2 3.5l3 3 3-3"/></svg></div>
+    <div class="ddl ph" style="width:150px">Service Type <svg viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d="M2 3.5l3 3 3-3"/></svg></div>
+    <button class="lnk" type="button"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor"><path d="M1 1.5h10L7 6v4L5 11V6z"/></svg>More Filters</button>
+    <span class="sp"></span>
+    <div class="ddl" style="width:234px">Consignment Number <svg viewBox="0 0 10 10" fill="none" stroke="currentColor"><path d="M2 3.5l3 3 3-3"/></svg></div>
+    <div class="ddl ph" style="width:234px;margin-left:-12px">Consignment Number</div>
+    <button class="btn icon" type="button" aria-label="Refresh"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M13 8a5 5 0 11-1.5-3.6M13 2.5v3h-3"/></svg></button>
+    <button class="btn dis" type="button" disabled><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2v8M4.8 7L8 10.2 11.2 7M2.5 12.5v1.5h11v-1.5"/></svg>Download</button>
+    <button class="btn pri" type="button">Actions</button>
+    <button class="lnk" type="button" aria-label="Table settings" style="border-left:1px solid var(--line);padding-left:12px"><svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5l1.2 1.6 2-.4.6 1.9 1.9.6-.4 2L14.5 8l-1.2 1.2.4 2-1.9.6-.6 1.9-2-.4L8 14.5l-1.2-1.2-2 .4-.6-1.9-1.9-.6.4-2L1.5 8l1.2-1.2-.4-2 1.9-.6.6-1.9 2 .4z"/></svg></button>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th><span class="cb"></span></th><th>CN #</th><th>Customer Reference Number</th><th>Destination Name</th><th>Movement Type</th><th>Created At ⇅</th><th>Payment Mode</th><th>Last Updated ⇅</th><th>Status</th><th class="act">Actions</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table><div id="empty"></div></div>
+  <div class="foot">Showing <span class="ddl">20 ⌄</span> Rows per Page <span style="color:#BFBFBF">|‹ ‹</span> <span class="pg">1</span> <span style="color:#BFBFBF">›</span></div>
+</main>
+<div id="layer"></div>
+
+<script src="../shared/data.js"></script>
+<script>
+(function(){
+var D = window.DEMO, H = D.hero, TL = D.heroTimeline, P = D.people;
+var $ = function(s){ return document.querySelector(s); };
+var esc = function(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+
+/* Bucket tabs, same order as the real portal; the last four sit behind the ··· menu. */
+var BUCKETS = [['all','All'],['softdata','Softdata Upload'],['pa','Pickup Awaited'],['ps','Pickup Scheduled'],['pc','Pickup Completed'],['held','Held Up'],['tr','In Transit'],['ofd','Out For Delivery']];
+var MORE = [['all','All'],['dl','Delivered'],['undl','Undelivered'],['rto','RTO'],['cx','Cancelled']];
+var bucketOf = function(st){
+  if (/^(Softdata Received|Pickup Awaited)$/.test(st)) return 'pa';
+  if (/^(Pickup Scheduled|Out For Pickup)$/.test(st)) return 'ps';
+  if (st === 'Pickup Completed') return 'pc';
+  if (/^(Out For Delivery|Delivery Arrival)$/.test(st)) return 'ofd';
+  if (st === 'Delivered') return 'dl';
+  if (st === 'Undelivered') return 'undl';
+  return 'tr';
+};
+var HUBNAME = {}; Object.keys(D.branches).forEach(function(k){ HUBNAME[D.branches[k].code] = D.branches[k].name; });
+Object.keys(D.hubs).forEach(function(k){ HUBNAME[D.hubs[k].code] = D.hubs[k].name; });
+
+/* Moda Tekstil's other consignments in the date range (6–13 Jan 2027). */
+var OTHERS = [
+  ['GLSTR10398','MT-ORD-58771','Aylin Tunç','11 Jan, 2027','12 Jan, 2027','Delivered'],
+  ['GLSTR10399','MT-ORD-58774','Kerem Aksoy','11 Jan, 2027','12 Jan, 2027','Delivered'],
+  ['GLSTR10402','MT-ORD-58779','Seda Erdem','11 Jan, 2027','12 Jan, 2027','Out For Delivery'],
+  ['GLSTR10405','MT-ORD-58783','Barış Özkan','11 Jan, 2027','12 Jan, 2027','Undelivered'],
+  ['GLSTR10364','MT-ORD-58740','Gizem Acar','08 Jan, 2027','11 Jan, 2027','Delivered'],
+  ['GLSTR10366','MT-ORD-58744','Tolga Uçar','08 Jan, 2027','11 Jan, 2027','Delivered'],
+  ['GLSTR10351','MT-ORD-58731','İrem Çakır','07 Jan, 2027','08 Jan, 2027','Delivered'],
+  ['GLSTR10352','MT-ORD-58732','Okan Bulut','07 Jan, 2027','08 Jan, 2027','Delivered']
+];
+
+var q = new URLSearchParams(location.hash.replace(/^#/, ''));
+var state = { s: 'list', upto: 18, bucket: 'all', tab: 'primary', piece: 0 };
+function readHash(){
+  q = new URLSearchParams(location.hash.replace(/^#/, ''));
+  state.s = q.get('s') === 'detail' ? 'detail' : 'list';
+  state.upto = q.get('upto') == null ? 18 : Math.max(0, Math.min(TL.length - 1, +q.get('upto')));
+  state.bucket = q.get('bucket') || 'all';
+  state.tab = q.get('tab') || 'primary';
+}
+var dShort = function(t){ var p = t.split(' '); return p[0].padStart(2,'0') + ' ' + p[1] + ', 2027'; };
+var dLong = function(t){ var p = t.split(' '); return p[0].padStart(2,'0') + ' ' + p[1] + ' 2027'; };
+var t12 = function(t){ var hm = t.split(' ')[2].split(':'), h = +hm[0]; return String(h % 12 || 12).padStart(2,'0') + ':' + hm[1] + (h < 12 ? ' AM' : ' PM'); };
+
+function heroRow(){
+  var cur = TL[state.upto];
+  var st = cur.status === 'Softdata Received' ? 'Softdata Upload' : cur.status;
+  return { cn: H.cn, ref: H.customerRef, to: P.consignee.name, created: dShort(TL[0].t), upd: dShort(cur.t), st: st, b: cur.status === 'Softdata Received' ? 'softdata' : bucketOf(cur.status), hero: true };
+}
+function allRows(){
+  var r = [heroRow()];
+  if (state.upto < 1) r = [];
+  OTHERS.forEach(function(o){ r.push({ cn: o[0], ref: o[1], to: o[2], created: o[3], upd: o[4], st: o[5], b: bucketOf(o[5]) }); });
+  return r;
+}
+
+function renderTabs(){
+  var inMain = BUCKETS.some(function(b){ return b[0] === state.bucket; });
+  var list = BUCKETS.slice();
+  if (!inMain) { var m = MORE.filter(function(b){ return b[0] === state.bucket; })[0]; list = BUCKETS.slice(1).concat([m]); }
+  $('#tabs').innerHTML = list.map(function(b){ return '<button type="button" role="tab" data-b="' + b[0] + '" aria-selected="' + (b[0] === state.bucket) + '">' + b[1] + '</button>'; }).join('');
+}
+function renderRows(){
+  var rows = allRows().filter(function(r){ return state.bucket === 'all' || r.b === state.bucket; });
+  $('#rows').innerHTML = rows.map(function(r){
+    return '<tr><td><span class="cb"></span></td><td><button class="cn" type="button" data-cn="' + r.cn + '">' + r.cn + '</button></td><td>' + esc(r.ref) + '</td><td>' + esc(r.to) +
+      '</td><td>Forward</td><td>' + r.created + '</td><td class="na">-NA-</td><td>' + r.upd + '</td><td>' + esc(r.st) + '</td><td class="act"><button class="dots" type="button" data-menu="' + r.cn + '" aria-label="Actions for ' + r.cn + '">⋮</button></td></tr>';
+  }).join('');
+  $('#empty').innerHTML = rows.length ? '' : '<div class="empty"><svg width="64" height="40" viewBox="0 0 64 40" fill="none" stroke="#D9D9D9"><path d="M8 14L16 4h32l8 10v22H8z"/><path d="M8 14h14a10 4 0 0020 0h14"/></svg><div>No Data</div></div>';
+}
+
+function closeLayer(){ $('#layer').innerHTML = ''; $('#pgTitle').textContent = 'Consignments'; }
+function openMenu(btn){
+  var r = btn.getBoundingClientRect();
+  var ic = function(d){ return '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1">' + d + '</svg>'; };
+  $('#layer').innerHTML = '<div style="position:fixed;inset:0;z-index:19" id="mbg"></div><div class="menu" style="top:' + (r.bottom + 6) + 'px;right:' + (innerWidth - r.right + 12) + 'px">' +
+    '<button type="button">' + ic('<rect x="1.5" y="2" width="9" height="8.5" rx="1"/><path d="M1.5 4.5h9M4 1v2M8 1v2"/>') + 'Reschedule</button>' +
+    '<button type="button">' + ic('<path d="M1 6s2-3.5 5-3.5S11 6 11 6 9 9.5 6 9.5 1 6 1 6z"/><circle cx="6" cy="6" r="1.5"/>') + 'PoD</button>' +
+    '<button type="button" data-track="' + btn.dataset.menu + '">' + ic('<path d="M6 11s-3.5-3.4-3.5-6a3.5 3.5 0 017 0C9.5 7.6 6 11 6 11z"/><circle cx="6" cy="5" r="1.2"/>') + 'Track</button>' +
+    '<button type="button">' + ic('<path d="M6 1.5v6M3.8 5.5L6 7.7 8.2 5.5M1.5 9.5v1h9v-1"/>') + 'Download Proof<span class="chev">›</span></button>' +
+    '<button type="button">' + ic('<rect x="2.5" y="1.5" width="7" height="3"/><rect x="1.5" y="4.5" width="9" height="4"/><rect x="3" y="7.5" width="6" height="3"/>') + 'Shipping Label<span class="chev">›</span></button></div>';
+  $('#mbg').onclick = closeLayer;
+}
+function openMore(){
+  var r = $('#more').getBoundingClientRect();
+  $('#layer').innerHTML = '<div style="position:fixed;inset:0;z-index:19" id="mbg"></div><div class="pop" style="top:' + (r.bottom + 2) + 'px;left:' + (r.left - 30) + 'px">' +
+    MORE.map(function(b){ return '<button type="button" data-b="' + b[0] + '">' + b[1] + '</button>'; }).join('') + '</div>';
+  $('#mbg').onclick = closeLayer;
+}
+
+/* Consignment Details drawer (hero only; other rows open the same layout with their list data). */
+function openDetail(cn){
+  var isHero = cn === H.cn, u = state.upto;
+  var o = isHero ? null : allRows().filter(function(r){ return r.cn === cn; })[0];
+  var stNow = isHero ? TL[u].status : o.st;
+  var ev = isHero ? TL.slice(0, u + 1).slice().reverse() : [];
+  var tripLine = function(e){
+    if (e.status === 'Pickup Scheduled') return '<div class="sb">FLM Trip:</div><div class="sb">' + H.fmTrip + '</div>';
+    if (e.status === 'Delivery Scheduled') return '<div class="sb">FLM Trip:</div><div class="sb">' + H.lmTrip + '</div>';
+    return '';
+  };
+  var podLinks = function(e){ return e.status === 'Delivered' ? '<a class="lk" href="#" data-noop>View POD</a><a class="lk" href="#" data-noop>View Customer Signature</a><div class="sb">OTP Verified: Yes</div>' : ''; };
+  var check = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>';
+  var tl = ev.map(function(e){
+    return '<div class="ev"><span class="ck">' + check + '</span><div><div class="st">' + esc(e.status) + '</div>' + tripLine(e) + '<div class="sb">' + esc(HUBNAME[e.hub] || e.hub) + '</div>' + podLinks(e) + '</div>' +
+      '<div class="dt">' + dLong(e.t) + '<div class="tm">' + t12(e.t) + '</div></div></div>';
+  }).join('') || '<div class="sb">No tracking events yet.</div>';
+  var pa = isHero && u >= 4 ? 1 : 0, da = isHero && u >= 16 ? 1 : 0;
+  var created = isHero ? dLong(TL[0].t) : o.created.replace(',', '');
+  $('#pgTitle').textContent = 'Consignment Details';
+  $('#layer').innerHTML = '<div class="shade" id="shade"></div><aside class="drw" role="dialog" aria-modal="true" aria-label="Consignment details">' +
+    '<div class="dh"><button class="x" type="button" id="dx" aria-label="Close"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3l10 10M13 3L3 13"/></svg></button>' +
+    '<span class="cnh">' + cn + '</span><svg class="exp" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9 7M2.5 13.5L7 9"/></svg>' +
+    '<span class="chip bl">Status : ' + esc(stNow) + '</span><span class="chip gy">Service Type : ' + H.service + '</span><span class="chip gr">Prepaid</span>' +
+    '<span class="ri"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5l1.2 1.6 2-.4.6 1.9 1.9.6-.4 2L14.5 8l-1.2 1.2.4 2-1.9.6-.6 1.9-2-.4L8 14.5l-1.2-1.2-2 .4-.6-1.9-1.9-.6.4-2L1.5 8l1.2-1.2-.4-2 1.9-.6.6-1.9 2 .4z"/></svg><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1"><rect x="4" y="1.5" width="8" height="4"/><rect x="1.5" y="5.5" width="13" height="6" rx="1"/><rect x="4" y="9.5" width="8" height="5"/></svg></span></div>' +
+    '<div class="db"><div class="tl"><h4><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M6 11s-3.5-3.4-3.5-6a3.5 3.5 0 017 0C9.5 7.6 6 11 6 11z"/><circle cx="6" cy="5" r="1.2"/></svg>Tracking Timeline</h4>' + tl + '</div>' +
+    '<div class="rp"><div class="sum"><div><b>' + (isHero ? H.customerRef : o.ref) + '</b><span>Customer Reference No.</span></div><div><b>' + created + '</b><span>Creation Date</span></div><div><b>' + pa + '</b><span>Pickup Attempts</span></div><div><b>' + da + '</b><span>Delivery Attempts</span></div></div>' +
+    '<div class="dt-tabs" role="tablist">' + [['primary','Primary Details'],['pieces','Pieces Details'],['address','Address Details']].map(function(t){ return '<button type="button" role="tab" data-dt="' + t[0] + '" aria-selected="' + (state.tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+    '<div id="dtBody"></div></div></div></aside>';
+  $('#shade').onclick = closeLayer; $('#dx').onclick = closeLayer;
+  renderDetailTab(isHero, o);
+  document.querySelectorAll('[data-dt]').forEach(function(b){ b.onclick = function(){ state.tab = b.dataset.dt; document.querySelectorAll('[data-dt]').forEach(function(x){ x.setAttribute('aria-selected', x === b); }); renderDetailTab(isHero, o); }; });
+}
+function kv(rows){ return '<div class="kv2">' + rows.map(function(r){ return '<div><b>' + r[0] + ' :</b><i>' + esc(r[1]) + '</i></div>'; }).join('') + '</div>'; }
+var PIECES = [{ id: H.pieceIds[0], kg: '3.200', l: 40, w: 30, h: 12.5 }, { id: H.pieceIds[1], kg: '3.200', l: 30, w: 25, h: 16 }];
+function renderDetailTab(isHero, o){
+  var b = $('#dtBody');
+  if (state.tab === 'pieces') {
+    var pcs = isHero ? PIECES : [{ id: o.cn + '-001', kg: '1.000', l: 30, w: 20, h: 10 }];
+    var p = pcs[state.piece] || pcs[0];
+    var vol = (p.l * p.w * p.h / 3000).toFixed(1);
+    b.innerHTML = '<div class="pcs"><div class="ls"><h6>Pieces Details <em>' + pcs.length + '</em></h6>' + pcs.map(function(x, i){
+        return '<button class="pc" type="button" data-pc="' + i + '" aria-pressed="' + (x === p) + '"><div class="h"><span>Piece ' + (i + 1) + '</span><span>' + x.kg + ' KG</span></div><div class="s">' + x.l + ' x ' + x.w + ' x ' + x.h + ' CM</div></button>'; }).join('') + '</div>' +
+      '<div class="rt"><h6>Piece Details</h6>' + kv([['Piece Number', p.id], ['Description', isHero ? H.description : 'N/A'], ['Piece Reference No', 'N/A'], ['Declaration Value', isHero ? String(Math.round(H.declaredValueTRY / 2)) : 'N/A'],
+        ['Number of Items', 'N/A'], ['Length', p.l + ' cm'], ['Number of Pieces', 'N/A'], ['Width', p.w + ' cm'], ['Height', p.h + ' cm'], ['Weight', p.kg.replace(/0+$/, '0') + ' kg'], ['Volumetric Weight', vol], ['Item Unit', 'N/A']]) + '</div></div>';
+    b.querySelectorAll('[data-pc]').forEach(function(x){ x.onclick = function(){ state.piece = +x.dataset.pc; renderDetailTab(isHero, o); }; });
+    return;
+  }
+  if (state.tab === 'address') {
+    var pin = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M6 11s-3.5-3.4-3.5-6a3.5 3.5 0 017 0C9.5 7.6 6 11 6 11z"/><circle cx="6" cy="5" r="1.2"/></svg>';
+    var lines = function(pre, l1){ return '<div class="ln"><b>' + pre + ' Address Line 1 :</b> ' + esc(l1) + '</div>' + [2,3,4,5].map(function(n){ return '<div class="ln"><b>' + pre + ' Address Line ' + n + ' :</b> N/A</div>'; }).join(''); };
+    b.innerHTML = '<div class="adr"><div class="hd"><div><div class="k" style="color:#7C4DFF">' + pin + '<span style="color:var(--ink-3)">Consignor Details</span></div><div class="c"><b>34710</b>Kadıköy, İstanbul, Turkey</div></div><div class="nm">' + esc(P.shipper.name) + '<small>' + P.shipper.phone + '</small></div></div>' + lines('Sender', 'Caferağa Mah., Moda Cad. No:112') + '</div>' +
+      '<div class="adr-gap"></div>' +
+      '<div class="adr" style="margin-top:0"><div class="hd"><div><div class="k" style="color:var(--chip-gr)">' + pin + '<span style="color:var(--ink-3)">Consignee Details</span></div><div class="c"><b>34353</b>Beşiktaş, İstanbul, Turkey</div></div><div class="nm">' + esc(isHero ? P.consignee.name : o.to) + '<small>' + P.consignee.phone + '</small></div></div>' + lines('Destination', isHero ? 'Sinanpaşa Mah., Ihlamurdere Cad. No:38 D:5' : 'N/A') + '</div>';
+    return;
+  }
+  b.innerHTML = '<div class="pd"><h5>Shipment Details</h5>' + kv([['Service Type', H.service], ['Booking Service Type ID', H.service], ['Load Type', H.loadType], ['Movement Type', 'forward'], ['Carrier AWB number', 'N/A'], ['E-commerce Shipment', 'N/A'],
+      ['Price Details', 'N/A'], ['SO Number', 'N/A'], ['Purchase Order Number', 'N/A'], ['Delivery Time Slot Start', 'N/A'], ['Delivery Time Slot End', 'N/A'], ['Expected Delivery Date', isHero ? '13 Jan 2027' : 'N/A']]) +
+    '<h5>Tax and Custom Details</h5>' + kv([['Freight Cost', 'N/A'], ['Consignor IEC Number', 'N/A']]) +
+    '<h5>Billing Details</h5>' + kv([['Billing Address Line 1', 'N/A'], ['Billing Address Line 2', 'N/A'], ['Billing Address Line 3', 'N/A'], ['Billing Address Line 4', 'N/A'], ['Billing Address Line 5', 'N/A'], ['Billing City', 'N/A'], ['Billing State', 'N/A'], ['Billing Country', 'N/A']]) + '</div>';
+}
+
+document.addEventListener('click', function(e){
+  var t;
+  if ((t = e.target.closest('[data-noop]'))) { e.preventDefault(); return; }
+  if ((t = e.target.closest('[data-b]'))) { state.bucket = t.dataset.b; closeLayer(); renderTabs(); renderRows(); return; }
+  if ((t = e.target.closest('[data-cn]'))) { state.tab = 'primary'; state.piece = 0; openDetail(t.dataset.cn); return; }
+  if ((t = e.target.closest('[data-menu]'))) { openMenu(t); return; }
+  if ((t = e.target.closest('[data-track]'))) { var c = t.dataset.track; closeLayer(); state.tab = 'primary'; openDetail(c); return; }
+  if (e.target.closest('#more')) { openMore(); return; }
+});
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') { closeLayer(); return; }
+  if (parent === window || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (['ArrowRight','ArrowLeft','PageUp','PageDown'].indexOf(e.key) >= 0) { try { parent.postMessage({ gls: 'key', key: e.key }, '*'); } catch (x) {} }
+});
+function apply(){ readHash(); closeLayer(); renderTabs(); renderRows(); if (state.s === 'detail') openDetail(H.cn); }
+window.addEventListener('hashchange', apply);
+apply();
+})();
+</script>
+</body>
+</html>

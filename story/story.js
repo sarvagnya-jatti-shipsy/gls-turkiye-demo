@@ -128,8 +128,8 @@ function slideOverview() {
           '<div class="facts">' +
             '<div class="fact"><small>Sender · Asia</small><b>' + esc(P.shipper.name) + ' <span>· ' + esc(P.shipper.contact) + ', Kadıköy</span></b></div>' +
             '<div class="fact"><small>Consignee · Europe</small><b>' + esc(P.consignee.name) + ' <span>· Beşiktaş</span></b></div>' +
-            '<div class="fact"><small>Booked</small><b>Mon 11 Jan 16:42 <span>· portal</span></b></div>' +
-            '<div class="fact"><small>Promise</small><b>Next day in Istanbul <span>· Wed 11:05</span></b></div>' +
+            '<div class="fact"><small>Booked</small><b>Tue 12 Jan 10:00 <span>· portal</span></b></div>' +
+            '<div class="fact"><small>Promise</small><b>Picked up today, delivered next day <span>· Wed 11:05</span></b></div>' +
           '</div><div class="map">' + mapSVG() + '</div></section>' +
         '<section class="card sc"><div class="card-h"><h2>Standard Shipsy vs custom for GLS</h2></div>' +
           '<div class="row"><span class="tag cus">Custom</span><span><b>Planner, dispatch and live map</b> for first and last mile. Planner and dispatcher are separate screens.</span></div>' +
@@ -241,15 +241,15 @@ var LANES = [
 ];
 var nB = nm(P.plannerKDK), nS = nm(P.plannerBSK), nM = nm(P.hubOpAS), nL = nm(P.hubOpEU), nSA = nm(P.hubMgrEU);
 var EV = [
-  { lane: 'customer', d: 'Mon', t: '16:42', h: 'Booked on the business portal', who: P.shipper.contact, role: P.shipper.name,
-    w: 'Elif books 2 pieces to Can Yılmaz in Beşiktaş. The label prints and the parcel waits for pickup as softdata.',
-    rule: 'Promise: next day within Istanbul. The Istanbul cut-off is 18:00.', go: 'portal:booked' },
-  { lane: 'branch', d: 'Tue', t: '09:05', h: 'Pickup route planned at Kadıköy', who: nB, role: 'Branch manager, as planner',
-    w: 'Burak puts the Moda Tekstil pickup on Emre Şahin’s trip KADIKOY000041 in the planner and dispatches it.',
-    rule: 'No dedicated planner at a branch at go-live: the branch manager plans and dispatches.', go: 'planner:fm-planned' },
-  { lane: 'courier', d: 'Tue', t: '09:41', h: 'Out for pickup', who: P.courierFM.name, role: 'Courier · ' + P.courierFM.vehicle,
-    w: 'Couriers leave at 09:30. Emre goes on duty and starts the trip; the pickup moves to Out For Pickup.',
-    rule: 'The planner puts the pickup on a courier trip; the live map follows the van.', go: 'driver:pu-tasks' },
+  { lane: 'customer', d: 'Tue', t: '10:00', h: 'Booked on the business portal', who: P.shipper.contact, role: P.shipper.name,
+    w: 'At 10:00 Elif books 2 pieces to Can Yılmaz in Beşiktaş. The labels print and the pickup is for today.',
+    rule: 'Same-day pickup, next-day delivery within Istanbul. The Istanbul cut-off is 18:00.', go: 'portal:booked' },
+  { lane: 'branch', d: 'Tue', t: '10:04', h: 'Added to a running pickup trip', who: nB, role: 'Branch manager, as planner',
+    w: 'Couriers left at 09:30, so the pickup lands in Unplanned. Burak adds it to Emre Şahin’s trip KADIKOY000041, already on the road, as the next stop.',
+    rule: 'Started trips take new pickups; no new trip and no second dispatch. The branch manager plans and dispatches at go-live.', go: 'planner:fm-planned' },
+  { lane: 'courier', d: 'Tue', t: '10:05', h: 'New pickup in the courier app', who: P.courierFM.name, role: 'Courier · ' + P.courierFM.vehicle,
+    w: 'Moda Tekstil appears at the top of Emre’s Pending Tasks, marked New, ETA 11:10. The pickup moves to Out For Pickup.',
+    rule: 'The courier app updates as soon as the branch applies the change; the live map follows the van.', go: 'driver:pu-tasks' },
   { lane: 'courier', d: 'Tue', t: '11:18', h: 'Picked up, 2 / 2 pieces', who: P.courierFM.name, role: 'Courier · Moda Cad. 112',
     w: 'Emre checks in inside the geofence and scans both pieces. Status: Pickup Completed.',
     rule: 'Multi-piece parcels are scanned per piece. The geofence is a soft check: outside it warns and logs.', go: 'driver:pu-done' },
@@ -299,7 +299,7 @@ var EV = [
     w: 'Ozan arrives 8 m inside the geofence at 11:02, scans both pieces, Can gives OTP ' + H.otp + ', signs, and a POD photo is taken.',
     rule: 'OTP is always required. Photo proof is required. No COD.', go: 'driver:lm-otp', go2: ['Delivered · live map', 'driver:lm-delivered'] }
 ];
-var MILESTONES = [[1, 'Booked', 'Mon 16:42'], [4, 'Picked up', 'Tue 11:18'], [5, 'Inscan Kadıköy', '17:20'], [6, 'Bagged', '17:45'], [8, 'Asia hub', '19:14'], [10, 'Line-haul out', '22:00'],
+var MILESTONES = [[1, 'Booked', 'Tue 10:00'], [4, 'Picked up', 'Tue 11:18'], [5, 'Inscan Kadıköy', '17:20'], [6, 'Bagged', '17:45'], [8, 'Asia hub', '19:14'], [10, 'Line-haul out', '22:00'],
   [12, 'Europe hub', 'Wed 03:52'], [13, 'Sorted', '04:20'], [15, 'At Beşiktaş', '08:30'], [17, 'Out for delivery', '09:34'], [19, 'Delivered', '11:05']];
 var BOS = 11, sel = 1;
 /* GLS SMS to the consignee (phone/consignee.html): small markers on the Consignee lane, click = jump to that step */
@@ -309,21 +309,21 @@ var SMS_AT = { '09:34': ['consignee:sms-ofd', 'Wed 09:34 · SMS to ' + P.consign
 function slideClock() {
   var cols = EV.length, h = '<div class="lane" id="laneGrid">';
   h += '<div class="band blank"></div><div class="band as">Asia side · Kadıköy → Sancaktepe</div><div class="band bos">Bosphorus</div><div class="band eu">Europe side · İkitelli → Beşiktaş</div>';
-  h += '<div class="tm"></div>' + EV.map(function (e, i) { return '<div class="tm' + (i + 1 === BOS ? ' bos' : '') + (i === 1 ? ' brk' : '') + '"><b>' + e.t + '</b>' + e.d + '</div>'; }).join('');
+  h += '<div class="tm"></div>' + EV.map(function (e, i) { return '<div class="tm' + (i + 1 === BOS ? ' bos' : '') + (i === -1 ? ' brk' : '') + '"><b>' + e.t + '</b>' + e.d + '</div>'; }).join('');
   LANES.forEach(function (l, li) {
     var lastRow = li === LANES.length - 1;
     h += '<div class="lh' + (lastRow ? ' last' : '') + '"' + (lastRow ? ' style="border-bottom:0"' : '') + '>' + I(l.ic) + esc(l.n) + '</div>';
     EV.forEach(function (e, i) {
-      h += '<div class="cell' + (i + 1 === BOS ? ' bos' : '') + (i === 1 ? ' brk' : '') + (lastRow ? ' last' : '') + '">' +
+      h += '<div class="cell' + (i + 1 === BOS ? ' bos' : '') + (i === -1 ? ' brk' : '') + (lastRow ? ' last' : '') + '">' +
         (e.lane === l.k ? '<button type="button" class="dot" data-ev="' + (i + 1) + '" title="' + esc((i + 1) + '. ' + e.h) + '">' + (i + 1) + '</button>' : '') +
         (l.k === 'consignee' && SMS_AT[e.t] ? '<button type="button" class="sms-mk' + (e.lane === l.k ? ' with-dot' : '') + '" data-go="' + SMS_AT[e.t][0] + '" title="' + esc(SMS_AT[e.t][1]) + '">SMS</button>' : '') + '</div>';
     });
   });
   h += '<svg class="links" id="laneSvg"></svg></div>';
-  return head('The 24-hour clock · Tue 09:00 → Wed 11:05 (night compressed)',
+  return head('The clock · booked Tue 10:00 → delivered Wed 11:05 (night compressed)',
       '24 hours of ' + H.cn,
       'Who touches the parcel, when, and on which side of the Bosphorus. <b>Click a dot</b> for the story, then jump straight into the demo.', 3) +
-    '<section class="card lane-card">' + h + '<div class="lane-cap"><span><i class="d"></i>Done</span><span><i class="n"></i>This moment</span><span><i></i>Still to come</span><span class="sp"></span><span>Booked Mon 16:42 · line-haul 22:00 → 03:50 (Inscan 03:52) · delivered Wed 11:05</span></div></section>' +
+    '<section class="card lane-card">' + h + '<div class="lane-cap"><span><i class="d"></i>Done</span><span><i class="n"></i>This moment</span><span><i></i>Still to come</span><span class="sp"></span><span>Booked Tue 10:00 · line-haul 22:00 → 03:50 (Inscan 03:52) · delivered Wed 11:05</span></div></section>' +
     '<section class="card stp" id="stp"></section>' +
     '<section class="card ev" id="evCard"></section>';
 }
@@ -336,8 +336,10 @@ function paintClock(root, api) {
     var n = +d.getAttribute('data-ev');
     d.className = 'dot' + (n < sel ? ' done' : n === sel ? ' now' : '');
   });
-  // links
-  var grid = root.querySelector('#laneGrid'), svg = root.querySelector('#laneSvg');
+  // links: drawn after the cards below are filled (their height changes the lane rows), and again whenever the grid resizes
+  var grid = root.querySelector('#laneGrid');
+  function drawLinks() {
+  var svg = root.querySelector('#laneSvg');
   var pts = [].slice.call(root.querySelectorAll('.dot')).sort(function (a, b) { return a.getAttribute('data-ev') - b.getAttribute('data-ev'); }).map(function (d) {
     var c = d.parentNode; return [c.offsetLeft + d.offsetLeft + d.offsetWidth / 2, c.offsetTop + d.offsetTop + d.offsetHeight / 2];
   });
@@ -346,6 +348,7 @@ function paintClock(root, api) {
   function path(ps) { return ps.map(function (q, i) { if (!i) return 'M' + q[0] + ' ' + q[1]; var a = ps[i - 1], mx = (a[0] + q[0]) / 2; return 'C' + mx + ' ' + a[1] + ' ' + mx + ' ' + q[1] + ' ' + q[0] + ' ' + q[1]; }).join(' '); }
   svg.innerHTML = '<path d="' + path(pts) + '" fill="none" stroke="#BFC7EE" stroke-width="2" stroke-dasharray="4 4"/>' +
     (sel > 1 ? '<path d="' + path(pts.slice(0, sel)) + '" fill="none" stroke="#13289F" stroke-width="2.5"/>' : '');
+  }
   // stepper
   root.querySelector('#stp').innerHTML = MILESTONES.map(function (m, i) {
     var nextM = MILESTONES[i + 1] ? MILESTONES[i + 1][0] : 99;
@@ -365,6 +368,8 @@ function paintClock(root, api) {
     '<div class="go"><button class="golink primary" data-go="' + e.go + '"><span class="sp">Show in demo<small>' + esc(stepKeyLabel(api, e.go)) + '</small></span>' + I('arrow') + '</button>' +
       (e.go2 ? '<button class="golink" data-go="' + e.go2[1] + '"><span class="sp">' + esc(e.go2[0]) + '<small>' + esc(stepKeyLabel(api, e.go2[1])) + '</small></span>' + I('arrow') + '</button>' : '') +
       '<button class="golink" data-nav="' + (sel < EV.length ? sel + 1 : 1) + '"><span class="sp">' + (sel < EV.length ? 'Next moment' : 'Back to the start') + '<small>' + esc(sel < EV.length ? (sel + 1) + '. ' + EV[sel].h : '1. ' + EV[0].h) + '</small></span>' + I('arrow') + '</button></div>';
+  drawLinks();
+  if (window.ResizeObserver && !grid._ro) { grid._ro = new ResizeObserver(function () { drawLinks(); }); grid._ro.observe(grid); }
 }
 
 /* ======================= render ======================= */

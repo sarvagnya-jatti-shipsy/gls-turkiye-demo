@@ -12,7 +12,7 @@
     home            Emre Şahin home, trip KADIKOY000041, Off Duty (toggle → On Duty fires driver.onDuty)
     pu-preview      Pickup trip Preview: 6 pickups in the planner's order with ETAs (Moda Tekstil first), START → pu-tasks
     pu-geofence     Pickup 2 (Boyner) detail: ARRIVED tapped 1.2 km away → Geofence Warning sheet (YES flags the arrival as suspicious)
-    pu-tasks        Pickup trip Pending Tasks (PU-KDK-000318 Moda Tekstil first, later tasks locked), START TRIP swipe
+    pu-tasks        Pickup trip Pending Tasks at 10:05: trip already started (09:41); PU-KDK-000318 Moda Tekstil just added by the branch as next stop (blue "New" row)
     pu-detail       Pickup task detail, ARRIVED AT LOCATION
     pu-arrive       Arrived, geofence OK, "Check in done", NEXT
     pu-scan         Piece screen for GLSTR10421 (0/2), scan both pieces, PICKED UP fires driver.pickedUp
@@ -475,7 +475,7 @@ function preset(key, t, raw) {
   W = newWorld(); const F = W.fm, L = W.lm;
   if (key.startsWith('pu-')) {
     F.duty = true;
-    if (key !== 'pu-tasks' && key !== 'pu-preview') F.started = true;
+    if (key !== 'pu-preview') F.started = true; // same-day pickup: the trip left at 09:41, the 10:00 booking joins it
     if (['pu-arrive', 'pu-scan', 'pu-scanner', 'pu-done'].includes(key)) F.arrived = true;
     if (key === 'pu-done' || key === 'pu-geofence') { F.done = [1]; F.scanned = PU[0].pieces.slice(); }
     return;
@@ -519,7 +519,7 @@ function preset(key, t, raw) {
     if (fi >= 6) L.pproof[t] = 1;
   }
 }
-const CLOCK = { home: '9:30', 'pu-preview': '9:36', 'pu-tasks': '9:41', 'pu-detail': '11:12', 'pu-arrive': '11:12', 'pu-scan': '11:16', 'pu-scanner': '11:16', 'pu-done': '11:18', 'pu-geofence': '11:33', 'lm-home': '9:05', 'lm-trip': '9:06', 'lm-load': '9:10', 'lm-loadscan': '9:12', 'lm-frozen': '9:25', 'lm-optimise': '9:27', 'lm-sequence': '9:28', 'lm-preview': '9:30', 'lm-breaks': '9:31', 'lm-tasks': '9:34', 'lm-geofence': '9:51', 'lm-failed': '10:37', 'lm-reason': '10:38', 'lm-reason-sel': '10:38', 'lm-fconfirm': '10:39', 'lm-fproof': '10:39', 'lm-fproof-done': '10:39', 'lm-fpiece': '10:40', 'lm-comment': '10:41', 'lm-fdone': '10:41', 'lm-arrive': '11:02', 'lm-pod-scan': '11:03', 'lm-pod-scanner': '11:03', 'lm-otp': '11:03', 'lm-receiver': '11:04', 'lm-signature': '11:04', 'lm-photo': '11:05', 'lm-delivered': '11:05', 'lm-reattempt': '15:20', 'lm-reattempted': '15:21', 'lm-reattempt-done': '15:24' };
+const CLOCK = { home: '9:30', 'pu-preview': '9:36', 'pu-tasks': '10:05', 'pu-detail': '11:12', 'pu-arrive': '11:12', 'pu-scan': '11:16', 'pu-scanner': '11:16', 'pu-done': '11:18', 'pu-geofence': '11:33', 'lm-home': '9:05', 'lm-trip': '9:06', 'lm-load': '9:10', 'lm-loadscan': '9:12', 'lm-frozen': '9:25', 'lm-optimise': '9:27', 'lm-sequence': '9:28', 'lm-preview': '9:30', 'lm-breaks': '9:31', 'lm-tasks': '9:34', 'lm-geofence': '9:51', 'lm-failed': '10:37', 'lm-reason': '10:38', 'lm-reason-sel': '10:38', 'lm-fconfirm': '10:39', 'lm-fproof': '10:39', 'lm-fproof-done': '10:39', 'lm-fpiece': '10:40', 'lm-comment': '10:41', 'lm-fdone': '10:41', 'lm-arrive': '11:02', 'lm-pod-scan': '11:03', 'lm-pod-scanner': '11:03', 'lm-otp': '11:03', 'lm-receiver': '11:04', 'lm-signature': '11:04', 'lm-photo': '11:05', 'lm-delivered': '11:05', 'lm-reattempt': '15:20', 'lm-reattempted': '15:21', 'lm-reattempt-done': '15:24' };
 
 /* ------------------------------------------------------------------ map (inline SVG Istanbul, no tiles) */
 const MAP = (function () {
@@ -711,7 +711,7 @@ function initRoute(key) {
   if (key === 'lm-loadscan') W.lm.sess = W.lm.sess || [];
 }
 function entryToast(key) {
-  const m = { 'pu-arrive': 'Check in done', 'pu-done': H.pickupTask + ' picked up · 2/2 pieces scanned', 'lm-frozen': 'Trip frozen · 8/8 consignments loaded', 'lm-tasks': 'Trip started · customers notified with ETAs', 'lm-fdone': D.failedExample.cn + ' marked Undelivered · parcel stays with you for the branch', 'lm-arrive': 'Check in done · within geofence (8 m)', 'lm-delivered': H.cn + ' delivered · next task unlocked', 'lm-reattempted': D.failedExample.cn + ' moved back to Pending Tasks', 'lm-reattempt-done': D.failedExample.cn + ' delivered · OTP verified' }[key];
+  const m = { 'pu-tasks': 'New pickup added to your trip · ' + H.pickupTask + ' · next stop', 'pu-arrive': 'Check in done', 'pu-done': H.pickupTask + ' picked up · 2/2 pieces scanned', 'lm-frozen': 'Trip frozen · 8/8 consignments loaded', 'lm-tasks': 'Trip started · customers notified with ETAs', 'lm-fdone': D.failedExample.cn + ' marked Undelivered · parcel stays with you for the branch', 'lm-arrive': 'Check in done · within geofence (8 m)', 'lm-delivered': H.cn + ' delivered · next task unlocked', 'lm-reattempted': D.failedExample.cn + ' moved back to Pending Tasks', 'lm-reattempt-done': D.failedExample.cn + ' delivered · OTP verified' }[key];
   if (m) toast(m);
 }
 window.addEventListener('hashchange', () => { if (location.hash === lastHash) return; fromHash(); });
@@ -752,6 +752,7 @@ function card(x, kind, locked, mode) {
   let head = '';
   if (mode === 'failed') head = `<div class="failr">${ic('xC', 18)}Undelivered · ${esc((L.reason[x.n] || 'CUSTOMER NOT AVAILABLE').toLowerCase().replace(/^./, c => c.toUpperCase()))}</div>`;
   else if (mode === 'success') head = `<div class="okr">${ic('checkC', 18)}Delivered${x.hero ? ' · 11:05 AM · OTP verified' : !fm && L.reDone && x.n === 3 ? ' · 03:24 PM · OTP verified · 2nd attempt' : ''}</div>`;
+  else if (fm && x.n === 1 && !W.fm.arrived && !W.fm.done.includes(1)) head = `<div class="lockr" style="background:#E8F0FE;color:#1A4FB8">${ic('info', 17)}New · added by Kadıköy branch at 10:04 · same-day pickup</div>`;
   else if (locked) head = `<div class="lockr">${ic('info', 17)}Task is ineligible to start</div>`;
   const att = !fm && L.reDone && x.n === 3 ? 2 : (re || mode === 'failed') ? 1 : 0;
   const eta = re ? '15:20' : x.eta;
