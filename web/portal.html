@@ -92,6 +92,12 @@ label.f>span em{font-style:normal;color:var(--bad)}
 .in:disabled{background:var(--wash);color:var(--ink-2)}
 .in::placeholder{color:#A3A9BE}
 .hint{font-size:12px;color:var(--mute)}
+.tagchip{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border:1px solid var(--line-2);border-radius:17px;cursor:pointer;width:max-content;font-weight:500}
+.tagchip:has(input:checked){border-color:var(--navy);background:var(--navy-3);color:var(--navy-ink)}
+.tagchip:has(input:focus-visible){outline:2px solid var(--navy);outline-offset:2px}
+.liab{margin-top:14px;border:1px solid var(--line-2);border-left:3px solid var(--navy);border-radius:var(--r);padding:14px 16px;background:var(--wash)}
+.liab b{display:block;margin-bottom:4px}
+.liab p{margin:0 0 10px;color:var(--ink-2);font-size:13px;line-height:1.5}
 .seg{display:inline-flex;border:1px solid var(--line-2);border-radius:var(--r);overflow:hidden;background:#fff}
 .seg button{border:0;background:none;padding:0 16px;height:36px;cursor:pointer;color:var(--ink-2);border-right:1px solid var(--line);white-space:nowrap}
 .seg button:last-child{border-right:0}
@@ -413,12 +419,10 @@ details.more[open] summary{margin-bottom:10px}
             <!-- D12 booking master data: extra shipment fields -->
             <div class="g g3" style="margin-top:16px">
               <label class="f"><span data-t="fCustCode"></span><div class="in ro mono">CUST_MODATEKSTIL</div></label>
-              <label class="f"><span data-t="fPickRef"></span><div class="in ro" data-t="pickRefAuto"></div></label>
               <label class="f"><span data-t="fBagNo"></span><input class="in mono" data-nsx="bagNo" inputmode="numeric" data-tp="phOpt"></label>
             </div>
             <div class="g g3" style="margin-top:16px">
               <label class="f" id="retCodeF" hidden><span><span data-t="fRetCode"></span> <em>*</em></span><input class="in mono" id="nsRetCode" data-nsx="retCode" data-tp="phRetCode"></label>
-              <label class="f"><span data-t="fRetAddr"></span><select class="in" id="nsRetAddr" data-nsx="retAddr"></select></label>
             </div>
             <div id="revNote" style="margin-top:16px" hidden></div>
           </div>
@@ -455,11 +459,14 @@ details.more[open] summary{margin-bottom:10px}
             <div id="dgNote" style="margin-top:12px"></div>
             <div class="g g2" style="margin-top:16px">
               <label class="f"><span data-t="fDelNote"></span><input class="in" data-nsx="delNote" data-tp="phDelNote"></label>
-              <div class="f"><span>&nbsp;</span>
-                <label class="row" style="gap:8px"><input type="checkbox" data-nsx="nonStd"><span data-t="fNonStd"></span></label>
-                <label class="row" style="gap:8px"><input type="checkbox" data-nsx="fragile"><span data-t="fFragile"></span></label>
-                <label class="row" style="gap:8px" id="liabF" hidden><input type="checkbox" id="nsLiab" data-nsx="liab"><span><span data-t="fLiab"></span> <em>*</em></span></label>
+              <div class="f" style="display:flex;flex-direction:column;gap:6px"><span data-t="fTags"></span>
+                <label class="tagchip"><input type="checkbox" data-nsx="fragile"><span data-t="fFragile"></span></label>
               </div>
+            </div>
+            <div class="liab" id="liabF" hidden>
+              <b data-t="liabT"></b>
+              <p data-t="liabBody"></p>
+              <label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" id="nsLiab" data-nsx="liab" style="margin-top:3px"><span><span data-t="fLiab"></span> <em>*</em></span></label>
             </div>
           </div>
 
@@ -468,14 +475,6 @@ details.more[open] summary{margin-bottom:10px}
             <div id="pickBox"></div>
           </div>
 
-          <div class="sec">
-            <h3><span class="n">5</span><span data-t="s5Del"></span></h3>
-            <div class="row" style="gap:24px">
-              <label class="row" style="gap:8px"><input type="checkbox" data-nsx="smsS" checked><span data-t="fSmsS"></span></label>
-              <label class="row" style="gap:8px"><input type="checkbox" data-nsx="smsR" checked><span data-t="fSmsR"></span></label>
-              <span class="hint" data-t="etaAutoHint"></span>
-            </div>
-          </div>
         </div>
 
         <aside class="sticky">
@@ -660,8 +659,8 @@ fCustCode:["Customer code","Müşteri kodu"],fPickRef:["Pickup request reference
 fBagNo:["Parcel bag no. (security)","Torba güvenlik no."],fRetCode:["Return code","İade kodu"],phRetCode:["Marketplace return code","Pazaryeri iade kodu"],
 fRetAddr:["Return address","İade adresi"],retAddrDef:["Sender address in the contract","Sözleşmedeki gönderici adresi"],mRetCode:["Enter the marketplace return code.","Pazaryeri iade kodunu girin."],ckRetCode:["Return code","İade kodu"],
 fDelNote:["Delivery note for the courier","Kurye için teslimat notu"],phDelNote:["Optional · courier sees it, can't edit","İsteğe bağlı · kurye görür, değiştiremez"],
-fNonStd:["Non-standard parcel","Standart dışı koli"],fFragile:["Fragile (glass, porcelain, ceramics)","Kırılabilir (cam, porselen, seramik)"],
-fLiab:["Customer accepts liability for damage","Müşteri hasar sorumluluğunu kabul eder"],mLiab:["Fragile goods need the liability declaration.","Kırılabilir ürün için sorumluluk beyanı gerekir."],ckLiab:["Liability declaration","Sorumluluk beyanı"],
+fTags:["Tags","Etiketler"],fFragile:["Fragile","Kırılabilir"],liabT:["Liability declaration for fragile goods","Kırılabilir ürün sorumluluk beyanı"],liabBody:["Fragile goods (glass, porcelain, ceramics) travel at the sender's risk. GLS is not liable for breakage. The sender packs each piece to survive normal handling.","Kırılabilir ürünler (cam, porselen, seramik) göndericinin sorumluluğunda taşınır. GLS kırılmalardan sorumlu değildir. Gönderici her parçayı normal taşımaya dayanacak şekilde paketler."],
+fLiab:["I accept the liability declaration","Sorumluluk beyanını kabul ediyorum"],mLiab:["Accept the liability declaration to book a fragile parcel.","Kırılabilir gönderi için sorumluluk beyanını kabul edin."],ckLiab:["Liability declaration","Sorumluluk beyanı"],
 mDesc:["Describe the contents.","İçeriği yazın."],ckDesc:["Contents","İçerik"],
 s5Del:["Delivery","Teslimat"],fSmsS:["Delivery SMS to sender","Göndericiye teslimat SMS'i"],fSmsR:["Delivery SMS to receiver","Alıcıya teslimat SMS'i"],etaAutoHint:["Expected delivery date is calculated: Get delivery date.","Tahmini teslim tarihi hesaplanır: Teslim tarihini al."],
 fContact:["Contact person","Yetkili kişi"],fFirst:["First name","Ad"],fLast:["Last name","Soyad"],fPass:["Passport / foreign ID no.","Pasaport / yabancı kimlik no."],
@@ -829,7 +828,7 @@ function renderOverview(){
 /* ============================== BUSINESS: NEW SHIPMENT ============================== */
 const blankPiece=()=>({l:"",w:"",h:"",kg:""});
 const NS0=()=>({type:"fwd",svc:"std",sSel:null,sNew:null,sq:"",rSel:null,rNew:null,rq:"",item:"nondoc",sub:"box",pieces:[blankPiece()],dg:"no",slot:null,etaSig:null,
-  /* D12 fields */ bagNo:"",retCode:"",retAddr:"",delNote:"",nonStd:false,fragile:false,liab:false,smsS:true,smsR:true});
+  /* D12 fields */ bagNo:"",retCode:"",delNote:"",fragile:false,liab:false,smsS:true,smsR:true});
 let NS=NS0();
 function resetNS(){NS=NS0();["#nsRef","#nsDesc"].forEach(s=>{$(s).value="";$(s).classList.remove("err");});$("#nsDg").value="no";syncNsx();renderNew();}
 /* D12 fields: plain inputs bound to NS[data-nsx] */
@@ -837,7 +836,7 @@ function syncNsx(){$$("[data-nsx]").forEach(i=>{const k=i.dataset.nsx;if(i.type=
 function nsxSet(e){const i=e.target;if(!i.dataset||i.dataset.nsx==null)return;NS[i.dataset.nsx]=i.type==="checkbox"?i.checked:i.value;if(i.dataset.nsx==="fragile"&&!i.checked)NS.liab=false;renderD12();renderSide();}
 document.addEventListener("input",nsxSet);document.addEventListener("change",nsxSet);
 function renderD12(){$("#retCodeF").hidden=NS.type!=="rev";$("#liabF").hidden=!NS.fragile;$("#nsLiab").checked=!!NS.liab;
-  $("#nsRetAddr").innerHTML=`<option value="">${t("retAddrDef")}</option>`+SADDR.filter(a=>a.kind==="biz").map(a=>`<option value="${a.id}" ${NS.retAddr===a.id?"selected":""}>${esc(a.lbl||a.n)} · ${esc(a.d)}</option>`).join("");}
+  }
 $("#btnReset").onclick=()=>openModal(t("btnReset"),`<p style="margin:0">${t("resetQ")}</p>`,[[t("noKeep"),closeLayer],[t("btnReset"),()=>{closeLayer();resetNS();},true]],null,true);
 function segBind(id,key,after){$$(id+" button").forEach(b=>b.onclick=()=>{NS[key]=b.dataset.val;after&&after();renderNew();});}
 segBind("#nsType","type");segBind("#itemType","item");
