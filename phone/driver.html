@@ -754,7 +754,7 @@ function card(x, kind, locked, mode) {
   let head = '';
   if (mode === 'failed') head = `<div class="failr">${ic('xC', 18)}Undelivered · ${esc((L.reason[x.n] || 'CUSTOMER NOT AVAILABLE').toLowerCase().replace(/^./, c => c.toUpperCase()))}</div>`;
   else if (mode === 'success') head = `<div class="okr">${ic('checkC', 18)}Delivered${x.hero ? ' · 11:05 AM · OTP verified' : !fm && L.reDone && x.n === 3 ? ' · 03:24 PM · OTP verified · 2nd attempt' : ''}</div>`;
-  else if (fm && x.n === 1 && !W.fm.arrived && !W.fm.done.includes(1)) head = `<div class="lockr" style="background:#E8F0FE;color:#1A4FB8">${ic('info', 17)}New · added by Kadıköy branch at 10:04 · same-day pickup</div>`;
+  else if (fm && x.n === 1 && !W.fm.arrived && !W.fm.done.includes(1)) head = `<div class="lockr" style="background:#E8F0FE;color:#1A4FB8">${ic('info', 17)}${/[#&]sage=1/.test(location.hash)?'New · added by Sage at 10:02 · same-day pickup':'New · added by Kadıköy branch at 10:04 · same-day pickup'}</div>`;
   else if (locked) head = `<div class="lockr">${ic('info', 17)}Task is ineligible to start</div>`;
   const att = !fm && L.reDone && x.n === 3 ? 2 : (re || mode === 'failed') ? 1 : 0;
   const eta = re ? '15:20' : x.eta;

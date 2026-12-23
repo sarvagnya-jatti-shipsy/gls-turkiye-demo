@@ -149,6 +149,17 @@
     .ch-h { font-size: 13px; }
     .strip { height: 70px; } .crumbs { font-size: 14px; } .say { font-size: 14px; }
   }
+.ck{position:fixed;inset:0;z-index:999;background:rgba(10,14,22,.55);display:none;align-items:flex-start;justify-content:center;padding-top:11vh}
+.ck.on{display:flex}.ck-b{width:min(680px,92vw);background:#16181d;border:1px solid #2c3039;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.5);overflow:hidden;font-family:var(--font, system-ui)}
+.ck-i{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #2c3039;color:#8b93a1}.ck-i input{flex:1;background:none;border:0;outline:0;color:#f2f3f5;font-size:16px}
+.ck-i kbd,.ck-f kbd{font:11px var(--font-mono, monospace);color:#aab1bd;border:1px solid #3a3f49;border-radius:5px;padding:1px 6px}
+.ck-l{max-height:56vh;overflow:auto;padding:6px}.ck-g{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#6d7480;padding:10px 10px 4px}
+.ck-r{display:grid;grid-template-columns:42px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;cursor:pointer;color:#d9dce1}
+.ck-r .n{font:12px var(--font-mono, monospace);color:#8b93a1;text-align:right}.ck-r .t{font-size:13.5px}.ck-r .t small{display:block;color:#8b93a1;font-size:11.5px;margin-top:1px}
+.ck-r .m{font-size:11.5px;color:#8b93a1;white-space:nowrap}.ck-r.on{background:#262a33;color:#fff}.ck-r.on .n{color:var(--gls-yellow,#ffd100)}
+.ck-f{display:flex;gap:14px;padding:9px 14px;border-top:1px solid #2c3039;color:#6d7480;font-size:11.5px}.ck-e{padding:22px;text-align:center;color:#8b93a1}
+.ckbtn{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:#aab1bd;font-size:12px;cursor:pointer}
+.ckbtn kbd{font:11px var(--font-mono, monospace);color:#cfd3da}
 </style>
 </head>
 <body>
@@ -173,6 +184,7 @@
 
   <main class="main">
     <header class="strip">
+      <button class="ckbtn" id="ckBtn" title="Search the demo (⌘K)"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3.5 3.5"/></svg>Search <kbd>⌘K</kbd></button>
       <button class="icon-btn" id="railBtn" title="Toggle rail (F)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><path d="M6 3v10"/></svg></button>
       <div class="strip-main">
       <div class="crumbs">
@@ -216,6 +228,7 @@
 <script src="shared/data.js"></script>
 <script src="story/story.js"></script>
 <script src="story/people-org.js"></script>
+<script src="story/fleet-story.js"></script>
 <script>
 (function () {
 'use strict';
@@ -229,9 +242,10 @@ var STUBS = new URLSearchParams(location.search).get('stubs'); // '1' = all file
 
 /* ===================== CHAPTERS + STEPS (the whole journey, one array) ===================== */
 var CHAPTERS = {
-  0: 'The story', 1: 'Booking', 2: 'Branch sees the order', 3: 'First-mile planning', 4: 'Courier pickup',
+  0: 'The story', 1: 'Booking', 2: 'Branch sees the order', 3: 'First-mile: Sage plans the pickup', 4: 'Courier pickup',
   5: 'Kadıköy branch: inscan, bag, load', 6: 'Asia hub: inscan & line-haul', 7: 'Europe hub: receive, sort, send',
-  8: "Hub manager's view", 9: 'Beşiktaş: receive & plan', 10: 'Last-mile delivery', 11: 'Returns: recon & RTO', 12: 'Tracking history',
+  8: "Hub manager's view", 9: 'Beşiktaş: receive, Sage plans, Forge dispatches', 10: 'Last-mile delivery: control tower', 11: 'Returns: recon & RTO', 12: 'Tracking history',
+  A: 'Agents at work: every scenario', R: 'Regional manager view', B: 'Branch manager view',
   S: 'Setup'
 };
 
@@ -244,6 +258,8 @@ var STORY = [
     say: 'One parcel, 12 chapters: who is on screen, which app, and what is custom for GLS' },
   { chapter: 0, story: 'people', label: 'Who does what', persona: 'story', where: 'Roles from the FSD (§4.3, §4.4)', time: '',
     say: '13 GLS roles and their apps: the Hub Supervisor runs the hub day to day, the Hub Manager plans and monitors, branch managers plan and dispatch' },
+  { chapter: 0, story: 'fleet', label: 'Agent Fleet', persona: 'story', where: 'Sage · Forge · Vigil · Clara', time: '',
+    say: 'Four agents under one fleet: what each one does, and where to see it in the demo' },
   { chapter: 0, story: 'words', label: 'Words we use', persona: 'story', where: 'Glossary in GLS terms', time: '',
     say: 'The terms you will hear in the demo, each with the value shown on screen' },
   { chapter: 0, story: 'clock', label: '24 hours of GLSTR10421', persona: 'story', where: 'Kadıköy → Sancaktepe → İkitelli → Beşiktaş', time: 'Tue 10:00 → Wed 11:05',
@@ -270,20 +286,20 @@ var STEPS = STORY.concat([
   { chapter: 2, label: 'New order at branch',     persona: 'plannerKDK', where: KDK, time: TUE + '10:01', web: 'web/consignments.html#s=list-kdk', upto: 1,
     say: 'A minute after booking, Burak Demir sees GLSTR10421 in Kadıköy’s consignments as Pickup Awaited; one click opens its 2 pieces and the Beşiktaş consignee' },
   // 3 · First-mile planning (custom planner)
-  { chapter: 3, label: 'Same-day pickup in Unplanned', persona: 'plannerKDK', where: KDK, time: TUE + '10:02', web: 'web/planner.html#s=fm-unplanned', upto: 1,
-    say: 'Couriers left at 09:30, so the 10:00 Moda Tekstil pickup lands in Unplanned. Burak ticks PU-KDK-000318: the planner suggests Emre Şahin’s running pickup trip, which has room and covers Caferağa' },
-  { chapter: 3, label: 'Add to the running trip',  persona: 'plannerKDK', where: KDK, time: TUE + '10:04', web: 'web/planner.html#s=fm-planned', upto: 2,
-    say: 'Burak adds it to KADIKOY000041 as Emre’s next stop and applies: started trips take new pickups, so no new trip and no second dispatch. Emre’s app updates at once (the planning agent would pick the same trip)' },
+  { chapter: 3, label: 'New pickup: Sage plans it in', persona: 'plannerKDK', where: KDK, time: TUE + '10:02', web: 'web/operations-kdk.html#embed=1&app=planning&at=1005&sec=runs', upto: 2,
+    say: 'Moda Tekstil booked at 10:00, after the couriers left at 09:30. Sage re-plans by itself on every new pickup: at 10:02 PU-KDK-000318 is on Emre Şahin’s running trip T011, no button pressed. Its Runs list shows every run today: the 07:30 plan, the hub truck and each ad-hoc pickup' },
+  { chapter: 3, label: 'Emre’s trip: Moda Tekstil is next', optional: true, persona: 'plannerKDK', where: KDK, time: TUE + '10:04', web: 'web/operations-kdk.html#embed=1&app=planning&tab=edit&at=1005&trip=T011', upto: 2,
+    say: 'Burak opens Emre’s trip KADIKOY000041: Moda Tekstil is his next pickup. He can still move or remove anything, but there is nothing to do' },
   // 4 · Courier pickup
-  { chapter: 4, label: 'New pickup in the courier app', persona: 'courierFM', where: 'Kadıköy', time: TUE + '10:05', phone: 'phone/driver.html#s=pu-tasks', web: 'web/planner.html#s=fm-live&upto=3', upto: 3,
-    say: 'Emre has been out since 09:41. Moda Tekstil appears at the top of his Pending Tasks, marked New, with ETA 11:10; the planner’s live map follows his van' },
-  { chapter: 4, label: 'Arrived too early: geofence warning', persona: 'courierFM', where: 'Moda Cad. · Kadıköy', time: TUE + '11:10', phone: 'phone/driver.html#s=pu-geofence', web: 'web/planner.html#s=fm-live&upto=3&at=1112', upto: 3,
+  { chapter: 4, label: 'New pickup in the courier app', persona: 'courierFM', where: 'Kadıköy', time: TUE + '10:05', phone: 'phone/driver.html#s=pu-tasks&sage=1', web: 'web/operations-kdk.html#embed=1&app=tower&at=1005&trip=T011', upto: 3,
+    say: 'Emre sees Moda Tekstil at the top of his Pending Tasks, marked New, with ETA 11:10; on the Control tower Vigil follows his van' },
+  { chapter: 4, label: 'Arrived too early: geofence warning', persona: 'courierFM', where: 'Moda Cad. · Kadıköy', time: TUE + '11:10', phone: 'phone/driver.html#s=pu-geofence&sage=1', web: 'web/operations-kdk.html#embed=1&app=tower&at=1105&trip=T011', upto: 3,
     say: 'Emre taps Arrived at Moda Tekstil while still 380 m away, looking for parking. The geofence warns him; YES would flag the arrival as suspicious for Burak, so he taps CANCEL and drives to the door' },
-  { chapter: 4, label: 'Arrive at shipper',       persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:12', phone: 'phone/driver.html#s=pu-arrive', web: 'web/planner.html#s=fm-live&upto=3&at=1112', upto: 3,
+  { chapter: 4, label: 'Arrive at shipper',       persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:12', phone: 'phone/driver.html#s=pu-arrive&sage=1', web: 'web/operations-kdk.html#embed=1&app=tower&at=1105&trip=T011', upto: 3,
     say: 'At the door Emre taps Arrived again: now 6 m from the pickup address, inside the geofence, so the app checks him in' },
-  { chapter: 4, label: 'Scan both pieces',        persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:16', phone: 'phone/driver.html#s=pu-scan', web: 'web/planner.html#s=fm-live&upto=3&at=1116', upto: 3,
+  { chapter: 4, label: 'Scan both pieces',        persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:16', phone: 'phone/driver.html#s=pu-scan&sage=1', web: 'web/operations-kdk.html#embed=1&app=tower&at=1105&trip=T011', upto: 3,
     say: 'Emre scans each piece: -001 and -002, 2 / 2' },
-  { chapter: 4, label: 'Pickup completed',        persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:18', phone: 'phone/driver.html#s=pu-done', web: 'web/planner.html#s=fm-live&upto=4', upto: 4,
+  { chapter: 4, label: 'Pickup completed',        persona: 'courierFM', where: 'Moda Cad. 112 · Kadıköy', time: TUE + '11:18', phone: 'phone/driver.html#s=pu-done&sage=1', web: 'web/operations-kdk.html#embed=1&app=tower&at=1120&trip=T011', upto: 4,
     say: 'Pickup Completed; the live map ticks the stop and Emre moves to the next task' },
   { chapter: 4, label: 'Moda Tekstil sees: picked up', optional: true, persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: TUE + '11:20', web: 'web/customerportal.html#s=detail&upto=4', upto: 4, winTitle: 'GLS · Customer Portal',
     say: 'Elif opens GLSTR10421 under Consignments in the GLS customer portal: Pickup Completed at 11:18, 2 of 2 pieces scanned, on FM trip KADIKOY000041' },
@@ -364,14 +380,16 @@ var STEPS = STORY.concat([
     say: 'Selin Kaya scans the vehicle seal: it must be 3308214, the seal entered at the Europe hub, before she can receive IST_EU_HUB000327; her list shows its parcels In Transit' },
   { chapter: 9, label: 'Unloaded: Reached at Hub', persona: 'plannerBSK', where: BSK + ' · yard', time: WED + '08:30', phone: 'phone/hubops.html#s=bsk-unloaded', web: 'web/consignments.html#s=list-bsk&upto=14', upto: 14,
     say: 'Selin unloads the truck at 08:30: GLSTR10421 is Reached at Hub at Beşiktaş, its destination branch' },
-  { chapter: 9, label: 'Unplanned deliveries',    persona: 'plannerBSK', where: BSK, time: WED + '08:40', web: 'web/planner.html#s=lm-unplanned', upto: 14,
-    say: 'Selin, as planner, finds Can Yılmaz’s parcel unplanned: click “Run planning agent for unassigned orders” and the agent plans it in a few seconds (watch the bell), or add it to a trip by hand' },
-  { chapter: 9, label: 'Or: the planning agent plans all 30', optional: true, persona: 'plannerBSK', where: BSK, time: WED + '08:46', web: 'web/planner.html#s=lm-unplanned&plan=agent', upto: 14,
-    say: 'The planning agent planned 21 of the 30 unplanned orders. The other 9 stay in Unplanned with the reason: 7 need an address fix (Clara can ask the consignees on WhatsApp), 2 are outside the zone' },
-  { chapter: 9, label: 'Create delivery route',   persona: 'plannerBSK', where: BSK, time: WED + '08:52', web: 'web/planner.html#s=lm-planned', upto: 15,
-    say: 'Selin’s plan is applied: GLSTR10421 is stop 4 of 8 on Ozan Çelik’s trip BESIKTAS000087, and Ozan’s app updates' },
-  { chapter: 9, label: 'Dispatch to courier',     persona: 'plannerBSK', where: BSK, time: WED + '08:55', web: 'web/planner.html#s=lm-dispatch', upto: 15,
-    say: 'Selin, as dispatcher, releases BESIKTAS000087 to Ozan in Dispatch before the 09:30 start' },
+  { chapter: 9, label: 'Sage’s plan is ready',    persona: 'plannerBSK', where: BSK, time: WED + '08:40', web: 'web/operations.html#embed=1&app=planning&at=0840', upto: 14,
+    say: 'Sage’s scheduled 07:30 run planned Beşiktaş, and it re-ran by itself when the 08:30 truck arrived: 431 of 440 CNs are on a trip. The 9 left each have a reason, and only those decisions come to Selin under Human review' },
+  { chapter: 9, label: 'Edit plan: Sage’s trips', optional: true, persona: 'plannerBSK', where: BSK, time: WED + '08:46', web: 'web/operations.html#embed=1&app=planning&tab=edit&at=0840', upto: 14,
+    say: 'Selin can still change anything: tick CNs to add, remove or move them between trips. Sage’s plan is the starting point, not the final word' },
+  { chapter: 9, label: 'Truck CNs re-planned by Sage',   persona: 'plannerBSK', where: BSK, time: WED + '08:52', web: 'web/operations.html#embed=1&app=planning&tab=edit&at=0910&trip=EXP', upto: 15,
+    say: 'The 08:30 truck brought 10 new CNs. At 08:33 Sage put them on trips by itself, no button to press: GLSTR10421 is stop 4 on Ozan Çelik’s BESIKTAS000087' },
+  { chapter: 9, label: 'Forge checks the roster',     persona: 'plannerBSK', where: BSK, time: WED + '08:55', web: 'web/operations.html#embed=1&app=dispatch&at=0840', upto: 15,
+    say: 'Before the 09:30 start, Forge checks every courier against the roster. Taner Akın has not come in for T062, so Forge sends him a WhatsApp at 08:00 and again at 08:10' },
+  { chapter: 9, label: 'No-show: Selin assigns a courier', optional: true, persona: 'plannerBSK', where: BSK, time: WED + '09:12', web: 'web/operations.html#embed=1&app=dispatch&at=0910&tk=taner', upto: 15,
+    say: 'Taner never replied, so Forge brings it to Selin with a suggestion: 2 couriers are free at the branch. One click on Assign a courier and T062 leaves on time' },
   // 10 · Last-mile delivery: stop order → guided loading → freeze → start; OTP + POD; failed attempt and same-day reattempt
   { chapter: 10, label: "Courier's day starts",   persona: 'courierLM', where: BSK, time: WED + '09:05', phone: 'phone/driver.html#s=lm-home', upto: 15,
     say: 'Ozan Çelik is on duty with 8 deliveries on BESIKTAS000087' },
@@ -387,57 +405,59 @@ var STEPS = STORY.concat([
     say: 'Each scan tells Ozan where the parcel goes: GLSTR10421 is stop 4 of 8, so it goes in section C, with the last stops deepest and the first by the door' },
   { chapter: 10, label: 'Load frozen, start trip', persona: 'courierLM', where: BSK, time: WED + '09:25', phone: 'phone/driver.html#s=lm-frozen', upto: 15,
     say: 'Ozan freezes the load (a scan-count gap would warn, not block) and swipes START TRIP' },
-  { chapter: 10, label: 'Out for delivery',       persona: 'courierLM', where: 'Beşiktaş', time: WED + '09:34', phone: 'phone/driver.html#s=lm-tasks', web: 'web/planner.html#s=lm-live&upto=16', upto: 16,
+  { chapter: 10, label: 'Out for delivery',       persona: 'courierLM', where: 'Beşiktaş', time: WED + '09:34', phone: 'phone/driver.html#s=lm-tasks', web: 'web/operations.html#embed=1&app=tower&at=0940', upto: 16,
     say: 'Out For Delivery at 09:34; Selin follows Ozan on the live map' },
-  { chapter: 10, label: 'Dispatch: what Vigil can do', persona: 'plannerBSK', where: BSK, time: WED + '09:40', web: 'web/planner.html#s=lm-live&upto=16&v=dispatch&atab=agents&agent=vigil', upto: 16,
-    say: 'Vigil watches every van. For example, if a van is still loading at 09:30 it recalculates the ETAs; if a courier drifts off sequence it re-sequences the stops. Selin reviews what Vigil flags' },
-  { chapter: 10, label: 'Customer gets the SMS: tracking link + OTP', persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '09:34', phone: 'phone/consignee.html#s=sms-ofd', web: 'web/planner.html#s=lm-live&upto=16', upto: 16,
+  { chapter: 10, label: 'Control tower: Vigil watches every van', persona: 'plannerBSK', where: BSK, time: WED + '09:40', web: 'web/operations.html#embed=1&app=tower&at=0940', upto: 16,
+    say: 'Every van out, with deliveries, pickups and the expected back time per trip. Vigil and Clara work the exceptions; only the ones they can’t close come to Selin' },
+  { chapter: 10, label: 'Customer gets the SMS: tracking link + OTP', persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '09:34', phone: 'phone/consignee.html#s=sms-ofd', web: 'web/operations.html#embed=1&app=tower&at=0940', upto: 16,
     say: 'Can Yılmaz gets the GLS SMS: delivery today 10:45–11:45, live tracking link and delivery code 4821' },
-  { chapter: 10, label: 'Can opens the link: live courier on the map', persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '09:35', phone: 'phone/consignee.html#s=track', web: 'web/planner.html#s=lm-live&upto=16', upto: 16,
+  { chapter: 10, label: 'Can opens the link: live courier on the map', persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '09:35', phone: 'phone/consignee.html#s=track', web: 'web/operations.html#embed=1&app=tower&at=0940', upto: 16,
     say: 'Can taps the link: the GLS tracking page shows Ozan’s van live on a Beşiktaş map, the delivery window and the parcel’s progress' },
-  { chapter: 10, label: 'Geofence alert: arrived 412 m away', optional: true, persona: 'courierLM', where: 'Akmerkez Sok. 135 · Etiler', time: WED + '09:51', phone: 'phone/driver.html#s=lm-geofence', web: 'web/planner.html#s=lm-live&upto=16', upto: 16,
+  { chapter: 10, label: 'Geofence alert: arrived 412 m away', optional: true, persona: 'courierLM', where: 'Akmerkez Sok. 135 · Etiler', time: WED + '09:51', phone: 'phone/driver.html#s=lm-geofence', web: 'web/operations.html#embed=1&app=tower&at=1005', upto: 16,
     say: 'Ozan taps Arrived 412 m from stop 1: the app warns with a map; if he continues, the check-in is flagged as suspicious' },
-  { chapter: 10, label: 'Stop 3: not at home, pick a reason', persona: 'courierLM', where: 'Nispetiye Cad. 57 · Etiler', time: WED + '10:38', phone: 'phone/driver.html#s=lm-reason', web: 'web/planner.html#s=lm-live&upto=16', upto: 16,
+  { chapter: 10, label: 'Ad-hoc pickups: Sage plans them in', persona: 'plannerBSK', where: BSK, time: WED + '10:05', web: 'web/operations.html#embed=1&app=planning&at=1005&sec=runs', upto: 16,
+    say: 'Sage runs on a schedule (07:30 today’s plan, 18:30 tomorrow’s) and again whenever something new comes in: the 08:30 truck’s CNs, and ad-hoc pickups at 09:14 and 10:02 went onto running trips with nobody pressing a button' },
+  { chapter: 10, label: 'Stop 3: not at home, pick a reason', persona: 'courierLM', where: 'Nispetiye Cad. 57 · Etiler', time: WED + '10:38', phone: 'phone/driver.html#s=lm-reason', web: 'web/operations.html#embed=1&app=tower&at=1005', upto: 16,
     say: 'Deniz Aksoy does not answer the door or the phone, so Ozan taps UNDELIVERED on GLSTR10433 and picks CUSTOMER NOT AVAILABLE' },
-  { chapter: 10, label: 'Proof + comment: submitted', persona: 'courierLM', where: 'Nispetiye Cad. 57 · Etiler', time: WED + '10:41', phone: 'phone/driver.html#s=lm-comment', web: 'web/planner.html#s=lm-live&upto=16&failed=1', upto: 16,
+  { chapter: 10, label: 'Proof + comment: submitted', persona: 'courierLM', where: 'Nispetiye Cad. 57 · Etiler', time: WED + '10:41', phone: 'phone/driver.html#s=lm-comment', web: 'web/operations.html#embed=1&app=tower&at=1105&trip=EXP', upto: 16,
     say: 'With the door photo and piece proof taken, Ozan adds a comment and submits: GLSTR10433 turns red on Selin’s live map and stays for the branch' },
-  { chapter: 10, label: 'Clara: what she can do', persona: 'plannerBSK', where: BSK, time: WED + '10:42', web: 'web/planner.html#s=lm-live&upto=16&failed=1&v=dispatch&atab=agents&agent=clara', upto: 16,
-    say: 'Clara handles consignees on WhatsApp. For example, after a failed delivery she offers Deniz Aksoy a same-day slot, and her reply puts the parcel back on a trip' },
-  { chapter: 10, label: 'Stop 4: arrive, geofence', persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:02', phone: 'phone/driver.html#s=lm-arrive', web: 'web/planner.html#s=lm-live&upto=17&failed=1', upto: 17,
+  { chapter: 10, label: 'Clara follows up the failed delivery', persona: 'plannerBSK', where: BSK, time: WED + '10:42', web: 'web/operations.html#embed=1&app=tower&at=1105&tk=failO', upto: 16,
+    say: 'Clara writes to Deniz Aksoy on WhatsApp after the failed delivery. Deniz picks a retry today, and the parcel goes back on Ozan’s trip for 15:20 without Selin doing anything' },
+  { chapter: 10, label: 'Stop 4: arrive, geofence', persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:02', phone: 'phone/driver.html#s=lm-arrive', web: 'web/operations.html#embed=1&app=tower&at=1105&trip=EXP', upto: 17,
     say: 'Ozan arrives at Can Yılmaz’s door, 8 m inside the geofence' },
-  { chapter: 10, label: 'Scan both pieces',       persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:03', phone: 'phone/driver.html#s=lm-pod-scan', web: 'web/planner.html#s=lm-live&upto=17&failed=1', upto: 17,
+  { chapter: 10, label: 'Scan both pieces',       persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:03', phone: 'phone/driver.html#s=lm-pod-scan', web: 'web/operations.html#embed=1&app=tower&at=1105&trip=EXP', upto: 17,
     say: 'Ozan scans both pieces at the door: 2 / 2' },
-  { chapter: 10, label: 'Customer OTP',           persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:03', phone: 'phone/driver.html#s=lm-otp', web: 'web/planner.html#s=lm-live&upto=17&failed=1', upto: 17,
+  { chapter: 10, label: 'Customer OTP',           persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:03', phone: 'phone/driver.html#s=lm-otp', web: 'web/operations.html#embed=1&app=tower&at=1105&trip=EXP', upto: 17,
     say: 'Can reads out OTP 4821 from his SMS; Ozan enters it' },
-  { chapter: 10, label: 'Customer signature',     persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:04', phone: 'phone/driver.html#s=lm-signature', web: 'web/planner.html#s=lm-live&upto=17&failed=1', upto: 17,
+  { chapter: 10, label: 'Customer signature',     persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:04', phone: 'phone/driver.html#s=lm-signature', web: 'web/operations.html#embed=1&app=tower&at=1105&trip=EXP', upto: 17,
     say: 'Can signs on Ozan’s handheld' },
-  { chapter: 10, label: 'POD photo',              persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:05', phone: 'phone/driver.html#s=lm-photo', web: 'web/planner.html#s=lm-live&upto=17&failed=1', upto: 17,
+  { chapter: 10, label: 'POD photo',              persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:05', phone: 'phone/driver.html#s=lm-photo', web: 'web/operations.html#embed=1&app=tower&at=1105&trip=EXP', upto: 17,
     say: 'Ozan takes the proof-of-delivery photo and submits' },
-  { chapter: 10, label: 'Delivered',              persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:05', phone: 'phone/driver.html#s=lm-delivered', web: 'web/planner.html#s=lm-live&upto=18&failed=1', upto: 18,
+  { chapter: 10, label: 'Delivered',              persona: 'courierLM', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:05', phone: 'phone/driver.html#s=lm-delivered', web: 'web/operations.html#embed=1&app=tower&at=1105&trip=EXP', upto: 18,
     say: 'Delivered at 11:05, next day as promised; stop 5 unlocks' },
-  { chapter: 10, label: 'Delivered: SMS with feedback link', persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:06', phone: 'phone/consignee.html#s=sms-delivered', web: 'web/planner.html#s=lm-live&upto=18&failed=1', upto: 18,
+  { chapter: 10, label: 'Delivered: SMS with feedback link', persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:06', phone: 'phone/consignee.html#s=sms-delivered', web: 'web/operations.html#embed=1&app=tower&at=1105&trip=EXP', upto: 18,
     say: 'Can gets the delivered SMS with a link to rate the delivery' },
-  { chapter: 10, label: 'Dispatch: agents handling alerts', persona: 'plannerBSK', where: BSK, time: WED + '11:06', web: 'web/planner.html#s=lm-live&upto=18&failed=1&v=dispatch&atab=agents', upto: 18,
-    say: 'Agents handling shows the alerts Vigil, Clara and the voice agent are working on. Click an agent to see what it can do; Selin can take over any alert' },
+  { chapter: 10, label: 'Control tower: exceptions at 11:05', persona: 'plannerBSK', where: BSK, time: WED + '11:06', web: 'web/operations.html#embed=1&app=tower&at=1105', upto: 18,
+    say: 'At 11:05 the agents are handling most exceptions themselves. Needs you shows only the 2 Selin has to decide, each with the agent’s recommendation' },
   { chapter: 10, label: 'Moda Tekstil sees: delivered', optional: true, persona: 'shipper', where: 'Moda Tekstil · Kadıköy', time: WED + '11:06', web: 'web/customerportal.html#s=detail&upto=18', upto: 18, winTitle: 'GLS · Customer Portal',
     say: 'Elif sees Delivered 11:05 with the proof of delivery: photo, signature, OTP verified. One delivery attempt' },
-  { chapter: 10, label: 'Can rates the delivery',  persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:07', phone: 'phone/consignee.html#s=feedback', web: 'web/planner.html#s=lm-live&upto=18&failed=1', upto: 18,
+  { chapter: 10, label: 'Can rates the delivery',  persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:07', phone: 'phone/consignee.html#s=feedback', web: 'web/operations.html#embed=1&app=tower&at=1105&trip=EXP', upto: 18,
     say: 'Can opens the link and rates the delivery: 1–5 stars, quick tags and an optional comment' },
-  { chapter: 10, label: 'Rating sent', optional: true, persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:08', phone: 'phone/consignee.html#s=feedback-done', web: 'web/planner.html#s=lm-live&upto=18&failed=1', upto: 18,
+  { chapter: 10, label: 'Rating sent', optional: true, persona: 'consignee', where: 'Ihlamurdere Cad. 38 · Beşiktaş', time: WED + '11:08', phone: 'phone/consignee.html#s=feedback-done', web: 'web/operations.html#embed=1&app=tower&at=1105&trip=EXP', upto: 18,
     say: 'Can submits and sees the thank-you page' },
-  { chapter: 10, label: 'Deniz replied to Clara: Failed Tasks', persona: 'courierLM', where: 'Beşiktaş', time: WED + '15:20', phone: 'phone/driver.html#s=lm-reattempt', web: 'web/planner.html#s=lm-live&upto=18&failed=1&reattempt=1&agent=clara', upto: 18,
+  { chapter: 10, label: 'Deniz replied to Clara: Failed Tasks', persona: 'courierLM', where: 'Beşiktaş', time: WED + '15:20', phone: 'phone/driver.html#s=lm-reattempt', web: 'web/operations.html#embed=1&app=tower&at=1430&tk=failO', upto: 18,
     say: 'Deniz answered Clara at 14:56: home after 15:00. Clara put the parcel back on Ozan’s trip, and he taps REATTEMPT on GLSTR10433' },
-  { chapter: 10, label: 'Back in Pending Tasks',  persona: 'courierLM', where: 'Beşiktaş', time: WED + '15:21', phone: 'phone/driver.html#s=lm-reattempted', web: 'web/planner.html#s=lm-live&upto=18&failed=1&reattempt=1', upto: 18,
+  { chapter: 10, label: 'Back in Pending Tasks',  persona: 'courierLM', where: 'Beşiktaş', time: WED + '15:21', phone: 'phone/driver.html#s=lm-reattempted', web: 'web/operations.html#embed=1&app=tower&at=1430&trip=EXP', upto: 18,
     say: 'GLSTR10433 is back in his Pending Tasks for the same trip; he delivers it like any other stop' },
   { chapter: 10, label: 'Evening: undelivered stay at Beşiktaş', persona: 'plannerBSK', where: BSK + ' · yard', time: WED + '17:34', phone: 'phone/hubops.html#s=flm-lm-unloaded', web: 'web/consignments.html#s=list-bsk&upto=18&eve=1&tab=failed', upto: 18,
     say: 'Ozan’s van is back: Selin scanned off the 2 parcels he could not deliver (stops 6 and 8), and they stay at Beşiktaş as Undelivered' },
   // 11 · Returns at Beşiktaş: rider recon (COD + consignment balance, trip sheet) and RTO of attempted orders (web/recon.html)
-  { chapter: 11, label: 'Rider reconciliation', persona: 'plannerBSK', where: BSK, time: WED + '17:36', web: 'web/recon.html#s=recon', upto: 18,
-    say: 'Selin opens Rider Reconciliation: every courier with assigned, delivered, undelivered and picked-up counts, CN balance, cash (COD) and POS balance; Ozan still has 2 to hand in' },
-  { chapter: 11, label: 'Reconcile Ozan: attempted orders + pickups', persona: 'plannerBSK', where: BSK, time: WED + '17:37', web: 'web/recon.html#s=recon-rider', upto: 18,
-    say: 'Consignment balance in two sections, attempted orders and pickups: Selin scans each parcel in, prints the trip sheet for Ozan to sign, and marks him reconciled' },
-  { chapter: 11, label: 'Cash balance (COD)', optional: true, persona: 'plannerBSK', where: BSK, time: WED + '17:38', web: 'web/recon.html#s=recon-rider&tab=cash', upto: 18,
-    say: 'COD and POS slips are parameters on the same screen: TRY 0.00 for GLS today, ready if COD or card payments come later' },
+  { chapter: 11, label: 'Reconciliation: who still has to settle', persona: 'plannerBSK', where: BSK, time: WED + '17:36', web: 'web/operations.html#embed=1&app=dispatch&tab=recon&at=1830&story=hero', upto: 18,
+    say: 'All 8 vans are back. Forge reconciled 6 couriers by itself; Ozan and Volkan still have parcels to hand in, so they are the 2 left on the Reconciliation tab' },
+  { chapter: 11, label: 'Reconcile Ozan: attempted orders + pickups', persona: 'plannerBSK', where: BSK, time: WED + '17:37', web: 'web/operations.html#embed=1&app=dispatch&tab=recon&at=1830&story=hero&rz=EXP', upto: 18,
+    say: 'Ozan’s 2 undelivered parcels (stops 6 and 8): Selin scans each one in, prints the trip sheet for Ozan to sign, and marks him reconciled' },
+  { chapter: 11, label: 'Cash balance (COD)', optional: true, persona: 'plannerBSK', where: BSK, time: WED + '17:38', web: 'web/operations.html#embed=1&app=dispatch&tab=recon&at=1830&story=hero&rz=EXP&rtb=cash', upto: 18,
+    say: 'COD and POS slips sit on the same screen: TRY 0.00 for GLS today, ready if COD or card payments come later' },
   { chapter: 11, label: 'Attempted orders: mark return', persona: 'plannerBSK', where: BSK, time: WED + '17:40', web: 'web/recon.html#s=rto', upto: 18,
     say: 'Every attempted order held at Beşiktaş with its total attempts (click for the history), last failure reason and days at the branch; one button, Mark return' },
   { chapter: 11, label: 'Return journey + label printed', persona: 'plannerBSK', where: BSK, time: WED + '17:41', web: 'web/recon.html#s=rto-label', upto: 18,
@@ -445,6 +465,55 @@ var STEPS = STORY.concat([
   // 12 · Tracking history
   { chapter: 12, label: 'Full tracking history',  persona: 'plannerKDK', where: KDK, time: WED + '17:46', web: 'web/consignments.html#s=tracking&upto=18', upto: 18,
     say: 'Every scan from Tue 10:00 to Wed 11:05, with who, where and which app; the Delivered row carries the POD image URL (S3), so you can open the photo from here' },
+  // A · every agent scenario on its own screen (task opened with its trace and WhatsApp thread)
+  { chapter: 'A', label: 'Sage re-plans: hub truck CNs', persona: 'plannerBSK', where: BSK, time: WED + '09:10', web: 'web/operations.html#embed=1&app=planning&at=0910&tk=hub', upto: 18,
+    say: 'Trigger: the 08:30 truck brings 10 CNs after the 07:30 plan. Sage puts them on running trips at 08:33 and the courier apps update. Nobody is asked' },
+  { chapter: 'A', label: 'Sage re-plans: ad-hoc pickups', persona: 'plannerBSK', where: BSK, time: WED + '10:05', web: 'web/operations.html#embed=1&app=planning&at=1005&sec=runs', upto: 18,
+    say: 'Trigger: a business books a same-day pickup after the vans left. Sage adds it to the running trip that passes nearby (09:14 Ege Medikal, 10:02 Moda Butik). The Runs list keeps every run' },
+  { chapter: 'A', label: 'Clara gets location pins, Sage places them', persona: 'plannerBSK', where: BSK, time: WED + '11:05', web: 'web/operations.html#embed=1&app=planning&at=1105&tk=pins', upto: 18,
+    say: 'Trigger: 7 addresses Sage could not match to a building. Clara asks the consignees for a location pin on WhatsApp; the pins come back as map cards and Sage plans them' },
+  { chapter: 'A', label: 'Forge: courier no-show', persona: 'plannerBSK', where: BSK, time: WED + '09:10', web: 'web/operations.html#embed=1&app=dispatch&at=0910&tk=taner', upto: 18,
+    say: 'Trigger: a courier not checked in by 08:00. Forge WhatsApps him twice, then brings Selin one decision with a suggestion: 2 couriers are free' },
+  { chapter: 'A', label: 'Forge: late start', persona: 'plannerBSK', where: BSK, time: WED + '09:40', web: 'web/operations.html#embed=1&app=dispatch&at=0940&tk=lsE', upto: 18,
+    say: 'Trigger: a van still at the branch 10 minutes after its start. Forge asks the courier for a departure time and watches until the van leaves' },
+  { chapter: 'A', label: 'Vigil: ETA breach', persona: 'plannerBSK', where: BSK, time: WED + '09:40', web: 'web/operations.html#embed=1&app=tower&at=0940&tk=eta1', upto: 18,
+    say: 'Trigger: traffic adds 25 minutes, so 6 stops would miss their 13:00 window. Vigil recalculates the ETAs and the new window goes out before anyone waits' },
+  { chapter: 'A', label: 'Clara explains the delay to the consignee', persona: 'plannerBSK', where: BSK, time: WED + '10:05', web: 'web/operations.html#embed=1&app=tower&at=1005&tk=eta1', upto: 18,
+    say: 'Clara sends the new window on WhatsApp. When Hakan Yurt asks why it is late, she explains the traffic delay and offers delivery tomorrow if the new time does not suit him' },
+  { chapter: 'A', label: 'Vigil: idle courier', persona: 'plannerBSK', where: BSK, time: WED + '11:05', web: 'web/operations.html#embed=1&app=tower&at=1105&tk=idl62', upto: 18,
+    say: 'Trigger: a van stopped for 10 minutes away from any stop. Vigil asks the courier on WhatsApp: he is loading a bulky pickup, so Vigil keeps watching and closes it when he moves' },
+  { chapter: 'A', label: 'Vigil: idle courier who needs you', persona: 'plannerBSK', where: BSK, time: WED + '14:30', web: 'web/operations.html#embed=1&app=tower&at=1830&tk=idl51', upto: 18,
+    say: 'Same trigger, no reply and the engine is off. Vigil hands it to Selin with a masked call to the courier: it turns out to be a flat tyre' },
+  { chapter: 'A', label: 'Vigil: no GPS signal', persona: 'plannerBSK', where: BSK, time: WED + '11:05', web: 'web/operations.html#embed=1&app=tower&at=1430&tk=sig', upto: 18,
+    say: 'Trigger: no location for 10 minutes. Vigil checks the van tracker and asks the courier on WhatsApp; the signal is back at 11:12 and Vigil closes it' },
+  { chapter: 'A', label: 'Clara: failed delivery, new time booked', persona: 'plannerBSK', where: BSK, time: WED + '18:30', web: 'web/operations.html#embed=1&app=tower&at=1830&tk=failO', upto: 18,
+    say: 'Trigger: Deniz Aksoy was not at home. Clara offers her slots on WhatsApp, she picks a retry today, and the parcel is back on Ozan’s trip for 15:20 with no one touching it' },
+  { chapter: 'A', label: 'Clara: failed attempt, retry booked same day', persona: 'plannerBSK', where: BSK, time: WED + '11:05', web: 'web/operations.html#embed=1&app=tower&at=1105&tk=fGLSTR22416', upto: 18,
+    say: 'The same for every failed delivery of the morning: one WhatsApp each, and the replies become new slots, branch collection or tomorrow’s plan' },
+  { chapter: 'A', label: 'Vigil: suspicious delivery', persona: 'plannerBSK', where: BSK, time: WED + '11:05', web: 'web/operations.html#embed=1&app=tower&at=1105&tk=geo', upto: 18,
+    say: 'Trigger: a delivery scanned 240 m from the address. Vigil checks the photo and GPS and brings it to Selin with the evidence and a recommendation' },
+  { chapter: 'A', label: 'Forge: trip not closed', persona: 'plannerBSK', where: BSK, time: WED + '18:30', web: 'web/operations.html#embed=1&app=dispatch&at=1830&tk=tnc', upto: 18,
+    say: 'Trigger: a van back 30 minutes without reconciliation. Forge asks the courier to hand in his returns, then asks Selin to reconcile' },
+  // R · regional manager view
+  { chapter: 'R', label: 'Command centre: the day at 18:30', persona: 'regional', where: 'Istanbul · all branches', time: WED + '18:30', web: 'web/operations.html#embed=1&app=command&at=1830', upto: 18,
+    say: 'The regional manager oversees all branches: delivered, undelivered, on-time and first-attempt rates, and what AgentFleet closed without a person' },
+  { chapter: 'R', label: 'Command centre: live at 11:05', persona: 'regional', where: 'Istanbul · all branches', time: WED + '11:05', web: 'web/operations.html#embed=1&app=command&at=1105', upto: 18,
+    say: 'The same view during the day: which branch is behind, what needs a person, and where the agents are working' },
+  { chapter: 'R', label: 'Command centre: last 7 days', persona: 'regional', where: 'Istanbul · all branches', time: WED + '18:30', web: 'web/operations.html#embed=1&app=command&at=1830&p=7', upto: 18,
+    say: 'Trends against the 7-day average, per branch and per agent' },
+  { chapter: 'R', label: 'Drill into one branch: Sarıyer', persona: 'regional', where: 'Istanbul · all branches', time: WED + '18:30', web: 'web/operations.html#embed=1&app=command&at=1830&br=SRY', upto: 18,
+    say: 'Sarıyer has the lowest on-time rate: one click shows its numbers and open decisions' },
+  // B · branch manager view
+  { chapter: 'B', label: 'Planner: Sage’s plan for today', persona: 'plannerBSK', where: BSK, time: WED + '08:40', web: 'web/operations.html#embed=1&app=planning&at=0840', upto: 18,
+    say: 'Selin’s morning: Sage’s plan is ready, and only the CNs it could not place come to her, each with a reason' },
+  { chapter: 'B', label: 'Dispatch: Forge gets the vans out', persona: 'plannerBSK', where: BSK, time: WED + '09:10', web: 'web/operations.html#embed=1&app=dispatch&at=0910', upto: 18,
+    say: 'Forge checks every courier against the roster and chases no-shows and late starts on WhatsApp' },
+  { chapter: 'B', label: 'Control tower: Vigil and Clara on the road', persona: 'plannerBSK', where: BSK, time: WED + '11:05', web: 'web/operations.html#embed=1&app=tower&at=1105', upto: 18,
+    say: 'Every trip with its expected back time; Vigil and Clara work the exceptions and only the ones they cannot close reach Selin' },
+  { chapter: 'B', label: 'Reconciliation at the end of the day', persona: 'plannerBSK', where: BSK, time: WED + '18:30', web: 'web/operations.html#embed=1&app=dispatch&tab=recon&at=1830', upto: 18,
+    say: 'Forge reconciles couriers whose balance is zero; the rest wait here for Selin to scan in' },
+  { chapter: 'B', label: 'Tomorrow already planned', persona: 'plannerBSK', where: BSK, time: WED + '18:30', web: 'web/operations.html#embed=1&app=planning&at=1830&day=tom', upto: 18,
+    say: 'Sage planned Thursday at 18:30, so tomorrow starts with the plan done' },
   // Setup appendix
   { chapter: 'S', label: 'Route',                 persona: 'admin', where: 'Setup · Masters', web: 'web/middlemile.html#s=setup-route', say: 'The fixed line-haul and shuttle routes between hubs and branches' },
   { chapter: 'S', label: 'Connection',            persona: 'admin', where: 'Setup · Masters', web: 'web/middlemile.html#s=setup-connection', say: 'Scheduled departures and arrivals (18:45, 22:00 → 03:50, 07:30 → 08:30): the system creates every middle-mile trip from them automatically, at its scheduled time' },
@@ -469,7 +538,7 @@ var EVENTS = {
   'planner.routeCreated': { upto: null, advance: [['planner:fm-unplanned', 'planner:fm-planned'], ['planner:lm-unplanned', 'planner:lm-planned']] },
   'planner.dispatched':   { advance: [['planner:fm-planned', 'planner:fm-dispatch'], ['planner:lm-planned', 'planner:lm-dispatch']] },
   'driver.onDuty':        { advance: [['driver:home', 'driver:pu-preview'], ['driver:home', 'driver:pu-tasks'], ['driver:lm-home', 'driver:lm-load']] },
-  'driver.pickedUp':      { upto: 4,  sync: ['web/planner.html#s=fm-live&upto=4'], advance: [['driver:pu-scan', 'driver:pu-done']] },
+  'driver.pickedUp':      { upto: 4,  sync: ['web/planner.html#s=fm-live&upto=4', 'web/operations-kdk.html#embed=1&app=tower&at=1120&trip=T011'], advance: [['driver:pu-scan', 'driver:pu-done']] },
   // bag.created / bag.sealed come from either the web Bags page or the Hub Ops app (Create Bag); sync only touches the other frame if it holds bags.html.
   'bag.created':          { sync: ['web/bags.html#s=scan'], advance: [['bags:create', 'bags:scan'], ['hubops:bag-create', 'hubops:bag-scan']] },
   'bag.sealed':           { upto: 6,  sync: ['web/bags.html#s=sealed'], advance: [['bags:scan', 'bags:sealed'], ['hubops:bag-scan', 'hubops:bag-created']] },
@@ -498,12 +567,12 @@ var EVENTS = {
   'hub.flmLmUnloaded':    { sync: ['web/consignments.html#s=list-bsk&upto=18&eve=1&tab=failed'] },
   'driver.loaded':        { advance: [['driver:lm-load', 'driver:lm-frozen'], ['driver:lm-loadscan', 'driver:lm-frozen']] },
   // The Driver app fires tripStarted from lm-frozen (START TRIP swipe) and opens the task list; the stop order was checked before loading.
-  'driver.tripStarted':   { upto: 16, sync: ['web/planner.html#s=lm-live&upto=16'], advance: [['driver:lm-frozen', 'driver:lm-tasks']] },
-  'driver.failed':        { upto: 16, sync: ['web/planner.html#s=lm-live&upto=16&failed=1', 'web/consignments.html#s=tracking&upto=16'] },
+  'driver.tripStarted':   { upto: 16, sync: ['web/planner.html#s=lm-live&upto=16', 'web/operations.html#embed=1&app=tower&at=0940'], advance: [['driver:lm-frozen', 'driver:lm-tasks']] },
+  'driver.failed':        { upto: 16, sync: ['web/planner.html#s=lm-live&upto=16&failed=1', 'web/operations.html#embed=1&app=tower&at=1105&trip=EXP', 'web/consignments.html#s=tracking&upto=16'] },
   'driver.reattempted':   { advance: [['driver:lm-reattempt', 'driver:lm-reattempted']] },
   'recon.completed':      {},
   'rto.marked':           {},
-  'driver.delivered':     { upto: 18, sync: ['web/planner.html#s=lm-live&upto=18&failed=1', 'web/consignments.html#s=tracking&upto=18'],
+  'driver.delivered':     { upto: 18, sync: ['web/planner.html#s=lm-live&upto=18&failed=1', 'web/operations.html#embed=1&app=tower&at=1105&trip=EXP', 'web/consignments.html#s=tracking&upto=18'],
                             advance: [['driver:lm-photo', 'driver:lm-delivered'], ['driver:lm-signature', 'driver:lm-delivered']] }
 };
 
@@ -526,6 +595,7 @@ function persona(key) {
   if (key === 'admin') return { name: 'GLS admin', role: 'Shipsy setup' };
   if (key === 'consignee') return { name: v.name, role: 'Consignee · Beşiktaş' };
   if (key === 'counterKDK') return { name: 'Kerem Doğan', role: 'Counter agent · Kadıköy branch' };
+  if (key === 'regional') return { name: 'Nihat Arslan', role: 'Regional Manager · Istanbul' };
   if (key === 'story') return { name: 'GLS × Shipsy', role: 'The story' };
   var m = /^(.*?)\s*\((.*)\)$/.exec(v || '');
   return m ? { name: m[1], role: m[2].charAt(0).toUpperCase() + m[2].slice(1) } : { name: String(v || ''), role: '' };
@@ -625,6 +695,8 @@ function findKey(key) {
 }
 var storyApi = {
   goKey: function (key) { var i = findKey(key); if (i) go(i); },
+  goLabel: function (l) { var i = STEPS.findIndex(function (x) { return x.label === l; }); if (i >= 0) go(i + 1); },
+  stepNo: function (l) { var i = STEPS.findIndex(function (x) { return x.label === l; }); return i >= NS ? i + 1 - NS : 0; },
   goChapter: function (ch) { var i = STEPS.findIndex(function (x) { return x.chapter === ch; }); if (i >= 0) go(i + 1); },
   find: function (key) { var i = findKey(key); return i ? { label: STEPS[i - 1].label, num: i - NS } : null; }
 };
@@ -805,6 +877,7 @@ window.addEventListener('message', function (e) {
 /* ===================== keys + buttons ===================== */
 function toggleRail() { $('app').classList.toggle('rail-hidden'); }
 function handleKey(k) {
+  if (k === 'cmdk') { window.ckOpen(); return true; }
   if (k === 'ArrowRight' || k === 'PageDown') next();
   else if (k === 'ArrowLeft' || k === 'PageUp') prev();
   else if (k === 'Home') go(1);
@@ -820,6 +893,52 @@ document.addEventListener('keydown', function (e) {
 });
 $('prevBtn').onclick = prev; $('nextBtn').onclick = next; $('railBtn').onclick = toggleRail;
 $('rail').addEventListener('transitionend', function () { layout(false); });
+
+
+/* ===================== ⌘K: search every step ===================== */
+(function () {
+  var box = document.createElement('div'); box.className = 'ck';
+  box.innerHTML = '<div class="ck-b" role="dialog" aria-label="Search the demo"><div class="ck-i"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3.5 3.5"/></svg><input id="ckIn" placeholder="Search steps, agents, people, screens…" autocomplete="off" spellcheck="false"><kbd>esc</kbd></div><div class="ck-l" id="ckL"></div><div class="ck-f"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>⌘K</kbd> toggle</span></div></div>';
+  document.body.appendChild(box);
+  var inp = box.querySelector('#ckIn'), list = box.querySelector('#ckL'), hits = [], sel = 0;
+  var APPN = { command: 'Command centre', planning: 'Planner', dispatch: 'Dispatch', tower: 'Control tower' };
+  function screenOf(st) {
+    if (st.story) return 'Story';
+    var w = st.web || '', a = /[#&]app=(\w+)/.exec(w), f = (w || st.phone || '').split('#')[0].split('/').pop().replace('.html', '');
+    return a ? APPN[a[1]] + (/kdk/.test(w) ? ' · Kadıköy' : '') : f ? f.charAt(0).toUpperCase() + f.slice(1) : '';
+  }
+  function hay(st, i) { var p = persona(st.persona); return [i <= NS ? '' : String(i - NS), st.label, CHAPTERS[st.chapter], p.name, p.role, st.where, st.time, st.say, screenOf(st), st.web, st.phone].join(' ').toLowerCase(); }
+  function fill() {
+    var q = inp.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    hits = []; STEPS.forEach(function (st, k) { var i = k + 1, h = hay(st, i); if (q.every(function (w) { return h.indexOf(w) > -1; })) hits.push(i); });
+    if (sel >= hits.length) sel = Math.max(0, hits.length - 1);
+    var last = null, h = '';
+    hits.slice(0, 140).forEach(function (i, k) {
+      var st = STEPS[i - 1], ch = st.chapter;
+      if (ch !== last) { last = ch; h += '<div class="ck-g">' + (ch === 0 ? 'The story' : (typeof ch === 'number' ? ch + ' · ' : '') + CHAPTERS[ch]) + '</div>'; }
+      var p = persona(st.persona);
+      h += '<div class="ck-r' + (k === sel ? ' on' : '') + '" data-i="' + i + '"><span class="n">' + numLabel(i) + '</span><span class="t">' + st.label + (st.optional ? ' <small style="display:inline;color:#6d7480">· optional</small>' : '') + '<small>' + [p.name, screenOf(st), st.time].filter(Boolean).join(' · ') + '</small></span><span class="m">' + (i === cur ? 'you are here' : '') + '</span></div>';
+    });
+    list.innerHTML = h || '<div class="ck-e">No step matches “' + inp.value.replace(/</g, '&lt;') + '”</div>';
+    var on = list.querySelector('.ck-r.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+  }
+  function open() { box.classList.add('on'); inp.value = ''; sel = Math.max(0, cur - 1); fill(); sel = hits.indexOf(cur); if (sel < 0) sel = 0; fill(); setTimeout(function () { inp.focus(); }, 0); }
+  function close() { box.classList.remove('on'); }
+  function pick(i) { close(); if (i) go(i); }
+  window.ckOpen = function () { box.classList.contains('on') ? close() : open(); };
+  inp.addEventListener('input', function () { sel = 0; fill(); });
+  inp.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown') { sel = Math.min(hits.length - 1, sel + 1); fill(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); fill(); e.preventDefault(); }
+    else if (e.key === 'Enter') { pick(hits[sel]); e.preventDefault(); }
+    else if (e.key === 'Escape') { close(); e.preventDefault(); }
+    e.stopPropagation();
+  });
+  list.addEventListener('click', function (e) { var r = e.target.closest('.ck-r'); if (r) pick(+r.getAttribute('data-i')); });
+  box.addEventListener('mousedown', function (e) { if (e.target === box) close(); });
+  document.addEventListener('keydown', function (e) { if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); window.ckOpen(); } }, true);
+  $('ckBtn').onclick = function () { window.ckOpen(); };
+})();
 
 function readHash() {
   var m = /step=s(\d+)/.exec(location.hash); if (m) return Math.max(1, Math.min(NS, +m[1]));
