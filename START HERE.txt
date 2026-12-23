@@ -2,8 +2,11 @@ GLS Türkiye – end-to-end demo (offline)
 
 1. Unzip the folder.
 2. Open index.html in Google Chrome.
-3. Start on the 4 story pages (what we show, who does what, terms, 24-hour swimlane).
+3. Start on the story pages (what we show, who does what, Agent Fleet, terms, 24-hour swimlane).
+   On "Who does what", click the Regional or Branch Manager to open their view.
+   On "Agent Fleet", click any line to jump to that agent at work.
 4. Use the ← / → arrow keys or click steps in the left rail. Press F to hide the rail.
+   Press ⌘K (Ctrl+K on Windows) to search all steps.
 
-The planner map needs internet; without it a simple drawn map is shown.
+The live maps need internet; without it a simple drawn map is shown.
 Mockup with sample data.
